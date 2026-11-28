@@ -366,11 +366,22 @@ test("expiry: past events go after 14 days, a numbers-only summary stays 180 day
   const at = Date.parse("2026-11-27T19:00:00Z");
   s.live.tick(at + 14 * DAY - 1000);
   assert.equal(count(s, "guild_events"), 3, "not yet");
-  s.live.tick(at + 14 * DAY + HOUR + 1000);
+  const expiredAt = at + 14 * DAY + HOUR + 1000;
+  s.live.tick(expiredAt);
   assert.deepEqual(s.store.db.prepare("SELECT id FROM guild_events").all().map(r => r.id), ["raid2"]);
   assert.equal(count(s, "guild_signups"), 0);
-  assert.deepEqual(s.store.db.prepare("SELECT event, attended, bosses, title FROM guild_summaries").all().map(r => ({ ...r })), [{ event: "raid1", attended: 1, bosses: null, title: "Molten Core" }], "a cancelled event leaves no summary");
-  assert.ok(!JSON.stringify(s.store.db.prepare("SELECT * FROM guild_summaries").all()).includes("Cy"), "the summary holds no names");
+  assert.deepEqual(s.store.db.prepare("SELECT * FROM guild_summaries").all().map(r => ({ ...r })), [{
+    guild: g.guildId,
+    event: "raid1",
+    title: "Molten Core",
+    place: "mc",
+    at: "2026-11-27T19:00:00Z",
+    at_ms: at,
+    attended: 1,
+    bosses: null,
+    duration_sec: null,
+    created_at: new Date(expiredAt).toISOString().replace(".000Z", "Z"),
+  }], "keep only event metadata and counts, and omit cancelled events");
   // The hourly maintenance job does the same thing; the summary leaves after 180 days.
   const r = runMaintenance({ store: s.store, auth: s.auth, config: { backupDir: null }, now: at + 180 * DAY + 2 * HOUR });
   assert.equal(r.live.summaries, 1);

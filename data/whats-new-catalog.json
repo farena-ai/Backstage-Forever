@@ -8527,6 +8527,55 @@
           "text": "Ask what quest to do next. Companion uses the same recommendations as Now and labels whether your position and quest log are live or saved."
         }
       ]
+    },
+    {
+      "version": "1.29.6",
+      "channel": "stable",
+      "source": "docs/releases/1.29.6.md",
+      "title": "Backstage Forever 1.29.6 — Live Companion answers and wider Forever coverage",
+      "changes": [
+        {
+          "id": "live-answer-context",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Ask from where you are now. Companion can use your matching live character for walking directions, nearby NPCs, and quest progress. It labels saved quest progress when a current log is unavailable and respects the character sharing switch."
+        },
+        {
+          "id": "forever-walking-coverage",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Walk more documented routes. Six new itineraries cover the Barrens and Ashenvale approaches to Stonetalon and the Elwynn–Westfall crossing, bringing the total to nine."
+        },
+        {
+          "id": "refreshed-forever-reference",
+          "kind": "improved",
+          "platforms": [
+            "desktop",
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Find more quests and NPCs. The updated Forever reference covers 5,648 quests and 4,725 observed locations for 1,785 NPCs. NPC positions are approximate player observations."
+        },
+        {
+          "id": "blizzard-lore-answers",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Explore Forever’s story. Companion can answer six lore topics from Blizzard sources, including the Skyborne, Shen’dralas, and Mount Hyjal."
+        }
+      ]
     }
   ],
   "excluded": [
