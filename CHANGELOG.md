@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.7 - Clearer buttons in What’s New
+
+- Light buttons in What’s New use crisp labels and softer edge shadows, including on hover. See the [release notes](docs/releases/1.29.7.md).
+
 ## 1.29.6 - Live Companion answers and wider Forever coverage
 
 - Companion uses the matching live character for nearby NPCs, walking origins, and quest progress. This update also adds six walking routes and source-backed lore, and refreshes quest and NPC observations. See the [release notes](docs/releases/1.29.6.md).
