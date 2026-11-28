@@ -8,6 +8,8 @@ The unpublished 0.13.5 and 0.13.6 tags remain preserved. The candidate retains t
 
 Version 0.13.7 fixes disposable packaged-test teardown after the 0.13.6 functional packaged checks passed but TEMP executable removal failed with EBUSY. Packaged acceptance must await both application shutdown and the exact launched child process close, validate the owned resolved TEMP root, and complete bounded cleanup before printing PASS. A stubborn lock or shutdown failure must still fail the gate. No installed app path or unrelated process may be used for test cleanup.
 
+If Playwright shutdown fails, final teardown still removes the disposable folder once the launched process has closed. If that process is still active, the recovery request checks the executable and profile paths inside the connected Electron process before asking it to exit. If recovery cannot verify or close the fixture, the folder is preserved for diagnosis. The original shutdown error still fails the test.
+
 Run the existing gates plus:
 
 ```powershell

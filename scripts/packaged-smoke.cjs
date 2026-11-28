@@ -59,7 +59,8 @@ async function sourceFiles(folder, prefix = "src") {
       delete env[key];
   const launchOptions = {
     executablePath: path.join(appDir, "Backstage Forever.exe"),
-    cwd: appDir,
+    // A Windows helper can retain its working directory after the main app exits.
+    cwd: temp,
     args: ["--user-data-dir=" + data],
     env,
   };
@@ -96,7 +97,7 @@ async function sourceFiles(folder, prefix = "src") {
     assert.equal(result.version, require("../package.json").version);
     assert.equal(result.secureStorage, true);
     assert.equal(path.resolve(result.userData), path.resolve(data));
-    assert.equal(path.resolve(result.cwd), path.resolve(appDir));
+    assert.equal(path.resolve(result.cwd), temp);
     assert.equal(result.bfUserData, undefined);
     assert.ok(isInside(path.join(appDir, "resources"), result.appPath));
     assert.ok(await page.evaluate(() => Boolean(window.backstage?.bootstrap)));
@@ -293,7 +294,7 @@ async function sourceFiles(folder, prefix = "src") {
       userData: app.getPath("userData"), cwd: process.cwd(),
     }));
     assert.equal(path.resolve(restarted.userData), path.resolve(data));
-    assert.equal(path.resolve(restarted.cwd), path.resolve(appDir));
+    assert.equal(path.resolve(restarted.cwd), temp);
     assert.deepEqual(await checkSdk(app, appDir), sdk);
     let restored;
     // A clock, not a poll count: a busy runner answers each poll slowly. The failure says where the
