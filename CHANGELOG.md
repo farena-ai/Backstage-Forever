@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.6 - Live Companion answers and wider Forever coverage
+
+- Companion uses the matching live character for nearby NPCs, walking origins, and quest progress. This update also adds six walking routes and source-backed lore, and refreshes quest and NPC observations. See the [release notes](docs/releases/1.29.6.md).
+
 ## 1.29.5 - More reliable Companion answers
 
 - Companion respects walking requests, covers the northern Mulgore road to Stonetalon, and keeps sourced factual answers local even when an AI model is connected. See the [release notes](docs/releases/1.29.5.md).
