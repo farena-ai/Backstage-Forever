@@ -7,6 +7,7 @@ const path = require("node:path");
 const { _electron } = require("playwright");
 const { launch, testWindow } = require("./test-window.cjs");
 const { defaultState, validateState } = require("../src/core/validation.cjs");
+const { selectRange } = require("../src/core/whats-new-catalog.cjs");
 const { version } = require("../package.json");
 
 (async () => {
@@ -165,6 +166,15 @@ const { version } = require("../package.json");
           contrast: (Math.max(outline, paper) + .05) / (Math.min(outline, paper) + .05) };
       });
       assert.ok(ring.visible && ring.contrast >= 3, `Clear search focus: ${JSON.stringify(ring)}`);
+      await shown().getByRole("searchbox").fill("1.29.6");
+      const action = shown().getByRole("button", { name: "Begleiter öffnen" }).first();
+      const lightButton = el => {
+        const style = getComputedStyle(el);
+        return { textShadow: style.textShadow, boxShadow: style.boxShadow };
+      };
+      assert.deepEqual(await action.evaluate(lightButton), { textShadow: "none", boxShadow: "rgba(74, 50, 24, 0.18) 0px 1px 3px 0px" });
+      await action.hover();
+      assert.deepEqual(await action.evaluate(lightButton), { textShadow: "none", boxShadow: "rgba(74, 50, 24, 0.22) 0px 2px 4px 0px" });
       await close();
       console.log(`German compact Clear search keyboard outline: ${ring.contrast.toFixed(2)}:1`);
     }
@@ -421,7 +431,10 @@ const { version } = require("../package.json");
     await shown().getByRole("heading", { name: `Updated from 1.9.0 to ${version}` }).waitFor();
     const pending = (await read(file)).pending;
     assert.equal(pending.id, `stable:1.9.0..${version}`);
-    assert.deepEqual(await shown().locator(".field-dispatch__version").allTextContents(), [`Version ${version}`, "Version 1.28.0", "Version 1.27.0", "Version 1.26.0", "Version 1.25.0", "Version 1.24.0", "Version 1.23.0", "Version 1.22.0", "Version 1.21.0", "Version 1.20.1", "Version 1.20.0", "Version 1.19.0", "Version 1.18.1", "Version 1.18.0", "Version 1.17.1", "Version 1.17.0", "Version 1.16.0", "Version 1.15.1", "Version 1.15.0", "Version 1.14.0", "Version 1.13.0", "Version 1.12.1", "Version 1.12.0", "Version 1.11.0", "Version 1.10.0"]);
+    const recap = selectRange({ version: "1.9.0", channel: "stable" }, { version, channel: "stable" });
+    const recapHeadings = recap.releases.filter(release => release.changes.length).reverse().map(release => `Version ${release.version}`);
+    assert.equal(recapHeadings[0], `Version ${version}`);
+    assert.deepEqual(await shown().locator(".field-dispatch__version").allTextContents(), recapHeadings);
     assert.equal(await shown().locator("#field-dispatch-title:focus").count(), 1);
     assert.equal(await page.evaluate(() => backstage.fieldDispatchAcknowledge("stable:1.10.0..1.11.0")), false);
     await checkLayout();

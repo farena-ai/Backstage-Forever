@@ -8576,6 +8576,24 @@
           "text": "Explore Forever’s story. Companion can answer six lore topics from Blizzard sources, including the Skyborne, Shen’dralas, and Mount Hyjal."
         }
       ]
+    },
+    {
+      "version": "1.29.7",
+      "channel": "stable",
+      "source": "docs/releases/1.29.7.md",
+      "title": "Backstage Forever 1.29.7 — Clearer buttons in What’s New",
+      "changes": [
+        {
+          "id": "whats-new-light-buttons",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Read light button labels more easily. The buttons in What’s New have crisp text and a softer outline shadow, including when you hover over them."
+        }
+      ]
     }
   ],
   "excluded": [
