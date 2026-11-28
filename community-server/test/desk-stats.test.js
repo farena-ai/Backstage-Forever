@@ -149,6 +149,34 @@ test("versions, breakdowns, funnel and feature reach", (t) => {
   assert.deepEqual(reach.ledger, [0, 0]);
 });
 
+test("stable adoption starts at the first stable report and excludes beta reports with the same version", (t) => {
+  const store = memory(); t.after(() => store.close());
+  beat(store, 1, "2026-11-23", { appVersion: "1.26.0", channel: "beta" });
+  beat(store, 1, "2026-11-24", { appVersion: "1.26.0", channel: "beta" });
+  beat(store, 2, "2026-11-24", { appVersion: "1.26.0", channel: "stable" });
+  const { adoption } = stats.dashboard(store, { now: T0 }).versions;
+  assert.equal(adoption.firstDay, "2026-11-24");
+  assert.deepEqual(adoption.share, [50]);
+});
+
+test("weekly support buckets count only ticket activity inside the selected UTC dates", (t) => {
+  const store = memory(); t.after(() => store.close());
+  const mk = (n, d) => store.desk.createTicket(h(n), ticket("x"), at(d)).id;
+  const before = mk(1, "2026-11-16");
+  store.desk.updateTicket(before, { status: "closed" }, at("2026-11-17"));
+  const crossing = mk(2, "2026-11-17");
+  store.desk.updateTicket(crossing, { status: "closed" }, at("2026-11-18"));
+  mk(3, "2026-11-18");
+  const future = mk(4, "2026-11-25");
+  store.desk.updateTicket(future, { status: "closed" }, at("2026-11-25"));
+  const { support } = stats.dashboard(store, { now: T0, days: 7 });
+  assert.deepEqual(support.weeks, ["2026-11-16", "2026-11-23"]);
+  assert.deepEqual(support.opened, [1, 0]);
+  assert.deepEqual(support.closed, [1, 0]);
+  assert.equal(support.openedInRange, 1);
+  assert.equal(support.closedInRange, 1);
+});
+
 test("community and support numbers", (t) => {
   const store = memory(); t.after(() => store.close());
   const sub = (obs) => validateSubmit(submit("3f2b8c1e-9d4a-4b7e-8f21-0a1b2c3d4e5f", obs));

@@ -229,7 +229,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--brass-dim); }
 /* ---------- dashboard ---------- */
 .tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-top: 2px solid var(--brass-deep); border-radius: 8px; padding: 12px 14px; min-width: 0; }
-.tile-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; overflow-wrap: anywhere; }
 .tile-value { font: 600 28px/1.2 var(--serif); color: var(--parchment); font-variant-numeric: tabular-nums; margin: 2px 0; }
 .tile-sub { color: var(--muted); font-size: 12px; min-height: 18px; }
 .charts { column-count: 2; column-gap: 16px; margin-bottom: 0; }

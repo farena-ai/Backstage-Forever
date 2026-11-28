@@ -369,7 +369,8 @@ test("dashboard: the Downloads section says plainly that downloads are not new p
   assert.ok(!body.includes(hostile));
   assert.ok(body.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.equal((body.match(/<script\b/g) || []).length, 1);
-  assert.match(body, /Downloads are not new players\. Installer downloads include automatic updates of existing installs/);
+  assert.match(body, /GitHub counts file downloads\. Totals include desktop installers, addon and source archives, repeat downloads, and automatic installer updates\./);
+  assert.match(body, /Manifests and checksums are listed separately\. These totals cannot measure unique players or completed installations\./);
   for (const title of ["Downloads by platform, all time", "Downloads per day", "Update and checksum files", "Downloads per release", "Downloads of v1.26.0"]) assert.ok(body.includes(`<h3>${title}</h3>`), title);
   assert.match(body, /Tracking started on 2026-11-22; earlier days cannot be shown\./);
   assert.match(body, /<th scope="row">Windows installer<\/th>.*?<td class="n">203<\/td>/s);

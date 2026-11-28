@@ -425,6 +425,10 @@ test("dashboard: every chart has a title, a plain summary, labelled axes and a t
   for (const days of [7, 30, 90, 365]) {
     const body = await (await get(s.base, `/admin/?days=${days}`, { cookie: a.cookie })).text();
     assert.match(body, /Counts are installs that send statistics\./, `footnote, ${days} days`);
+    assert.match(body, /First-time reporting installs<\/div>/);
+    assert.match(body, /Distinct reporting installs today \(UTC\)/);
+    assert.match(body, /Distinct reporting installs over 7 UTC days/);
+    assert.match(body, /Distinct reporting installs over 30 UTC days/);
     assert.match(body, new RegExp(`<a href="/admin/\\?days=${days}" class="on" aria-current="true">`));
     const figures = body.match(/<figure class="card chart">[\s\S]*?<\/figure>/g);
     assert.ok(figures.length >= 16, `${figures.length} charts at ${days} days`);
@@ -440,7 +444,7 @@ test("dashboard: every chart has a title, a plain summary, labelled axes and a t
       }
     }
     const titles = figures.map(f => /<h3>([^<]+)<\/h3>/.exec(f)[1]);
-    for (const want of ["New installs per day", "Active installs", "Stickiness", "Weekly retention", "Version share over time", "Adoption of 1.26.0", "Versions in use", "Operating systems", "Languages",
+    for (const want of ["First-time reporting installs per day", "Active installs", "Stickiness", "Weekly retention", "Version share over time", "Adoption of 1.26.0", "Versions in use", "Operating systems", "Languages",
       "Game builds", "Setup funnel", "Feature reach this week", "New contributors per day", "Tickets opened and closed per week", "Open tickets by age", "Tickets per 1,000 weekly actives, by version", "Top error groups"])
       assert.ok(titles.includes(want), `${want} at ${days} days`);
     assert.ok(titles.some(x => x.startsWith("Community data: new facts per")));
