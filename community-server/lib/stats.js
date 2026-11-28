@@ -166,10 +166,17 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
     newContributorsPerDay: dayList.map(d => contrib.get(d) || 0),
     contributors: get("SELECT COUNT(DISTINCT install) AS c FROM obs WHERE last_day >= ?", start).c,
     contributorsEver: get("SELECT COUNT(DISTINCT install) AS c FROM obs").c,
-    zones: all(`SELECT CAST(substr(rest, instr(rest, '|') + 1) AS INTEGER) AS map, COUNT(DISTINCT key) AS spots, COUNT(DISTINCT install) AS contributors,
-        SUM(first_day >= ?) AS fresh
-      FROM (SELECT key, install, first_day, substr(key, instr(key, '|') + 1) AS rest FROM obs WHERE kind = 'node')
-      GROUP BY map ORDER BY spots DESC LIMIT 10`, start),
+    zones: all(`WITH nodes AS (
+        SELECT key, install, first_day, substr(key, instr(key, '|') + 1) AS rest
+        FROM obs WHERE kind = 'node' AND first_day <= ?
+      ), first_reports AS (
+        SELECT key, MIN(first_day) AS first_report FROM nodes GROUP BY key
+      )
+      SELECT CAST(substr(rest, instr(rest, '|') + 1) AS INTEGER) AS map,
+        COUNT(DISTINCT nodes.key) AS spots, COUNT(DISTINCT install) AS contributors,
+        COUNT(DISTINCT CASE WHEN first_report >= ? THEN nodes.key END) AS fresh
+      FROM nodes JOIN first_reports ON first_reports.key = nodes.key
+      GROUP BY map ORDER BY spots DESC, map LIMIT 10`, today, start),
   };
 
   // --- support

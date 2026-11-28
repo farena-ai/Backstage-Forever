@@ -207,6 +207,10 @@ test("community and support numbers", (t) => {
   assert.equal(day(d.community.newContributorsPerDay, "2026-11-20"), 1);
   assert.equal(day(d.community.newContributorsPerDay, "2026-11-22"), 1);
   assert.deepEqual(d.community.zones.map(z => [z.map, z.spots, z.contributors]), [[1429, 2, 2]]);
+  // Two installs reported the same herb spot, so the two distinct spots count once each.
+  assert.equal(d.community.zones[0].fresh, 2);
+  // A later report from a second install cannot make an already known spot new again.
+  assert.equal(stats.dashboard(store, { now: at("2026-11-28"), days: 7 }).community.zones[0].fresh, 0);
 
   const s = d.support, week = (list, monday) => list[s.weeks.indexOf(monday)];
   assert.equal(s.weeks[0], "2026-10-26");

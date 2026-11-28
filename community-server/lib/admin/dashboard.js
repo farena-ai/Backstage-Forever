@@ -192,8 +192,8 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
   }));
   if (c.zones.length) {
     charts.push(figure({
-      title: "Gathering coverage by zone", summary: `The ten map ids with the most reported gathering spots, and how many are new in the last ${range}.`,
-      body: `<table class="grid-table"><thead><tr><th scope="col">Map id</th><th scope="col" class="n">Spots</th><th scope="col" class="n">New</th><th scope="col" class="n">Contributors</th></tr></thead><tbody>
+      title: "Gathering coverage by zone", summary: `The ten map IDs with the most distinct reported gathering spots. New spots were first reported in the last ${range}.`,
+      body: `<table class="grid-table"><thead><tr><th scope="col">Map ID</th><th scope="col" class="n">Spots</th><th scope="col" class="n">New spots</th><th scope="col" class="n">Contributors</th></tr></thead><tbody>
 ${c.zones.map(z => `<tr><th scope="row">${esc(z.map)}</th><td class="n">${num(z.spots)}</td><td class="n">${num(z.fresh)}</td><td class="n">${num(z.contributors)}</td></tr>`).join("")}</tbody></table>`,
     }));
   }
