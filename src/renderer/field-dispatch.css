@@ -142,8 +142,19 @@
 .field-dispatch__footer button.primary { border-color: #dab77a; }
 .field-dispatch__footer button:focus-visible,
 .field-dispatch__title:focus-visible { outline: 2px solid #f6d999; outline-offset: 2px; }
-.field-dispatch__content button { border-color: #796043; background: #fff8e9; color: var(--dispatch-ink); }
-.field-dispatch__content button:hover { background: #e5d2ae; }
+.field-dispatch__content button {
+  border-color: #796043;
+  background: #fff8e9;
+  color: var(--dispatch-ink);
+  text-shadow: none;
+  box-shadow: 0 1px 3px rgba(74, 50, 24, .18);
+}
+.field-dispatch__content button:hover:not(:disabled) {
+  border-color: #796043;
+  background: #e5d2ae;
+  box-shadow: 0 2px 4px rgba(74, 50, 24, .22);
+  transform: none;
+}
 /* Override the shell's important gold outline only on the light paper surface. */
 .field-dispatch__content :is(button, input, summary):focus-visible { outline: 2px solid #205953 !important; outline-offset: 2px; }
 .field-dispatch button.field-dispatch__action { margin: .4em 0 0; }

@@ -165,6 +165,14 @@ const { version } = require("../package.json");
           contrast: (Math.max(outline, paper) + .05) / (Math.min(outline, paper) + .05) };
       });
       assert.ok(ring.visible && ring.contrast >= 3, `Clear search focus: ${JSON.stringify(ring)}`);
+      const action = shown().locator("button.field-dispatch__action").first();
+      const lightButton = el => {
+        const style = getComputedStyle(el);
+        return { textShadow: style.textShadow, boxShadow: style.boxShadow };
+      };
+      assert.deepEqual(await action.evaluate(lightButton), { textShadow: "none", boxShadow: "rgba(74, 50, 24, 0.18) 0px 1px 3px 0px" });
+      await action.hover();
+      assert.deepEqual(await action.evaluate(lightButton), { textShadow: "none", boxShadow: "rgba(74, 50, 24, 0.22) 0px 2px 4px 0px" });
       await close();
       console.log(`German compact Clear search keyboard outline: ${ring.contrast.toFixed(2)}:1`);
     }
