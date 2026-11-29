@@ -134,10 +134,13 @@ function shortPath(target) {
     await app.close(); app = null; page = await launch();
     // Restoring the saved game root invalidates pending Companion work. Let that
     // startup transition finish before testing cancellation caused by import.
-    await page.waitForFunction(async () => {
-      const status = await window.backstage.gameStatus();
-      return status.connected && status.addonCurrent;
-    }, undefined, { timeout: 30000 });
+    const restoreDeadline = Date.now() + 30000;
+    for (;;) {
+      const status = await call("gameStatus");
+      if (status.connected && status.addonCurrent) break;
+      assert.ok(Date.now() < restoreDeadline, `Game restore did not finish (${status.phase})`);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
     assert.equal((await call("memoryList", "Alpha")).length, 1); assert.equal(await call("memoryDraft", "Alpha"), null);
     const before = (await call("bootstrap")).state; await fs.writeFile(backup, JSON.stringify({ ...before, memories: [{ profileId: "Alpha", exchanges: [{ id: "invalid" }] }] })); await assert.rejects(() => call("importData")); assert.deepEqual((await call("bootstrap")).state, before);
     await fs.writeFile(backup, JSON.stringify(before));
