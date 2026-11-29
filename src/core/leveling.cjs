@@ -206,11 +206,12 @@ class LevelingAdvisor {
       const rec = pack?.quests?.[q.id] || null;
       const waypoint = q.destination && this.knowledge?.bundled?.resolveWaypoint?.(p, q.id, q.complete ? "t" : "o");
       const game = waypoint?.source === "game" && waypoint.destination;
+      const recorded = rec?.turnIns?.length === 1 ? spot(rec.turnIns[0]) : null;
+      const receiver = recorded && { ...recorded, evidence: compatible ? "verified-turn-in" : "reference" };
       // Without a recorded hand-in NPC, quests usually go back to whoever gave them.
       if (q.complete) {
-        const t = (rec?.turnIns || []).map(spot).find((target) => Number.isFinite(target?.x));
-        const g = !t && (rec?.givers || []).map(spot).find((target) => Number.isFinite(target?.x));
-        const turnIn = game ? { ...game, mapName: mapName(game.mapId), evidence: "game-waypoint" } : t ? { ...t, evidence: compatible ? "verified-turn-in" : "reference" } : g ? { ...g, guess: true, evidence: "likely-quest-giver" } : null;
+        const g = !rec?.turnIns?.length && (rec?.givers || []).map(spot).find((target) => Number.isFinite(target?.x));
+        const turnIn = game ? { ...recorded, ...game, mapName: mapName(game.mapId), evidence: "game-waypoint" } : receiver || (g ? { ...g, guess: true, evidence: "likely-quest-giver" } : null);
         ready.push({ id: q.id, title: q.title, level: rec?.level ?? null, turnIn });
       }
       else {
@@ -221,7 +222,7 @@ class LevelingAdvisor {
           return objective && !objective.done && objective.type === loc.type && objective.required === loc.required && loc.positions?.[0];
         });
         const loc = game || (verified || observations.find((o) => !objs[o.index - 1]?.done))?.positions?.[0];
-        active.push({ id: q.id, title: q.title, level: rec?.level ?? null, done: objs.filter((o) => o.done).length, total: objs.length,
+        active.push({ id: q.id, title: q.title, level: rec?.level ?? null, done: objs.filter((o) => o.done).length, total: objs.length, turnIn: receiver,
           next: objs.find((o) => !o.done)?.text || null, where: loc ? { mapId: loc.mapId, mapName: mapName(loc.mapId), x: loc.x, y: loc.y, evidence: game ? "game-waypoint" : verified ? "recorded-objective" : "reference" } : null });
       }
     }

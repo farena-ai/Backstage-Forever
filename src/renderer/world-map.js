@@ -23,7 +23,7 @@ window.WorldMapView = (() => {
   const tooOld = (p) => Boolean(seenWithin && p.community && p.ageDays != null && p.ageDays > seenWithin);
   const PREF = "bf-world-map-v2";
   let clusters = [], pendingFocus = null, focused = null; // focused: { pin, goal } while a link's target is dialed in
-  let questLoop = null, loopRequest = null, loopPoll = null, pendingLoopFit = null;
+  let questLoop = null, nextAdvice = null, loopRequest = null, loopPoll = null, pendingLoopFit = null;
   let model = null, mapId = null, follow = true, selected = null, hover = null, trail = [], view = { zoom: 1, cx: 0.5, cy: 0.5 };
   let layers = Object.fromEntries(Object.values(LAYER_GROUPS).flat().map(([k]) => [k, !OFF_BY_DEFAULT.has(k)]));
   let journey = null, journeyAt = 0; // this session's path on the shown map (from the app, memory only)
@@ -75,27 +75,40 @@ window.WorldMapView = (() => {
   function questLoopMarkup(loop) {
     const complete = loop.stops.every((stop) => stop.done);
     const rows = loop.stops.map((stop, index) => {
-      const active = !stop.done && index === loop.currentIndex;
+      const active = !loop.paused && !stop.done && index === loop.currentIndex;
       const state = stop.done ? "Completed" : active ? "Next stop" : "Upcoming";
       const evidence = destinationInfo(stop.evidence)?.[0];
       return `<li><button type="button" data-wm-quest-stop="${index}"${active ? ' aria-current="step"' : ""}><span class="wm-stop-number">${index + 1}</span><span><strong>${esc(stop.title)}</strong><small>${state}${evidence ? ` · ${evidence}` : ""}</small></span></button></li>`;
     }).join("");
-    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>' : ""}<ol>${rows}</ol>`;
+    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>' : loop.paused ? "<p>Paused until the current stop is confirmed.</p>" : ""}<ol>${rows}</ol>`;
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
+  const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
+  const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination]) : null;
+  function nextActionMarkup(step) {
+    if (!step) return "";
+    const where = step.where;
+    const freshness = step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
+    const place = where && esc(where.mapName || `Map ${where.mapId}`);
+    const point = where && step.kind !== "turnin" ? `${pct(where.x)}, ${pct(where.y)}` : null;
+    return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : ""}</div>`;
+  }
 
   function paintQuestLoop() {
     const box = document.querySelector("[data-wm-quest-loop]");
     if (!box) return;
     const loop = shownQuestLoop();
-    const markup = loop ? questLoopMarkup(loop) : "";
-    box.hidden = !loop;
+    const markup = nextActionMarkup(shownNextAction()) + (loop ? questLoopMarkup(loop) : "");
+    box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
-    const focusedStop = box.contains(document.activeElement) && document.activeElement.dataset.wmQuestStop;
+    const active = box.contains(document.activeElement) && document.activeElement;
+    const focusedStop = active && active.dataset.wmQuestStop;
+    const focusedAction = active && active.dataset.wmAct === "show-next-action";
     box._loopMarkup = markup;
     box.innerHTML = markup;
     window.I18n?.apply(box);
     if (focusedStop) box.querySelector(`[data-wm-quest-stop="${focusedStop}"]`)?.focus({ preventScroll: true });
+    if (focusedAction) box.querySelector('[data-wm-act="show-next-action"]')?.focus({ preventScroll: true });
     return true;
   }
 
@@ -131,7 +144,7 @@ window.WorldMapView = (() => {
         </div>
         <aside class="wm-side" aria-label="Map details and layers">
           <section class="wm-card" data-wm-card tabindex="-1" aria-label="Map selection"></section>
-          <section class="wm-quest-loop" data-wm-quest-loop aria-label="Nearby quest loop" hidden></section>
+          <section class="wm-quest-loop" data-wm-quest-loop aria-label="Next action and nearby quest loop" hidden></section>
           <section class="wm-results" data-wm-results tabindex="-1" aria-label="Map search results" hidden></section>
           <div class="wm-legend" data-wm-legend>${layerControls()}</div>
           <section class="wm-community" data-wm-community hidden></section>
@@ -969,6 +982,8 @@ window.WorldMapView = (() => {
       const usable = Array.isArray(loop?.stops) && loop.stops.length >= 2 && loop.stops.length <= 3 && loop.stops.every((stop) => stop.where?.mapId === loop.mapId && [stop.where.x, stop.where.y].every(Number.isFinite));
       const prior = shownQuestLoop();
       questLoop = usable ? receipt : null;
+      nextAdvice = receipt?.profileId === profileId ? receipt : null;
+      if (focused?.advisorKey && focused.advisorKey !== actionSignature(shownNextAction())) clearAdvisorPin();
       const retired = !questLoop && focused?.questLoop;
       if (retired) { focused = null; selected = null; card(); }
       const changed = paintQuestLoop();
@@ -994,6 +1009,10 @@ window.WorldMapView = (() => {
     let revealRoute = false, revealGoal = false;
     try {
       const m = await api.worldMap(next ? { mapId: next } : mapId ? { mapId } : {});
+      if (wanted?.advisorProfile && (wanted !== pendingFocus || characterSelectionPending() || profile()?.id !== wanted.advisorProfile || m.profileId !== wanted.advisorProfile)) {
+        if (wanted === pendingFocus) pendingFocus = null;
+        return;
+      }
       if (wanted?.routeBuild && (wanted !== pendingFocus || !routeOwner(wanted) || m.profileId !== wanted.profileId || m.mapId !== wanted.mapId)) {
         if (wanted === pendingFocus) pendingFocus = null;
         return;
@@ -1019,14 +1038,15 @@ window.WorldMapView = (() => {
       if (pendingFocus && pendingFocus.mapId === m.mapId) {
         // Prefer the real pin (an NPC from another page); otherwise mark the spot itself.
         const f = pendingFocus;
-        const real = f.npcId ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
+        const real = f.npcId && !f.advisorKey ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
         const pin = real || { id: "focus", kind: f.kind || (f.npcId ? "npc" : "instance"), npcId: f.npcId || undefined, label: f.label, sub: f.sub || null, mapId: m.mapId, x: f.x, y: f.y, source: f.source || (f.kind || f.npcId ? "From your advisor" : "Classic-era baseline (approximate entrance)"),
           ...(f.objectivePoint ? { objectivePoint: true, questId: f.questId, source: "From your quest page" } : {}),
           ...(f.routeBuild ? { questId: f.questId, profileId: f.profileId, routeBuild: f.routeBuild, routeSource: f.routeSource } : {}),
+          ...(f.advisorKey ? { advisorPin: true } : {}),
           ...(f.scopedQuest ? { scopedQuest: f.scopedQuest } : {}) };
         if (!real) model.pins.push(pin);
         selected = pin; pendingFocus = null;
-        focused = { pin, goal: f.goal || null, questLoop: Boolean(f.fitLoop), ...(f.fitLoop ? { automatic: true } : {}) };
+        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, questLoop: Boolean(f.fitLoop), ...(f.fitLoop ? { automatic: true } : {}) };
         revealRoute = Boolean(f.routeBuild);
         revealGoal = Boolean(f.revealGoal && f.goal);
         // Frame you and the target together when you're on this map, else zoom in on the target.
@@ -1187,6 +1207,10 @@ window.WorldMapView = (() => {
         return;
       }
       const act = e.target.closest("[data-wm-act]")?.dataset.wmAct; if (!act) return;
+      if (act === "show-next-action") {
+        focusNextAction(shownNextAction(), profile()?.id);
+        return;
+      }
       if (act === "fit-quest-loop") { fitQuestLoop(); return; }
       if (act === "report-missing-location" && !characterSelectionPending() && focused?.goal?.evidence === "missing-location") {
         window.DeskView?.reportMissingLocation?.({ questId: focused.goal.questId, zone: model?.mapName, build: profile()?.clientBuild });
@@ -1230,7 +1254,8 @@ window.WorldMapView = (() => {
     if (focused?.pin?.routeBuild) focused = null;
   }
   function retireRouteFocus() {
-    questLoop = null; loopRequest = null; pendingLoopFit = null;
+    questLoop = null; nextAdvice = null; loopRequest = null; pendingLoopFit = null;
+    clearAdvisorPin();
     if (focused?.questLoop) { focused = null; selected = null; card(); }
     if (document.querySelector("[data-world-map]")) { paintQuestLoop(); draw(); }
     if (pendingFocus?.routeBuild) pendingFocus = null;
@@ -1238,6 +1263,20 @@ window.WorldMapView = (() => {
       clearRoutePin();
       if (document.querySelector("[data-world-map]")) { card(); draw(); }
     }
+  }
+  function clearAdvisorPin() {
+    if (model) model.pins = model.pins.filter(pin => !pin.advisorPin);
+    if (selected?.advisorPin) selected = null;
+    if (focused?.advisorKey) { focused = null; card(); }
+    if (pendingFocus?.advisorKey) pendingFocus = null;
+  }
+  function focusNextAction(step, profileId) {
+    if (!step?.where || !profileId || characterSelectionPending() || profile()?.id !== profileId) return false;
+    clearAdvisorPin();
+    return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId,
+      kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,
+      advisorProfile: profileId, advisorKey: actionSignature(step),
+      goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
   }
   function focus(f, { revealGoal = false, fitLoop = false } = {}) {
     if (f?.scopedQuest) {
@@ -1256,5 +1295,5 @@ window.WorldMapView = (() => {
   function focusZone(name) { const id = Number.isSafeInteger(name) && name > 0 ? name : window.ZoneArt?.idFor(name); if (!Number.isSafeInteger(id)) return false; pendingFocus = null; follow = false; mapId = id; savePref(); if (document.querySelector("[data-world-map]")) load(id); return true; }
   // _areaCard renders one objective-area card against a given model (tests).
   const _areaCard = (a, m) => { const keep = model; model = m; try { return areaCard(a); } finally { model = keep; } };
-  return { page, mounted, focus, focusZone, retireRouteFocus, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
+  return { page, mounted, focus, focusZone, focusNextAction, retireRouteFocus, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
 })();
