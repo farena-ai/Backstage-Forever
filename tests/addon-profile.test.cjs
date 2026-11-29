@@ -18,7 +18,12 @@ local function code(payload) return 'BF1:'..BackstageForeverProfileSum(payload).
 
 test("every per-character saved table is either in the list of settings, your data, or named as never copied", () => {
   const toc = read("addon/BackstageForever/BackstageForever.toc");
-  const saved = /^## SavedVariablesPerCharacter: (.*)$/m.exec(toc)[1].split(",").map((s) => s.trim());
+  const directives = [...toc.matchAll(/^## SavedVariablesPerCharacter: (.*)$/gm)];
+  for (const [line] of directives) {
+    assert.ok(Buffer.byteLength(line + "\n") <= 1024, "WoW must be able to read every complete per-character declaration");
+  }
+  const saved = directives.flatMap(([, names]) => names.split(",").map(name => name.trim()));
+  assert.equal(new Set(saved).size, saved.length, "Each saved variable is declared once");
   assert.ok(saved.length >= 38 && saved.includes("BackstageForeverProfileDB"));
   const out = lua(LOAD + String.raw`
 local names={}

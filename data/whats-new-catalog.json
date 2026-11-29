@@ -8622,6 +8622,35 @@
           "text": "Ask what to do next. Companion answers locally using the selected character. It uses a matching live quest log when available and labels the saved fallback."
         }
       ]
+    },
+    {
+      "version": "1.29.9",
+      "channel": "stable",
+      "source": "docs/releases/1.29.9.md",
+      "title": "Backstage Forever 1.29.9 — Reliable guild linking",
+      "changes": [
+        {
+          "id": "guild-link-persistence",
+          "kind": "fixed",
+          "platforms": [
+            "addon",
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Keep your guild linked after reloading WoW. The addon saves the guild link and uses your character's realm when Forever leaves the older realm lookup blank. Backstage Forever automatically picks up the saved link."
+        },
+        {
+          "id": "guild-setup-recovery",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See what to do when guild setup is waiting. The guild setup card shows when to use /reload and points you to a regular Discord text channel if the bot cannot post."
+        }
+      ]
     }
   ],
   "excluded": [

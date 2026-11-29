@@ -19,6 +19,30 @@ function lua(source) {
 const ABEL = { name: "Abel", realm: "Thunder Hold" };
 const collect = (feed) => { const got = []; for (const type of ["link", "unlink", "event", "signup", "party", "listing"]) feed.on(type, (p) => got.push([type, p])); return got; };
 
+test("the guild link uses Forever's player realm for both live identity and saved export", () => {
+  const result = lua(`
+    function UnitName() return 'Abel' end
+    function UnitFullName() return 'Abel', 'Thunder Hold' end
+    function GetRealmName() return '' end
+    function GetGuildInfo() return 'Night Watch', 'Guild Master', 0 end
+    function UnitFactionGroup() return 'Horde' end
+    function time() return 1795806000 end
+    BackstageForeverLiveGuildDB={code='BFG-7K2M-Q9XD'}
+    dofile('addon/BackstageForever/BackstageForeverLiveGuild.lua')
+    local block=assert(BackstageForeverLiveGuildSnapshot(), 'missing guild link in saved export')
+    print(BackstageForeverLiveMe())
+    print(block.me, block.link.code, block.link.guild, block.link.rank)
+    function UnitFullName() return 'Abel', '' end
+    function GetRealmName() return 'Legacy Realm' end
+    print(BackstageForeverLiveMe())
+  `);
+  assert.deepEqual(result.split(/\r?\n/).map((line) => line.split("\t")), [
+    ["Abel-Thunder Hold"],
+    ["Abel-Thunder Hold", "BFG-7K2M-Q9XD", "Night Watch", "0"],
+    ["Abel-Legacy Realm"],
+  ]);
+});
+
 test("the module is the feed itself: an EventEmitter with setHandoff, as the contract names it", () => {
   assert.equal(typeof feedModule.on, "function"); assert.equal(typeof feedModule.emit, "function");
   assert.equal(typeof feedModule.setHandoff, "function"); assert.equal(typeof feedModule.handoff, "function");

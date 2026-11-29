@@ -157,6 +157,8 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       guildId = fake.anyGuild().id; code = fake.anyGuild().linkCode;
       await steps.locator('[data-lg-step="discord"] .lg-status').getByText("Not done yet", { exact: true }).waitFor();
       await steps.locator('[data-lg-step="link"] .lg-status').getByText("Waiting for you to type it", { exact: true }).waitFor();
+      const recoveryHint = steps.getByText("Still waiting? Type /reload in WoW once. Backstage Forever checks the saved link automatically.", { exact: true });
+      await recoveryHint.waitFor();
       await steps.locator('[data-lg-step="test"] .lg-status').getByText("After step 1", { exact: true }).waitFor();
       assert.equal(await steps.locator("[data-lg-command]").innerText(), `/bf guild link ${code}`);
       assert.ok(await steps.getByRole("button", { name: "Send a test post", exact: true }).isDisabled(), "the test button waits for step 1");
@@ -185,6 +187,7 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       // Step 2: the game reports the leader's own line back.
       await feed("link", { code, character: BRUNA, rankIndex: 0, guildName: "Ashen Vanguard", realm: "Thunder Hold", faction: "horde" });
       await steps.locator('[data-lg-step="link"] .lg-status').getByText("Heard in game", { exact: true }).waitFor();
+      await steps.getByText("Still waiting? Type /reload in WoW once. Backstage Forever checks the saved link automatically.", { exact: true }).waitFor({ state: "hidden" });
       // Step 3.
       await steps.getByRole("button", { name: "Send a test post", exact: true }).click();
       await steps.locator('[data-lg-step="test"] .lg-status').getByText("Test post sent", { exact: true }).waitFor();
@@ -194,6 +197,7 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       // A problem shows its fix right beside it.
       fake.discordProblem(guildId, "Missing permission: Send Messages in #raids");
       await steps.locator('[data-lg-step="discord"] .lg-status').getByText("Needs a fix", { exact: true }).waitFor();
+      await steps.getByText("Choose a regular Discord text channel for event posts.", { exact: true }).waitFor();
       await steps.locator(".lg-problem").getByText("Missing permission: Send Messages in #raids").waitFor();
       assert.match(await steps.locator(".lg-fix").innerText(), /How to fix it: in Discord, open the channel's settings and allow Backstage Forever to View Channel, Send Messages and Embed Links/);
       await scan(page, "leader-problem", MINE);

@@ -479,7 +479,11 @@ function BackstageForeverLiveGuildDesk()
 end
 local deskOn=BackstageForeverLiveGuildDesk
 local function myName() local n=call(UnitName,'player');return type(n)=='string' and n or nil end
-local function myRealm() local r=call(GetRealmName);return type(r)=='string' and r or nil end
+local function myRealm()
+    -- Forever can supply the realm on the player even when GetRealmName is empty.
+    local _,realm=call(UnitFullName,'player')
+    return strict(realm,60) or strict((call(GetRealmName)),60)
+end
 local function myself() return BackstageForeverSignalMe(myName(),myRealm()) end
 BackstageForeverLiveMe=myself
 local function side()
