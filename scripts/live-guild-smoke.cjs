@@ -187,7 +187,7 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       // Step 2: the game reports the leader's own line back.
       await feed("link", { code, character: BRUNA, rankIndex: 0, guildName: "Ashen Vanguard", realm: "Thunder Hold", faction: "horde" });
       await steps.locator('[data-lg-step="link"] .lg-status').getByText("Heard in game", { exact: true }).waitFor();
-      await recoveryHint.waitFor({ state: "hidden" });
+      await steps.getByText("Still waiting? Type /reload in WoW once. Backstage Forever checks the saved link automatically.", { exact: true }).waitFor({ state: "hidden" });
       // Step 3.
       await steps.getByRole("button", { name: "Send a test post", exact: true }).click();
       await steps.locator('[data-lg-step="test"] .lg-status').getByText("Test post sent", { exact: true }).waitFor();
