@@ -378,13 +378,16 @@ window.NowView = (() => {
         api.gameStatus ? api.gameStatus().catch(() => null) : null, api.liveLinkStatus ? api.liveLinkStatus().catch(() => null) : null,
         api.zoneBriefing ? api.zoneBriefing().catch(() => null) : null, api.weekly ? api.weekly().catch(() => null) : null,
         api.journey ? api.journey().catch(() => null) : null]);
-      if (!ownsView()) return;
+      if (!ownsView() || (Object.hasOwn(a ?? {}, "profileId") && a.profileId !== requestedFor)) return;
       weekly = wk;
       history = journey?.id === requestedFor && journey?.name === a?.character?.name ? journey?.history : null;
-      advice = a; session = s; setup = { game, live }; zone = z; error = "";
+      advice = a; session = Object.hasOwn(s ?? {}, "profileId") && s.profileId !== requestedFor ? null : s;
+      setup = { game, live };
+      zone = Object.hasOwn(z ?? {}, "profileId") && z.profileId !== requestedFor ? null : z;
+      error = "";
       // Entering a new zone while playing: a painted arrival banner.
-      if (z?.mapId && lastZoneId && z.mapId !== lastZoneId && z.live) arrive(z);
-      if (z?.mapId) lastZoneId = z.mapId;
+      if (zone?.mapId && lastZoneId && zone.mapId !== lastZoneId && zone.live) arrive(zone);
+      if (zone?.mapId) lastZoneId = zone.mapId;
       window.JourneyView?.check();
       window.WorldTrackerView?.check?.();
       window.MomentsView?.refresh();
@@ -490,7 +493,7 @@ window.NowView = (() => {
     if (!root) { mountedFor = null; request = null; clearTimeout(timer); return; }
     if (mountedFor === root) return;
     mountedFor = root; bind(root);
-    if (loadedFor !== activeId()) { advice = null; history = null; error = ""; lastZoneId = null; lastKey = ""; }
+    if (loadedFor !== activeId()) { advice = null; history = null; session = null; zone = null; error = ""; lastZoneId = null; lastKey = ""; }
     paint();
     load();
   }

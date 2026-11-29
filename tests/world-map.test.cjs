@@ -13,7 +13,7 @@ const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 const index = new KnowledgeIndex(read("data/forever/pack.json"));
 function make(profile, live = null) {
   const state = { activeProfileId: "A", profiles: [{ id: "A", ...profile }] };
-  return new WorldMap({ getState: () => state, knowledge: { bundled: index, index: () => index }, npcReference: read("data/forever-npc-locations/pack.json"), travelReference: loadTravelReference(fs.readFileSync(path.join(root, "data/forever-travel/pack.json"))), vendorPack: loadVendorPack(), insights: loadBundledInsights(), acquisitionPack: loadAcquisitionPack(), creaturePack: loadCreaturePack(), live: { status: () => ({ frame: live }) } });
+  return new WorldMap({ getState: () => state, knowledge: { bundled: index, index: () => index }, npcReference: read("data/forever-npc-locations/pack.json"), travelReference: loadTravelReference(fs.readFileSync(path.join(root, "data/forever-travel/pack.json"))), vendorPack: loadVendorPack(), insights: loadBundledInsights(), acquisitionPack: loadAcquisitionPack(), creaturePack: loadCreaturePack(), live: { status: () => ({ enabled: true, signal: live ? "live" : "nogame", frame: live }) } });
 }
 const player = { name: "P", level: 15, faction: "Horde", location: { zone: "The Barrens", mapId: 1413, x: 0.52, y: 0.29 }, quests: [{ id: 96, title: "Call of Water", complete: true, objectives: [] }], gathering: { records: [{ id: "g1", method: "mining", mapId: 1413, x: 0.4, y: 0.5, name: "Copper Vein", observedAt: "2026-11-11T10:00:00Z" }] } };
 
@@ -67,6 +67,19 @@ test("a live frame never binds to a character whose live key has not been read",
   const frame = { characterHash: identityHash("guid-unread"), position: { mapId: 1456, x: 0.5, y: 0.5, facing: 1 }, mounted: false };
   const m = make({ ...player, source: { kind: "wow-addon", id: "digest-never-read" } }, frame).build({});
   assert.equal(m.player.live, null);
+});
+
+test("manual alts, anonymous frames, and ambiguous identities keep the saved map position", () => {
+  const { identityHash, rememberLiveKey } = require("../src/core/live-bridge.cjs");
+  rememberLiveKey("collision-a", "shared-hash");
+  rememberLiveKey("collision-b", "shared-hash");
+  const frame = { characterHash: identityHash("shared-hash"), position: { mapId: 1456, x: 0.5, y: 0.5 } };
+  const imported = { ...player, source: { kind: "wow-addon", id: "collision-a" } };
+  for (const model of [make(player, frame), make(imported, { ...frame, characterHash: 0 }), make(imported, frame)]) {
+    const m = model.build({});
+    assert.equal(m.mapId, 1413);
+    assert.equal(m.player.live, null);
+  }
 });
 
 test("the map explains a live frame from a new or different character instead of ignoring it", () => {

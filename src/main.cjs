@@ -22,7 +22,7 @@ const { ChatGPTAuth } = require("./core/chatgpt.cjs");
 const claude = require("./core/claude.cjs");
 const { Updater } = require("./core/updater.cjs");
 const { GameSync } = require("./core/game-sync.cjs");
-const { mergeSnapshot } = require("./core/profile-sync.cjs");
+const { mergeSnapshot, liveCharacterSelection } = require("./core/profile-sync.cjs");
 const {
   registerCompanyHandlers,
   mergeOrdinaryState,
@@ -265,10 +265,15 @@ app.whenReady().then(async () => {
         }
         if (!resetting && game?.root) {
           let omittedProfileCount = 0;
+          const live = liveBridge?.status();
+          const liveSelection = liveCharacterSelection(store.state, live, snapshot.characters);
           const merged = mergeSnapshot(store.state, snapshot, {
-            allowActiveSelection: !latestObservation || snapshot.observedAt >= latestObservation,
+            allowActiveSelection: liveSelection.kind === "saved" && (!latestObservation || snapshot.observedAt > latestObservation),
             onOmitted: (count) => { omittedProfileCount = count; },
           });
+          // The first save can supply the identity that the live observation was missing.
+          const active = liveCharacterSelection(merged, live, snapshot.characters);
+          if (active.kind === "matched") merged.activeProfileId = active.profileId;
           if (
             snapshot.characters.length &&
             merged.profiles.some((p) => p.source?.kind === "wow-addon")
@@ -652,16 +657,21 @@ app.whenReady().then(async () => {
   handle("fieldDispatchAcknowledge", (id, ...extra) => !extra.length && fieldDispatch.acknowledge(id));
   handle("saveState", (state, base) => {
     let next = mergeOrdinaryState(store.state, state, base);
-    const previousActive =
-      base === undefined
-        ? store.state.activeProfileId
-        : v.validateState(preserveMemories(store.state, base)).activeProfileId;
-    if (game.status().connected && state.activeProfileId !== previousActive)
+    const previous = base === undefined ? store.state : v.validateState(preserveMemories(store.state, base));
+    if (game.status().connected && state.activeProfileId !== previous.activeProfileId)
       next.followGameCharacter = false;
-    if (store.state.followGameCharacter === false && next.followGameCharacter === true && game.status().connected && game.lastSnapshot && latestObservationRoot === game.root) {
-      next = mergeSnapshot(next, game.lastSnapshot, {
-        allowActiveSelection: !latestObservation || game.lastSnapshot.observedAt >= latestObservation,
-      });
+    else if (state.followGameCharacter === false && previous.followGameCharacter !== false &&
+             next.profiles.some((p) => p.id === state.activeProfileId))
+      next.activeProfileId = state.activeProfileId;
+    if (store.state.followGameCharacter === false && next.followGameCharacter === true && game.root) {
+      const snapshot = game.lastSnapshot;
+      const live = liveCharacterSelection(next, liveBridge?.status(), snapshot?.characters ?? []);
+      if (live.kind === "matched") next.activeProfileId = live.profileId;
+      else if (live.kind === "saved" && snapshot && latestObservationRoot === game.root) {
+        next = mergeSnapshot(next, snapshot, {
+          allowActiveSelection: !latestObservation || snapshot.observedAt >= latestObservation,
+        });
+      }
     }
     return store.saveState(next);
   });
@@ -711,7 +721,14 @@ app.whenReady().then(async () => {
   liveBridge = new LiveBridge({ dataDir: app.getPath("userData") });
   const { matchingLiveFrame } = require("./core/character-freshness.cjs");
   const { LevelingAdvisor, liveQuestPreview } = require("./core/leveling.cjs");
+  const followSelection = (status) => game.root
+    ? liveCharacterSelection(store.state, status, game.lastSnapshot?.characters ?? [])
+    : { kind: "saved" };
   const liveForRenderer = (status) => {
+    const selection = followSelection(status);
+    if (selection.kind === "unsaved" || selection.kind === "unmatched") {
+      return { ...status, followSelection: selection.kind };
+    }
     const { activeProfileId, profiles } = store.state;
     const selected = profiles.find((profile) => profile.id === activeProfileId);
     const frame = matchingLiveFrame(selected, status);
@@ -719,7 +736,15 @@ app.whenReady().then(async () => {
     const preview = liveQuestPreview(selected, frame, knowledge?.bundled?.pack);
     return { ...status, liveProfileId: activeProfileId, ...(preview ? { questPreview: preview } : {}) };
   };
-  liveBridge.subscribe((status) => { if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("backstage:liveLink", liveForRenderer(status)); });
+  liveBridge.subscribe((status) => {
+    if (!resetting) {
+      const selection = followSelection(status);
+      if (selection.kind === "matched" && selection.profileId !== store.state.activeProfileId) {
+        store.saveState({ ...store.state, activeProfileId: selection.profileId });
+      }
+    }
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("backstage:liveLink", liveForRenderer(status));
+  });
   if (liveBridge.enabled) liveBridge.start();
   handle("liveLinkStatus", () => liveForRenderer(liveBridge.status()));
   handle("setLiveLink", (enabled) => liveForRenderer(liveBridge.setEnabled(enabled)));
@@ -842,11 +867,7 @@ app.whenReady().then(async () => {
   if (game) game.onSettingsProfiles = (blocks) => { if (settingsProfiles.settle(blocks)) game?.writeHandoff().catch(() => {}); };
   const leveling = new LevelingAdvisor({
     getState: () => store.state, knowledge, insights,
-    getLive: (profile) => {
-      if (profile.source?.kind === "wow-addon") return matchingLiveFrame(profile, liveBridge.status());
-      const frame = worldMap.liveFrame(profile);
-      return frame ? { ...frame, questLog: undefined, turnedIn: undefined } : null;
-    },
+    getLive: (profile) => matchingLiveFrame(profile, liveBridge.status()),
   });
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
@@ -890,10 +911,11 @@ app.whenReady().then(async () => {
     return adviceWithNextAction(activeOwner(), advice).nextAction || null;
   }
   handle("levelingAdvice", () => {
-    const advice = adviceWithNextAction();
-    if (advice.status !== "ok") return advice;
+    const profileId = activeOwner();
+    const advice = adviceWithNextAction(profileId);
+    if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
-    return { ...advice, log, canPlanLoop: Boolean(!advice.loop && buildLoop(advice, stepOptions(activeOwner()))) };
+    return { ...advice, profileId, log, canPlanLoop: Boolean(!advice.loop && buildLoop(advice, stepOptions(profileId))) };
   });
   handle("questLoop", (...args) => {
     if (args.length) throw Error("Invalid quest loop request.");
@@ -1008,7 +1030,8 @@ app.whenReady().then(async () => {
     const build = worldMap.build({});
     const zones = leveling.pack.zones.filter((z) => z.mapId === build.mapId);
     const band = zones.find((z) => z.faction === profile.faction) || zones.find((z) => z.faction === "Contested") || zones[0] || null;
-    return require("./core/zone-briefing.cjs").zoneBriefing({ build, profile, band, packs: { knowledge: knowledge.bundled?.pack || null, insights, vendors: companionService.vendorPack } });
+    const brief = require("./core/zone-briefing.cjs").zoneBriefing({ build, profile, band, packs: { knowledge: knowledge.bundled?.pack || null, insights, vendors: companionService.vendorPack } });
+    return brief ? { ...brief, profileId: profile.id } : null;
   });
   // Live moments (0.33): deaths, notable kills, cleared dungeons, profession milestones, new zones and
   // flight paths, upgrades and finished quest chains, from the strip's moments pages and live frames.
@@ -1039,28 +1062,41 @@ app.whenReady().then(async () => {
   handle("setMomentSettings", (input) => moments.setSettings(input));
   // This play session (memory only): pace, deaths, level-ups and where you walked.
   const playSession = new (require("./core/play-session.cjs").PlaySession)();
+  let playSessionSource = null;
   // Past sessions (0.48, 3.1), kept on this computer and shown on Characters → Journey.
   sessionHistory = new (require("./core/session-history.cjs").SessionHistory)({ file: path.join(app.getPath("userData"), "sessions.json") });
   liveBridge.subscribe(() => {
     try {
-      const raw = liveBridge.status().frame;
-      const mine = worldMap.liveFrame(worldMap.profile());
-      // Combat frames carry no position; they still count as play for the same character.
-      const frame = mine || (raw && raw.characterHash === playSession.key ? { ...raw, position: undefined } : null);
+      const status = liveBridge.status();
+      const profile = worldMap.profile();
+      const frame = matchingLiveFrame(profile, status);
+      if (frame && playSessionSource !== profile.source.id) {
+        playSession.reset(null);
+        playSessionSource = profile.source.id;
+      }
+      // An owned combat frame still counts as play when it has no position.
       for (const e of playSession.observe(frame)) {
         if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("backstage:playEvent", e);
         moments.onPlayEvent(e);
         // W8: keep where this character died (zone and time) so the story and the coach can name it.
-        if (e.kind === "death" && mine) journeyStore?.recordDeath(worldMap.profile()?.id, { at: e.at, mapId: e.mapId });
+        if (e.kind === "death" && frame.position) journeyStore?.recordDeath(profile.id, { at: e.at, mapId: e.mapId });
       }
       // Unlike ordinary history, a debrief cannot use a position with no saved-source link.
-      if (mine) sessionHistory.checkpoint(playSession.summary(), worldMap.profile(), { savedSourceLinked: !!mine.characterHash });
-      moments.observeFrame(raw);
+      if (frame?.position) sessionHistory.checkpoint(playSession.summary(), profile, { savedSourceLinked: true });
+      moments.observeFrame(status.frame);
     } catch {}
   });
-  handle("playSession", () => playSession.summary());
+  const selectedPlaySummary = () => {
+    const profile = worldMap.profile();
+    const live = matchingLiveFrame(profile, liveBridge.status());
+    return { ...(live && playSessionSource === profile.source.id ? playSession.summary() : { active: false }), profileId: profile?.id ?? null };
+  };
+  handle("playSession", selectedPlaySummary);
   handle("playTrail", (mapId) => {
     if (!Number.isSafeInteger(mapId) || mapId <= 0) throw Error("Invalid map.");
+    const profile = worldMap.profile();
+    if (profile?.source?.kind !== "wow-addon" || profile.source.id !== playSessionSource)
+      return { mapId, points: [], deaths: [], levelUps: [] };
     return playSession.trail(mapId);
   });
   // Zone art from the player's own WoW install, cached locally per game build.
@@ -1230,7 +1266,7 @@ app.whenReady().then(async () => {
   const journeyExtras = require("./core/journey-extras-ipc.cjs").registerJourneyExtras({
     handle, getState: () => store.state, journey: journeyStore, economy, sessions: (id) => (sessionHistory ? sessionHistory.view(id) : null), leveling,
     chains: () => moments.reference, badgesFor: (p) => require("./core/badges.cjs").badgesFor(p), getRoot: () => game?.root || null, thumbs: shotThumbs, overlay: streamOverlay,
-    playSummary: () => playSession.summary(), dialog, getWindow: () => win, showFile: (file) => shell.showItemInFolder(file),
+    playSummary: selectedPlaySummary, dialog, getWindow: () => win, showFile: (file) => shell.showItemInFolder(file),
     // Newer Electron takes pictures as clipboard items; older ones have writeImage.
     copyImage: async (png) => {
       if (typeof clipboard.writeImage === "function") return clipboard.writeImage(nativeImage.createFromBuffer(png));
@@ -1369,7 +1405,7 @@ app.whenReady().then(async () => {
   handle("openRadar", () => radar.open());
   handle("setRadarTarget", (pin) => radar.setTarget(pin === undefined ? null : pin));
   // Mini Now (0.44, 3.4): next step, XP and pace in a small always-on-top window beside the game.
-  miniNow = require("./core/mini-now-window.cjs").createMiniNow({ BrowserWindow, ipcMain, advise: () => leveling.advise(), getStep: suggestedStep, session: () => playSession.summary(), live: liveBridge, rendererDir: path.join(__dirname, "renderer"), onOpenNow: () => {
+  miniNow = require("./core/mini-now-window.cjs").createMiniNow({ BrowserWindow, ipcMain, advise: () => leveling.advise(), getStep: suggestedStep, session: selectedPlaySummary, live: liveBridge, rendererDir: path.join(__dirname, "renderer"), onOpenNow: () => {
     if (!win || win.isDestroyed()) return;
     win.show(); win.focus(); win.webContents.send("backstage:openPage", "now");
   } });

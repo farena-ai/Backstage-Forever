@@ -48,7 +48,7 @@ test("sessions are kept per character, bounded, written at most once a minute, a
 test("Journey shows past sessions; main keeps and clears them", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const main = read("src/main.cjs");
-  assert.match(main, /sessions\.json/); assert.match(main, /sessionHistory\.checkpoint\(playSession\.summary\(\), worldMap\.profile\(\),/);
+  assert.match(main, /sessions\.json/); assert.match(main, /sessionHistory\.checkpoint\(playSession\.summary\(\), profile, \{ savedSourceLinked: true \}\)/);
   assert.match(main, /history: sessionHistory \? sessionHistory\.view\(p\.id\) : null/);
   assert.match(main, /try \{ sessionHistory\?\.clear\(\); \} catch \{\}/, "Delete all local data clears them");
   assert.match(read("src/renderer/journey.js"), /<h2>Past sessions<\/h2>/);

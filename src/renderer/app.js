@@ -418,11 +418,10 @@ async function mutateStateCall(fn) {
 let pendingCharacterSelection = null;
 let fieldbookTrip = null;
 function characterSelectionPending() { return pendingCharacterSelection !== null; }
-async function selectActiveCharacter(id) {
-  const previous = pendingCharacterSelection;
-  const selection = { id };
-  pendingCharacterSelection = selection;
-  paintCharacterFreshness();
+function invalidateCharacterSelection() {
+  questNavigationRequest++; questStatusRequest++;
+  CharacterGuidance.invalidate(); QuestGuide.invalidate(); Company.invalidate();
+  Director.invalidate(); Preparation.invalidate(); Party.invalidate();
   root.querySelector("[data-helper-owner]")?.remove();
   JourneyView.invalidate();
   // Talents belong to one character: without this the page kept showing the previous one.
@@ -434,10 +433,18 @@ async function selectActiveCharacter(id) {
   root.querySelector("[data-activity-packing]")?.remove();
   GuidedRouteView.retireRecovery();
   WorldMapView.retireRouteFocus();
+}
+async function selectActiveCharacter(id) {
+  const previous = pendingCharacterSelection;
+  const selection = { id };
+  pendingCharacterSelection = selection;
+  paintCharacterFreshness();
+  invalidateCharacterSelection();
   // Keep saves in picker order, including when the player changes their mind mid-save.
   selection.save = (async () => {
     if (previous) await previous.save.catch(() => {});
-    if (pendingCharacterSelection === selection) await persist({ ...state, activeProfileId: id });
+    if (pendingCharacterSelection === selection)
+      await persist({ ...state, activeProfileId: id, ...(gameStatus.connected ? { followGameCharacter: false } : {}) });
   })();
   try {
     await selection.save;
@@ -452,6 +459,13 @@ async function selectActiveCharacter(id) {
 async function persist(next) {
   state = await mutateStateCall(() => api.saveState(next, state));
   await refreshBrief();
+}
+async function setFollowWoW(follow) {
+  const previous = state.activeProfileId;
+  rememberDrafts();
+  await persist({ ...state, followGameCharacter: follow });
+  if (previous !== state.activeProfileId) invalidateCharacterSelection();
+  render();
 }
 function editedState(edit) {
   const next = structuredClone(state);
@@ -480,6 +494,11 @@ function refreshGameStatusWidget(status = gameStatus) {
   const label = chip.querySelector("[data-game-connection-label]");
   if (label) label.textContent = unavailable ? "Game folder unavailable" : status.connected ? LivingSetup.prepared(status) ? "Compass prepared" : "Game connected" : "Connect game";
 }
+function followWoWControl() {
+  if (!gameStatus.connected || !profile()) return "";
+  const following = state.followGameCharacter !== false;
+  return `<small>${following ? "Following WoW" : "Character pinned"}</small><button type="button" data-shell-control="follow-wow" data-command="toggle-follow-wow">${following ? "Pin this character" : "Resume Follow WoW"}</button>`;
+}
 function selectedCharacterFreshness() {
   const selected = state && !characterSelectionPending() ? profile() : null;
   if (!selected) return { text: "", repair: false };
@@ -497,6 +516,15 @@ function paintCharacterFreshness() {
   status.hidden = !text;
   status.dataset.characterFreshness = kind || "";
   root.querySelector("[data-command='fix-character-connection']").hidden = !repair;
+  const followNote = root.querySelector("[data-follow-wow-note]");
+  if (followNote) {
+    const follow = state.followGameCharacter !== false && window.LiveLink?.status()?.followSelection;
+    const note = follow === "unsaved" ? "Waiting for this character’s first WoW save."
+      : follow === "unmatched" ? "Showing saved progress until the live character can be matched." : "";
+    const translated = window.I18n?.tr(note) || note;
+    if (followNote.textContent !== translated) followNote.textContent = translated;
+    followNote.hidden = !note;
+  }
   const location = root.querySelector("[data-companion-character-location]");
   if (location) {
     const current = characterSelectionPending() ? null : profile();
@@ -509,7 +537,11 @@ function paintCharacterFreshness() {
     paintCompanionQuestPreview(current?.quests, live);
   }
 }
-window.addEventListener("bf-live-status", paintCharacterFreshness);
+window.addEventListener("bf-live-status", () => {
+  paintCharacterFreshness();
+  const live = window.LiveLink?.status();
+  if (state && live?.liveProfileId && live.liveProfileId !== state.activeProfileId) void refreshGameSnapshot();
+});
 
 function paintCompanionQuestPreview(saved, live) {
   const panel = root.querySelector("[data-companion-quest-preview]");
@@ -644,7 +676,7 @@ function render() {
   const previousSupplyDesk = root.querySelector("[data-supply-desk]");
   const supplyFocus = previousSupplyDesk?.contains(document.activeElement) ? document.activeElement : null;
   const previousPracticeLab = page === "practice-lab" ? root.querySelector("[data-practice-lab]") : null;
-  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row"><small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${page === "practice-lab" ? "" : setupDock()}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div>`;
+  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${page === "practice-lab" ? "" : setupDock()}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div>`;
   if (pendingCharacterSelection) document.getElementById("active-character").value = pendingCharacterSelection.id;
   void NowView.syncDismissals();
   paintCharacterFreshness();
@@ -796,7 +828,7 @@ function helperDraftCharacter() {
   return current;
 }
 function gameConnection() {
-  return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Game connection", title: "Connect WoW Forever", subtitle: gameStatus.connected ? (gameStatus.addonCurrent ? "Connected · addon up to date" : "Connected · addon needs an update") : "Not connected yet: find your game folder below." })}<section class="panel"><h2>${setupReady() ? "Companion files prepared" : "Game connection"}</h2><p class="setup-status">${esc(gameStatus.companionMessage || gameStatus.message || "Choose your game folder to begin.")}</p><div class="actions">${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? '<button class="primary" data-command="game-connect">Choose game folder</button>' : ""}<button class="${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? "subtle" : "primary"}" data-command="setup-open">Set up my companion</button></div>${LivingSetup.activation(gameStatus, esc)}${LivingSetup.savedRecovery(gameStatus, esc)}${LivingSetup.coverage(gameStatus, esc)}<hr class="rule"><h3>Desktop saved characters</h3><label class="check-label"><input type="checkbox" id="follow-game-character" ${state.followGameCharacter !== false ? "checked" : ""}>Follow my last played character</label><p>After the game saves, follow the last played character in this desktop journal. Pausing keeps your manual selection; live guidance in WoW keeps working.</p><p>${esc(profile() ? snapshotLabel(profile()) : "Desktop · no saved character yet")}</p><p>${savedHelp}</p><details data-living-disclosure="connection-checks"><summary>Connection checks and tools</summary>${setupChecks()}<div class="actions"><button data-command="game-discover">Find my game</button><button data-command="game-connect">Choose game folder</button>${gameStatus.connected ? '<button data-command="game-install">Repair companion addon</button><button data-command="game-refresh">Refresh saved snapshot</button><button data-command="game-disconnect">Disconnect game</button>' : ""}</div><p>Refresh reads existing saved files. It does not request a save or interrupt your game.</p></details>${window.LiveLink ? LiveLink.markup() : ""}${window.AskInGame ? AskInGame.markup() : ""}${window.MomentsView ? MomentsView.settingsMarkup() : ""}${HelperPreferences.markup(esc, helperDraftCharacter(), root.querySelector('[data-helper-owner]'))}${window.CommunityView ? CommunityView.markup() : ""}</section>${window.SettingsProfiles ? SettingsProfiles.markup() : ""}<section class="panel">${DesktopViewPresets.markup(profile()?.id ?? null, esc)}</section>`;
+  return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Game connection", title: "Connect WoW Forever", subtitle: gameStatus.connected ? (gameStatus.addonCurrent ? "Connected · addon up to date" : "Connected · addon needs an update") : "Not connected yet: find your game folder below." })}<section class="panel"><h2>${setupReady() ? "Companion files prepared" : "Game connection"}</h2><p class="setup-status">${esc(gameStatus.companionMessage || gameStatus.message || "Choose your game folder to begin.")}</p><div class="actions">${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? '<button class="primary" data-command="game-connect">Choose game folder</button>' : ""}<button class="${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? "subtle" : "primary"}" data-command="setup-open">Set up my companion</button></div>${LivingSetup.activation(gameStatus, esc)}${LivingSetup.savedRecovery(gameStatus, esc)}${LivingSetup.coverage(gameStatus, esc)}<hr class="rule"><h3>Desktop saved characters</h3><label class="check-label"><input type="checkbox" id="follow-game-character" ${state.followGameCharacter !== false ? "checked" : ""}>Follow WoW</label><p>Switch to the character you’re playing as soon as BF recognizes them. When the live link is unavailable, BF follows new saved progress. Picking an alt pins that character until you resume following.</p><p>${esc(profile() ? snapshotLabel(profile()) : "Desktop · no saved character yet")}</p><p>${savedHelp}</p><details data-living-disclosure="connection-checks"><summary>Connection checks and tools</summary>${setupChecks()}<div class="actions"><button data-command="game-discover">Find my game</button><button data-command="game-connect">Choose game folder</button>${gameStatus.connected ? '<button data-command="game-install">Repair companion addon</button><button data-command="game-refresh">Refresh saved snapshot</button><button data-command="game-disconnect">Disconnect game</button>' : ""}</div><p>Refresh reads existing saved files. It does not request a save or interrupt your game.</p></details>${window.LiveLink ? LiveLink.markup() : ""}${window.AskInGame ? AskInGame.markup() : ""}${window.MomentsView ? MomentsView.settingsMarkup() : ""}${HelperPreferences.markup(esc, helperDraftCharacter(), root.querySelector('[data-helper-owner]'))}${window.CommunityView ? CommunityView.markup() : ""}</section>${window.SettingsProfiles ? SettingsProfiles.markup() : ""}<section class="panel">${DesktopViewPresets.markup(profile()?.id ?? null, esc)}</section>`;
 }
 async function mutateGame(fn) {
   const generation = setupGeneration;
@@ -903,9 +935,8 @@ function adventure() {
   const facts = p ? [`Level ${esc(p.level)} ${esc(p.className || "adventurer")}`,
     quests.length ? `<strong>${ready}</strong> of ${quests.length} quest${quests.length === 1 ? "" : "s"} ready to hand in` : "No saved quests yet",
     goals.length ? `<strong>${done}</strong> of ${goals.length} goal${goals.length === 1 ? "" : "s"} done` : ""].filter(Boolean).join(" · ") : "";
-  const paused = p && state.followGameCharacter === false ? `<span class="follow-paused"><span class="ph-chip">Saved-game follow paused · showing your pick</span><button data-command="follow-saved">Follow saved game</button></span>` : "";
   const hero = PageHero.render({ art: "adventure", eyebrow: "Adventure · Your next step", title: p ? esc(p.name) : "Your next step", character: p,
-    subtitle: facts || "Connect the game and log in once: your quests, goals and professions turn into next steps here.", aside: paused });
+    subtitle: facts || "Connect the game and log in once: your quests, goals and professions turn into next steps here." });
   if (!p) return `<div class="bf-page adventure-page">${hero}${LivingSetup.empty(gameStatus, esc)}${AdventureCoach.render()}${PlayerNavigation.disclosure("coach-quest-plan", "Quest plan & session details", Director.panel(null))}</div>`;
   const goalCard = `<section class="bf-card adventure-journal"><h2>Your goals <small>${done} / ${goals.length} complete</small></h2>${goals.length ? goals.map((g) => `<div class="goal"><label class="${g.done ? "done" : ""}"><input type="checkbox" data-goal="${esc(g.id)}" ${g.done ? "checked" : ""}><span>${esc(g.text)}</span></label><button data-remove-goal="${esc(g.id)}" aria-label="Delete goal: ${esc(g.text)}">×</button></div>`).join("") : `<p>Write down what you want from this character: a profession at 150, your first mount at 40, a dungeon with friends. Tick them off as you go.</p>`}<form id="goal-form" class="inline goal-form"><label>New goal<input name="goal" maxlength="1000" placeholder="e.g. Reach 150 in Tailoring" required></label><button type="submit" aria-label="Add goal">+ Add</button></form></section>`;
   return `<div class="bf-page adventure-page">${hero}${LivingSetup.coverage(gameStatus, esc)}<div class="bf-grid"><div class="bf-col">${AdventureCoach.render()}${CommandCenter.steps(plan, CommandCenter.options(p.id), esc)}${PlayerNavigation.disclosure("coach-quest-plan", "Quest plan & session details", Director.panel(plan?.director || null))}</div><div class="bf-col">${goalCard}${CommandCenter.readiness(brief, esc)}</div></div>${situationCards()}${PlayerNavigation.disclosure("voice", "Voice · optional local reading", Voice.markup("plan"))}</div>`;
@@ -1438,11 +1469,9 @@ Company.init({
     return result;
   },
   open: selectedId => action(async () => {
-    Company.invalidate();
     await autosaveQueue;
-    await persist({ ...state, activeProfileId: selectedId });
     page = "now";
-    render();
+    await selectActiveCharacter(selectedId);
   }),
 });
 root.addEventListener("click", (event) => {
@@ -1581,8 +1610,7 @@ root.addEventListener("click", (event) => {
       await QuestGuide.open(Number(button.dataset.questOpen));
     }
     if (button.dataset.character) {
-      await persist({ ...state, activeProfileId: button.dataset.character });
-      render();
+      await selectActiveCharacter(button.dataset.character);
     }
     if (button.dataset.provider) {
       connection = button.dataset.provider;
@@ -1708,10 +1736,8 @@ root.addEventListener("click", (event) => {
         } finally { launchBusy = false; if (button.isConnected) button.disabled = false; }
         break;
       }
-      case "follow-saved":
-        rememberDrafts();
-        await persist({ ...state, followGameCharacter: true });
-        render();
+      case "toggle-follow-wow":
+        await setFollowWoW(state.followGameCharacter === false);
         break;
       case "refresh-models":
         await fetchModels(true);
@@ -1963,7 +1989,6 @@ root.addEventListener("change", (event) =>
   action(async () => {
     if (event.target.closest("[data-company],[data-preparation],[data-party],[data-view-presets]")) return;
     if (event.target.id === "active-character" || event.target.id === "access-method") retireCompanion();
-    if (event.target.id === "active-character") { questNavigationRequest++;questStatusRequest++;CharacterGuidance.invalidate(); QuestGuide.invalidate(); Company.invalidate(); Director.invalidate(); Preparation.invalidate(); Party.invalidate(); }
     if (event.target.dataset.planOption && state.activeProfileId) {
       const selected = CommandCenter.options(state.activeProfileId);
       const key = event.target.dataset.planOption;
@@ -2001,9 +2026,7 @@ root.addEventListener("change", (event) =>
     }
     if (event.target.id === "follow-game-character") {
       await autosaveQueue;
-      rememberDrafts();
-      await persist({ ...state, followGameCharacter: event.target.checked });
-      render();
+      await setFollowWoW(event.target.checked);
     }
     if (event.target.id === "share-profile") {
       shareCharacter = event.target.checked;
@@ -2250,7 +2273,7 @@ setInterval(() => {
 let snapshotPolling = false,
   snapshotRenderPending = false,
   pendingSnapshot = null;
-setInterval(async () => {
+async function refreshGameSnapshot() {
   if (!state || !api.gameSnapshot || snapshotPolling || stateMutationBusy)
     return;
   snapshotPolling = true;
@@ -2271,6 +2294,19 @@ setInterval(async () => {
       result = { ...result, state: { ...result.state, onboarded: false } };
     }
     refreshGameStatusWidget(result.gameStatus || {});
+    if (state.activeProfileId !== result.state.activeProfileId && result.state.followGameCharacter !== false) {
+      // Retire the outgoing character before painting any new advice. Draft fields
+      // remain keyed to the original character and can be restored when they return.
+      rememberDrafts();
+      invalidateCharacterSelection();
+      pendingSnapshot = null;
+      snapshotRenderPending = false;
+      state = result.state;
+      gameStatus = result.gameStatus || {};
+      acceptBrief(result);
+      render();
+      return;
+    }
     // Retire the outgoing draft before its focused preview can defer the poll.
     // Leave same-owner selections and other edits alone.
     const helperDraft = root.querySelector("[data-helper-owner]");
@@ -2353,7 +2389,8 @@ setInterval(async () => {
     snapshotPolling = false;
     paintCharacterFreshness();
   }
-}, 5000);
+}
+setInterval(refreshGameSnapshot, 5000);
 
 document.addEventListener("visibilitychange", () => {
   document.body.dataset.paused = String(document.hidden);
