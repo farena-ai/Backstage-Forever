@@ -84,7 +84,7 @@ window.WorldMapView = (() => {
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
-  const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination]) : null;
+  const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination, step.evidence, step.detail]) : null;
   function nextActionMarkup(step) {
     if (!step) return "";
     const where = step.where;
@@ -984,12 +984,14 @@ window.WorldMapView = (() => {
       questLoop = usable ? receipt : null;
       nextAdvice = receipt?.profileId === profileId ? receipt : null;
       if (focused?.advisorKey && focused.advisorKey !== actionSignature(shownNextAction())) clearAdvisorPin();
-      const retired = !questLoop && focused?.questLoop;
+      const currentLoop = shownQuestLoop();
+      const currentStop = currentLoop?.stops[currentLoop.currentIndex];
+      const priorStop = prior?.stops[prior.currentIndex];
+      const retired = focused?.questLoop && (!currentLoop || (focused.automatic && (currentLoop.paused || !currentStop)));
       if (retired) { focused = null; selected = null; card(); }
       const changed = paintQuestLoop();
-      if (prior && focused?.automatic && prior.currentIndex !== loop?.currentIndex && shownQuestLoop()) {
-        if (loop.currentIndex >= 0) showQuestStop(loop.currentIndex, { automatic: true });
-        else { focused = null; selected = null; card(); }
+      if (priorStop && currentStop && focused?.automatic && actionSignature(priorStop) !== actionSignature(currentStop)) {
+        showQuestStop(currentLoop.currentIndex, { automatic: true });
       }
       if (pendingLoopFit && profileId === pendingLoopFit.profileId && shownQuestLoop()?.mapId === pendingLoopFit.mapId) {
         pendingLoopFit = null;

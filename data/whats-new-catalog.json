@@ -8594,6 +8594,34 @@
           "text": "Read light button labels more easily. The buttons in What’s New have crisp text and a softer outline shadow, including when you hover over them."
         }
       ]
+    },
+    {
+      "version": "1.29.8",
+      "channel": "stable",
+      "source": "docs/releases/1.29.8.md",
+      "title": "Backstage Forever 1.29.8 — Shared next quest guidance",
+      "changes": [
+        {
+          "id": "shared-next-quest-guidance",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "See the same next step across Backstage Forever. Now, World Map, and Companion agree on what to do next, where to go, and who takes the hand-in when that information is available. World Map can mark the recommended destination in one click."
+        },
+        {
+          "id": "character-aware-next-quest",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Ask what to do next. Companion answers locally using the selected character. It uses a matching live quest log when available and labels the saved fallback."
+        }
+      ]
     }
   ],
   "excluded": [

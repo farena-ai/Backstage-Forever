@@ -335,6 +335,10 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.locator("#active-character").selectOption("Alpha");
     await page.locator('[data-nav="now"]').first().click();
     await page.waitForFunction(() => NowView._state().advice?.character?.name === "Alpha" && NowView._state().advice?.log?.live);
+    await frame({ seq: 11, questLogHash: 0 });
+    await page.waitForFunction(() => NowView._state().advice?.log?.live === false);
+    await frame({ seq: 12, questLogHash: 0, questLog: [] });
+    await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
     console.log("Now smoke passed, including shared advice, quest loop progression and character switching");
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { clearTimeout(watchdog); await app?.close().catch(() => {}); await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }

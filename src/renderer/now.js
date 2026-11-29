@@ -107,7 +107,8 @@ window.NowView = (() => {
   }
   function steps(a, hidden, pinnedQuest) {
     const list = (a.recommendations || []).filter(step => !hidden.includes(step.key) && (step.questId == null || step.questId !== pinnedQuest));
-    const current = a.nextAction || a.loopStep;
+    const next = a.nextAction;
+    const current = a.loopStep || (next && !hidden.includes(next.key) && (pinnedQuest == null || next.questId !== pinnedQuest) ? next : null);
     const ordered = current ? [current, ...list.filter(step => step.key !== current.key)] : list;
     return ordered.slice(0, 4).map(step => {
       const kind = ({ turnin: "hand-in", objective: "quest", pickup: "zone", dead: "death", training: "train" })[step.kind] || step.kind;
@@ -247,8 +248,9 @@ window.NowView = (() => {
     const pinKey = pin && `pin:${pin.id}`;
     const rankedPin = advice?.recommendations?.some(step => pin?.questId && step.questId === pin.questId) && !keys.includes(pinKey);
     const suggestPin = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && !advice?.nextAction && !advice?.loopStep && !advice?.character?.dead);
+    const showPinAlongsideNext = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && advice?.nextAction && !advice?.character?.dead);
     const objective = window.ObjectiveView?.card({ profileId: activeId(), suggested: suggestPin, dismiss: suggestPin ? dismissButton(pinKey) : "" }) || "";
-    const priorityPin = suggestPin ? objective : "", supportingPin = suggestPin ? "" : objective;
+    const priorityPin = suggestPin ? objective : "", supportingPin = suggestPin || showPinAlongsideNext ? "" : objective;
     if (error) return `${priorityPin}<div class="now-card"><p role="status">${esc(error)}</p></div>${supportingPin}`;
     if (!advice) return `${priorityPin}<div class="now-card"><p role="status">Working out your next move…</p></div>${supportingPin}`;
     if (advice.status !== "ok") {
@@ -284,6 +286,7 @@ window.NowView = (() => {
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
       </article>`}
       ${loopAction(a)}
+      ${showPinAlongsideNext ? objective : ""}
       ${alternatives.length ? `<details class="now-card now-followups"><summary>More suggestions</summary><ol class="now-steps">${alternatives.map(s => stepRow(s)).join("")}</ol></details>` : ""}
       </div>
       ${sessionCard(a)}
@@ -394,9 +397,9 @@ window.NowView = (() => {
     if (!document.querySelector("[data-now]")) return;
     const f = status?.frame;
     if (setup && setup.live?.signal !== status?.signal) { setup.live = status; lastKey = ""; liveLine(); }
-    const key = f?.position ? [f.position.mapId, Math.floor(f.position.x * 40), Math.floor(f.position.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, Math.floor((f.xpPercent ?? 0) / 5),
+    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, Math.floor((f.xpPercent ?? 0) / 5),
       // Live quest pages: a hand-in or a newly finished objective refreshes too.
-      (f.questLog || []).map((q) => q.id + (q.complete ? "c" : "")).join(","), (f.turnedIn || []).join(",")].join("|") : "none";
+      Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;
     lastKey = key;
     clearTimeout(timer);
@@ -432,6 +435,7 @@ window.NowView = (() => {
         try { localStorage.setItem(dismissStorage(hidden.id), JSON.stringify({ day: hidden.day, keys: hidden.keys })); } catch {}
         void syncDismissals();
         paint();
+        request = null;
         void load();
         (document.querySelector("[data-now-next-heading]") || document.querySelector("[data-objective-heading]"))?.focus({ preventScroll: true });
         return;
