@@ -211,7 +211,9 @@ class LevelingAdvisor {
       // Without a recorded hand-in NPC, quests usually go back to whoever gave them.
       if (q.complete) {
         const g = !rec?.turnIns?.length && (rec?.givers || []).map(spot).find((target) => Number.isFinite(target?.x));
-        const turnIn = game ? { ...recorded, ...game, mapName: mapName(game.mapId), evidence: "game-waypoint" } : receiver || (g ? { ...g, guess: true, evidence: "likely-quest-giver" } : null);
+        const differentMap = game && recorded?.mapId != null && recorded.mapId !== game.mapId;
+        const gameReceiver = differentMap ? { referenceReceiver: recorded.name, referenceZone: recorded.mapName } : recorded;
+        const turnIn = game ? { ...gameReceiver, ...game, mapName: mapName(game.mapId), evidence: "game-waypoint" } : receiver || (g ? { ...g, guess: true, evidence: "likely-quest-giver" } : null);
         ready.push({ id: q.id, title: q.title, level: rec?.level ?? null, turnIn });
       }
       else {

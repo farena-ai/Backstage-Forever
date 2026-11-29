@@ -159,6 +159,22 @@ test("Not now hides only today's suggestion for this character without clearing 
   assert.match(priority(await tomorrow.mount()), /Herbal aid/);
 });
 
+test("an unmatched private pin stays actionable beside the shared quest recommendation", async () => {
+  const state = pinnedState();
+  const step = { kind: "objective", key: "quest:100", questId: 100, title: "Shared quest", detail: "Find the next clue" };
+  const app = dashboard({ levelingAdvice: async () => ({
+    status: "ok", character: { name: "Rolica", level: 20 }, zones: [], log: { inLog: 0, ready: [], active: [] },
+    nextAction: step, recommendations: [step],
+  }) }, {}, { state });
+  const html = await app.mount();
+  assert.match(priority(html), /Shared quest/);
+  assert.match(html, /Your objective[\s\S]*Herbal aid[\s\S]*data-now-dismiss-pin/);
+  app.click("[data-now-dismiss-pin]");
+  assert.match(priority(app.body.innerHTML), /Shared quest/);
+  assert.doesNotMatch(app.body.innerHTML, /data-now-dismiss-pin/);
+  assert.equal(state.objectives[0].id, "pin");
+});
+
 test("a new pin can lead today after the old one is dismissed", async () => {
   const storage = new Map(), state = pinnedState();
   const app = dashboard({}, {}, { storage, state });

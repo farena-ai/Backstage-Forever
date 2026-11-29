@@ -36,10 +36,12 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
     const evidence = !where ? "missing-location" : ready.turnIn.evidence || (ready.turnIn.guess ? "likely-quest-giver" : "verified-turn-in");
     const uncertain = ready.turnIn?.guess || ready.turnIn?.evidence === "reference";
     const receiver = npc ? `${uncertain ? "Probably to" : "To"} ${npc}` : null;
+    const alternate = ready.turnIn?.referenceReceiver;
     const detail = where
-      ? `${receiver || "Game waypoint"} at ${(where.x * 100).toFixed(1)}, ${(where.y * 100).toFixed(1)}${receiver ? "" : ". Turn-in NPC not recorded."}`
+      ? `${receiver || "Game waypoint"} at ${(where.x * 100).toFixed(1)}, ${(where.y * 100).toFixed(1)}${receiver ? "" : alternate ? ". Turn-in NPC at this waypoint is unconfirmed." : ". Turn-in NPC not recorded."}`
       : [receiver && `${receiver}.`, "Hand-in location not recorded yet."].filter(Boolean).join(" ");
-    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, title: `Hand in ${ready.title}`, detail, where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
+    const turnIn = alternate ? `The Forever reference lists ${alternate}${ready.turnIn.referenceZone ? ` in ${ready.turnIn.referenceZone}` : ""}.` : null;
+    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, title: `Hand in ${ready.title}`, detail, turnIn, where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
       spoken: `Hand in ${ready.title}${npc ? `${uncertain ? ", probably to" : " to"} ${npc}` : ""}${dir ? `, ${dir}` : ""}.` }, 75);
   }
   for (const active of log.active || []) {

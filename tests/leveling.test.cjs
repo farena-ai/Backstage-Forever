@@ -58,6 +58,20 @@ test("an observed empty quest log is distinct from a missing one", () => {
   assert.equal(advisor({ level: 15, quests: [] }).advise().log.known, true);
 });
 
+test("a game hand-in waypoint in another zone does not claim the reference NPC is at the pin", () => {
+  const { KnowledgeIndex } = require("../src/core/knowledge.cjs");
+  const { nextStep } = require("../src/core/next-step.cjs");
+  const p = { id: "A", name: "P", level: 15, clientBuild: pack.build, captureVersion: "1.29.8", faction: "Horde", source: { kind: "wow-addon", updatedAt: "2026-11-29T12:00:00.000Z" },
+    quests: [{ id: 96294, title: "A Darker Truth", complete: true, objectives: [], destination: { mapId: 1413, x: .123, y: .568 } }] };
+  const a = new LevelingAdvisor({ getState: () => ({ activeProfileId: p.id, profiles: [p] }), knowledge: { bundled: new KnowledgeIndex(pack) } });
+  const step = nextStep(a.advise());
+  assert.equal(step.evidence, "game-waypoint");
+  assert.equal(step.destination, null);
+  assert.equal(step.where.mapId, 1413);
+  assert.match(step.detail, /12.3, 56.8.*unconfirmed/);
+  assert.equal(step.turnIn, "The Forever reference lists Muln Earthfury in Mulgore.");
+});
+
 test("recorded objectives require a matching objective and game waypoints stay in their quest phase", () => {
   const { KnowledgeIndex } = require("../src/core/knowledge.cjs");
   const profile = { id: "A", level: 6, faction: "Alliance", captureVersion: "1.29.3", clientBuild: pack.build,

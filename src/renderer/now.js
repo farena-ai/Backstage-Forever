@@ -249,7 +249,9 @@ window.NowView = (() => {
     const rankedPin = advice?.recommendations?.some(step => pin?.questId && step.questId === pin.questId) && !keys.includes(pinKey);
     const suggestPin = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && !advice?.nextAction && !advice?.loopStep && !advice?.character?.dead);
     const showPinAlongsideNext = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && advice?.nextAction && !advice?.character?.dead);
-    const objective = window.ObjectiveView?.card({ profileId: activeId(), suggested: suggestPin, dismiss: suggestPin ? dismissButton(pinKey) : "" }) || "";
+    const dismissPin = suggestPin ? dismissButton(pinKey) : showPinAlongsideNext
+      ? '<button type="button" data-now-dismiss-pin title="Move this pinned objective out of your next steps until tomorrow">Not now</button>' : "";
+    const objective = window.ObjectiveView?.card({ profileId: activeId(), suggested: suggestPin, dismiss: dismissPin }) || "";
     const priorityPin = suggestPin ? objective : "", supportingPin = suggestPin || showPinAlongsideNext ? "" : objective;
     if (error) return `${priorityPin}<div class="now-card"><p role="status">${esc(error)}</p></div>${supportingPin}`;
     if (!advice) return `${priorityPin}<div class="now-card"><p role="status">Working out your next move…</p></div>${supportingPin}`;
@@ -427,8 +429,10 @@ window.NowView = (() => {
         e.stopPropagation();
         return;
       }
-      if (e.target.closest("[data-now-dismiss]")) {
-        const current = displayedDismissal;
+      const pinDismiss = e.target.closest("[data-now-dismiss-pin]");
+      if (pinDismiss || e.target.closest("[data-now-dismiss]")) {
+        const pin = pinDismiss && window.ObjectiveView?.recommendation(activeId());
+        const current = pinDismiss ? pin && { id: activeId(), key: `pin:${pin.id}` } : displayedDismissal;
         if (!current || current.id !== activeId() || root !== mountedFor || window.characterSelectionPending?.()) return;
         const hidden = dismissed();
         hidden.keys = [...hidden.keys.filter(key => key !== current.key), current.key].slice(-32);
