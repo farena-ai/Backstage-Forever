@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.9 - Reliable guild linking
+
+- Guild links survive a WoW reload and work when Forever supplies the realm through the character's name. Guild setup explains how to recover a waiting link and choose a Discord text channel. See the [release notes](docs/releases/1.29.9.md).
+
 ## 1.29.8 - Shared next quest guidance
 
 - Now, World Map, and Companion use the same recommendation for your selected character, including the destination and hand-in NPC when recorded. See the [release notes](docs/releases/1.29.8.md).

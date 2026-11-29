@@ -69,6 +69,7 @@ test("German, French and Spanish hold every sentence of the category, the consen
   const sentences = [W.GUILD.label, W.GUILD.text, ...W.GUILD.join, W.GUILD.board, W.GUILD.boardHolds, W.GUILD.boardOn, W.GUILD.leader, ...W.GUILD.who, ...W.GUILD.leave, W.GUILD.never, W.GUILD.exception, W.GUILD.planner,
     ...["guildJoin", "guildCreate", "guildEvent", "guildSignup", "guildMember", "board", "boardRead", "live"].flatMap((n) => W.FIELDS[n].flatMap(([, label, what]) => [label, what].filter(Boolean))),
     "Join", "Not now", "Never for this guild", "Connect our guild to Discord", "Add to Discord", "Type this in game", "Send a test post", "Link my Discord", "Delete our guild's data", "Rotate code", "Discord connection is not available yet.",
+    "Still waiting? Type /reload in WoW once. Backstage Forever checks the saved link automatically.", "Choose a regular Discord text channel for event posts.",
     "Live", "Reconnecting…", "Offline", "Realm party board", "Group planner", "People you have run with", "Renew", "Remove", "What is live, and what waits for /reload",
     ...["offline", "rate", "blocked", "forbidden", "gone", "exists", "invalid", "consent", "full"].map((code) => new G.GuildError(code).message)];
   for (const lang of ["de", "fr", "es"]) {

@@ -514,6 +514,8 @@
   "Waiting for the service. It is sent by itself.": "En attente du service. L'envoi se fait tout seul.",
   "Waiting for you in the browser": "En attente de toi dans le navigateur",
   "Waiting for you to type it": "En attente que tu la tapes",
+  "Still waiting? Type /reload in WoW once. Backstage Forever checks the saved link automatically.": "Toujours en attente ? Tape /reload une fois dans WoW. Backstage Forever vérifie automatiquement le lien enregistré.",
+  "Choose a regular Discord text channel for event posts.": "Choisis un salon textuel Discord classique pour publier les événements.",
   "Waits for your next /reload. A running game cannot be written to": "Attend ton prochain /reload. On ne peut pas écrire dans un jeu en cours",
   "Wants a group": "Cherche un groupe",
   "What is live, and what waits for /reload": "Ce qui est en direct, et ce qui attend /reload",
