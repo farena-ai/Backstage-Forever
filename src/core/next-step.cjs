@@ -1,5 +1,5 @@
 "use strict";
-// Rank desktop advice once for Now, Mini Now and spoken steps.
+// Rank desktop advice for Now, Map, Companion, Mini Now and spoken steps.
 const DIRS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
 
 /** Compass words from one map point to another on the same map (map y grows southwards). */
@@ -10,8 +10,6 @@ function direction(from, to) {
   const i = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
   return { words: `${d < 0.06 ? "a short way " : ""}${DIRS[i]}`, near: false, distance: d };
 }
-const coords = (w) => (w && Number.isFinite(w.x) && Number.isFinite(w.y) ? `${(w.x * 100).toFixed(1)}, ${(w.y * 100).toFixed(1)}` : null);
-
 function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
   if (!advice || (advice.status && advice.status !== "ok")) return [];
   const me = advice.character?.position || null, log = advice.log || {}, zone = advice.next || null;
@@ -36,15 +34,22 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
     const { where, dir } = placed(ready.turnIn);
     const npc = ready.turnIn?.name || null;
     const evidence = !where ? "missing-location" : ready.turnIn.evidence || (ready.turnIn.guess ? "likely-quest-giver" : "verified-turn-in");
-    const uncertain = evidence !== "verified-turn-in";
-    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, title: `Hand in ${ready.title}`, detail: npc && where ? `${uncertain ? "Probably to" : "To"} ${npc} at ${coords(where)}` : where ? `Game waypoint at ${coords(where)}` : "Hand-in location not recorded yet.", where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
-      spoken: `Hand in ${ready.title}${npc && where ? `${uncertain ? ", probably to" : " to"} ${npc}` : ""}${dir ? `, ${dir}` : ""}.` }, 75);
+    const uncertain = ready.turnIn?.guess || ready.turnIn?.evidence === "reference";
+    const receiver = npc ? `${uncertain ? "Probably to" : "To"} ${npc}` : null;
+    const alternate = ready.turnIn?.referenceReceiver;
+    const detail = where
+      ? `${receiver || "Game waypoint"} at ${(where.x * 100).toFixed(1)}, ${(where.y * 100).toFixed(1)}${receiver ? "" : alternate ? ". Turn-in NPC at this waypoint is unconfirmed." : ". Turn-in NPC not recorded."}`
+      : [receiver && `${receiver}.`, "Hand-in location not recorded yet."].filter(Boolean).join(" ");
+    const turnIn = alternate ? `The Forever reference lists ${alternate}${ready.turnIn.referenceZone ? ` in ${ready.turnIn.referenceZone}` : ""}.` : null;
+    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, title: `Hand in ${ready.title}`, detail, turnIn, where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
+      spoken: `Hand in ${ready.title}${npc ? `${uncertain ? ", probably to" : " to"} ${npc}` : ""}${dir ? `, ${dir}` : ""}.` }, 75);
   }
   for (const active of log.active || []) {
     const { where, dir } = placed(active.where);
     const progress = active.total ? `${active.done}/${active.total}` : null;
     const evidence = where ? active.where.evidence || "recorded-objective" : "missing-location";
-    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${log.live && active.total ? " Objective details come from your save." : ""}`,
+    const turnIn = active.turnIn?.name ? `${active.turnIn.evidence === "reference" ? "Check the hand-in with" : "When ready, turn in to"} ${active.turnIn.name}.` : null;
+    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), turnIn, progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${log.live && active.total ? " Objective details come from your save." : ""}`,
       spoken: `${active.title}: ${active.next || "keep going"}${dir ? `, ${dir}` : ""}.` }, 59);
   }
   const training = advice.training;
@@ -68,4 +73,18 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
 
 function nextStep(advice, options) { return recommendSteps(advice, options)[0] || null; }
 
-module.exports = { nextStep, direction, recommendSteps };
+function planNextAction(advice, options, loop) {
+  const recommendations = recommendSteps(advice, options);
+  const stop = loop?.stops[loop.currentIndex];
+  let loopStep = null;
+  if (stop && advice?.status === "ok" && !advice.character.dead) {
+    const current = recommendations.find(step => step.key === stop.key) || recommendSteps(advice).find(step => step.key === stop.key);
+    if (current?.where?.mapId === loop.mapId) {
+      loopStep = { ...current, reason: `Stop ${loop.currentIndex + 1} of ${loop.stops.length} in your nearby quest loop. ${current.reason}` };
+    }
+  }
+  const nextAction = loopStep || recommendations[0] || null;
+  return { recommendations, loopStep, nextAction };
+}
+
+module.exports = { nextStep, direction, recommendSteps, planNextAction };

@@ -9,15 +9,16 @@ window.NowView = (() => {
   const pct = (v) => (v * 100).toFixed(1);
   const at = (w) => (w && Number.isFinite(w.x) ? `${esc(w.mapName || "")} ${pct(w.x)}, ${pct(w.y)}` : "");
   // goal: what to do at the target, shown on the map's focus card ({ title, steps[], questId? }).
-  const mapBtn = (w, label, sub, npcId, goal) => (w && Number.isSafeInteger(w.mapId) && Number.isFinite(w.x)
-    ? `<button type="button" data-now-map='${esc(JSON.stringify({ mapId: w.mapId, x: w.x, y: w.y, label, sub: sub || null, npcId: npcId || null, goal: goal || null }))}'>Show on map</button>` : "");
+  const mapBtn = (w, label, sub, npcId, goal, next = false) => (w && Number.isSafeInteger(w.mapId) && Number.isFinite(w.x)
+    ? `<button type="button" data-now-map='${esc(JSON.stringify({ mapId: w.mapId, x: w.x, y: w.y, label, sub: sub || null, npcId: npcId || null, goal: goal || null }))}'${next ? " data-now-map-next" : ""}>Show on map</button>` : "");
 
   const activeId = () => document.querySelector("#active-character")?.value || null;
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const dismissPrefix = "bf-now-dismissed-v1:";
   const dismissStorage = id => dismissPrefix + id;
-  let dismissals = null, displayedDismissal = null;
+  let dismissals = null, displayedDismissal = null, dismissalSync = null;
   function removeDismissals(profileId = null) {
+    dismissalSync = null;
     if (profileId === null || dismissals?.id === profileId) dismissals = null;
     if (profileId === null || displayedDismissal?.id === profileId) displayedDismissal = null;
     // The old picker and controls can still be mounted while the shell refreshes.
@@ -40,6 +41,18 @@ window.NowView = (() => {
       if (saved?.day === today && Array.isArray(saved.keys)) keys = saved.keys.filter(k => typeof k === "string").slice(-32);
     } catch {}
     return dismissals = { id, day: today, keys };
+  }
+  function syncDismissals() {
+    const current = dismissed();
+    if (!current.id || window.characterSelectionPending?.() || !api.setNowDismissals) return;
+    const key = JSON.stringify(current);
+    if (dismissalSync?.key === key) return dismissalSync.promise;
+    const sync = { key };
+    dismissalSync = sync;
+    sync.promise = api.setNowDismissals(current.id, current.keys).then(accepted => {
+      if (!accepted && dismissalSync === sync) dismissalSync = null;
+    }).catch(() => { if (dismissalSync === sync) dismissalSync = null; });
+    return sync.promise;
   }
   function dismissButton(key) {
     if (!key || !activeId()) return "";
@@ -89,25 +102,27 @@ window.NowView = (() => {
   function mapTarget(step) {
     const { where, title, destination, questId, npcId, evidence } = step;
     if (!where) return null;
-    const instructions = step.kind === "turnin" ? [evidence === "game-waypoint" ? "Use the quest's saved game waypoint to find the hand-in." : evidence === "verified-turn-in" ? "Talk to " + destination + " and choose the quest." : "Check in WoW that " + (destination || "this NPC") + " accepts the hand-in."] : step.kind === "objective" ? [step.detail, "Check progress in your WoW quest log."] : [step.detail];
+    const instructions = step.kind === "turnin" ? [step.detail, evidence === "game-waypoint" ? "Use the quest's saved game waypoint to find the hand-in." : evidence === "verified-turn-in" ? "Talk to " + destination + " and choose the quest." : "Check in WoW that " + (destination || "this NPC") + " accepts the hand-in."] : step.kind === "objective" ? [step.detail, step.turnIn, "Check progress in your WoW quest log."].filter(Boolean) : [step.detail];
     return { ...where, label: destination || title, sub: step.detail, npcId, goal: { title, questId, evidence, steps: instructions } };
   }
   function steps(a, hidden, pinnedQuest) {
     const list = (a.recommendations || []).filter(step => !hidden.includes(step.key) && (step.questId == null || step.questId !== pinnedQuest));
-    const current = a.loopStep;
+    const next = a.nextAction;
+    const current = a.loopStep || (next && !hidden.includes(next.key) && (pinnedQuest == null || next.questId !== pinnedQuest) ? next : null);
     const ordered = current ? [current, ...list.filter(step => step.key !== current.key)] : list;
     return ordered.slice(0, 4).map(step => {
       const kind = ({ turnin: "hand-in", objective: "quest", pickup: "zone", dead: "death", training: "train" })[step.kind] || step.kind;
       const target = mapTarget(step);
-      const map = target ? mapBtn(target, target.label, target.sub, target.npcId, target.goal) : "";
+      const map = target ? mapBtn(target, target.label, target.sub, target.npcId, target.goal, step === a.nextAction) : "";
       const quest = Number.isSafeInteger(step.questId) ? `<button type="button" data-quest-open="${step.questId}">Open quest</button>` : "";
       const report = quest && step.evidence === "missing-location" ? `<button type="button" data-now-report-quest="${step.questId}">Report missing location</button>` : "";
       const title = step.kind === "turnin" ? "Hand in “" + step.title.slice(8) + "”" : step.kind === "objective" ? "Continue “" + step.title + "”" : step.kind === "dead" ? "You died · " + step.title : step.title;
-      return { ...step, kind, title: esc(title), detail: [esc(step.detail), step.where && step.kind !== "turnin" ? at(step.where) : ""].filter(Boolean).join(" · "), actions: map + quest + report };
+      const place = step.where && (step.kind === "turnin" ? esc(step.where.mapName || `Map ${step.where.mapId}`) : at(step.where));
+      return { ...step, kind, title: esc(title), detail: [esc(step.detail), place, esc(step.turnIn)].filter(Boolean).join(" · "), actions: map + quest + report };
     });
   }
   function loopAction(a) {
-    if (a.loop) return `<div class="now-loop-controls" data-now-loop><span>${a.loop.currentIndex < 0 ? "Nearby quest loop complete" : `Nearby quest loop · Stop ${a.loop.currentIndex + 1} of ${a.loop.stops.length}`}</span><button type="button" data-now-loop-action="map">Show loop on map</button><button type="button" data-now-loop-action="end">End loop</button></div>`;
+    if (a.loop) return `<div class="now-loop-controls" data-now-loop><span>${a.loop.currentIndex < 0 ? "Nearby quest loop complete" : a.loop.paused ? "Nearby quest loop paused" : `Nearby quest loop · Stop ${a.loop.currentIndex + 1} of ${a.loop.stops.length}`}</span><button type="button" data-now-loop-action="map">Show loop on map</button><button type="button" data-now-loop-action="end">End loop</button></div>`;
     return a.canPlanLoop ? `<div class="now-loop-controls"><button type="button" data-now-loop-action="start">Plan nearby stops</button></div>` : "";
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
@@ -232,9 +247,12 @@ window.NowView = (() => {
     const pin = window.ObjectiveView?.recommendation(activeId());
     const pinKey = pin && `pin:${pin.id}`;
     const rankedPin = advice?.recommendations?.some(step => pin?.questId && step.questId === pin.questId) && !keys.includes(pinKey);
-    const suggestPin = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && !advice?.loopStep && !advice?.character?.dead);
-    const objective = window.ObjectiveView?.card({ profileId: activeId(), suggested: suggestPin, dismiss: suggestPin ? dismissButton(pinKey) : "" }) || "";
-    const priorityPin = suggestPin ? objective : "", supportingPin = suggestPin ? "" : objective;
+    const suggestPin = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && !advice?.nextAction && !advice?.loopStep && !advice?.character?.dead);
+    const showPinAlongsideNext = Boolean(pinKey && !keys.includes(pinKey) && !rankedPin && advice?.nextAction && !advice?.character?.dead);
+    const dismissPin = suggestPin ? dismissButton(pinKey) : showPinAlongsideNext
+      ? '<button type="button" data-now-dismiss-pin title="Move this pinned objective out of your next steps until tomorrow">Not now</button>' : "";
+    const objective = window.ObjectiveView?.card({ profileId: activeId(), suggested: suggestPin, dismiss: dismissPin }) || "";
+    const priorityPin = suggestPin ? objective : "", supportingPin = suggestPin || showPinAlongsideNext ? "" : objective;
     if (error) return `${priorityPin}<div class="now-card"><p role="status">${esc(error)}</p></div>${supportingPin}`;
     if (!advice) return `${priorityPin}<div class="now-card"><p role="status">Working out your next move…</p></div>${supportingPin}`;
     if (advice.status !== "ok") {
@@ -270,6 +288,7 @@ window.NowView = (() => {
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
       </article>`}
       ${loopAction(a)}
+      ${showPinAlongsideNext ? objective : ""}
       ${alternatives.length ? `<details class="now-card now-followups"><summary>More suggestions</summary><ol class="now-steps">${alternatives.map(s => stepRow(s)).join("")}</ol></details>` : ""}
       </div>
       ${sessionCard(a)}
@@ -353,7 +372,7 @@ window.NowView = (() => {
     const ownsView = () => request === current && activeId() === requestedFor && mountedFor;
     lastFetch = Date.now();
     try {
-      if (requestedFor && api.setNowDismissals) await api.setNowDismissals(requestedFor, dismissed().keys);
+      await syncDismissals();
       if (!ownsView()) return;
       const [a, s, game, live, z, wk, journey] = await Promise.all([api.levelingAdvice(), api.playSession ? api.playSession().catch(() => null) : null,
         api.gameStatus ? api.gameStatus().catch(() => null) : null, api.liveLinkStatus ? api.liveLinkStatus().catch(() => null) : null,
@@ -380,9 +399,9 @@ window.NowView = (() => {
     if (!document.querySelector("[data-now]")) return;
     const f = status?.frame;
     if (setup && setup.live?.signal !== status?.signal) { setup.live = status; lastKey = ""; liveLine(); }
-    const key = f?.position ? [f.position.mapId, Math.floor(f.position.x * 40), Math.floor(f.position.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, Math.floor((f.xpPercent ?? 0) / 5),
+    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, Math.floor((f.xpPercent ?? 0) / 5),
       // Live quest pages: a hand-in or a newly finished objective refreshes too.
-      (f.questLog || []).map((q) => q.id + (q.complete ? "c" : "")).join(","), (f.turnedIn || []).join(",")].join("|") : "none";
+      Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;
     lastKey = key;
     clearTimeout(timer);
@@ -410,14 +429,18 @@ window.NowView = (() => {
         e.stopPropagation();
         return;
       }
-      if (e.target.closest("[data-now-dismiss]")) {
-        const current = displayedDismissal;
-        if (!current || current.id !== activeId() || root !== mountedFor) return;
+      const pinDismiss = e.target.closest("[data-now-dismiss-pin]");
+      if (pinDismiss || e.target.closest("[data-now-dismiss]")) {
+        const pin = pinDismiss && window.ObjectiveView?.recommendation(activeId());
+        const current = pinDismiss ? pin && { id: activeId(), key: `pin:${pin.id}` } : displayedDismissal;
+        if (!current || current.id !== activeId() || root !== mountedFor || window.characterSelectionPending?.()) return;
         const hidden = dismissed();
         hidden.keys = [...hidden.keys.filter(key => key !== current.key), current.key].slice(-32);
         try { localStorage.setItem(dismissStorage(hidden.id), JSON.stringify({ day: hidden.day, keys: hidden.keys })); } catch {}
-        void api.setNowDismissals?.(hidden.id, hidden.keys)?.catch(() => {});
+        void syncDismissals();
         paint();
+        request = null;
+        void load();
         (document.querySelector("[data-now-next-heading]") || document.querySelector("[data-objective-heading]"))?.focus({ preventScroll: true });
         return;
       }
@@ -431,7 +454,16 @@ window.NowView = (() => {
         return;
       }
       const m = e.target.closest("[data-now-map]");
-      if (m) { try { if (window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true })) document.querySelector('[data-nav="world-map"]')?.click(); } catch {} return; }
+      if (m) {
+        if (root !== mountedFor || window.characterSelectionPending?.() || loadedFor !== activeId()) return;
+        try {
+          const opened = m.hasAttribute("data-now-map-next")
+            ? window.WorldMapView?.focusNextAction(advice?.nextAction, loadedFor)
+            : window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true });
+          if (opened) document.querySelector('[data-nav="world-map"]')?.click();
+        } catch {}
+        return;
+      }
       if (e.target.closest('[data-now-act="refresh"]')) load();
       if (e.target.closest('[data-now-act="mini"]')) api.openMiniNow?.().catch(() => {});
       if (e.target.closest('[data-now-act="setup"]')) oneClickSetup();
@@ -539,5 +571,5 @@ window.NowView = (() => {
     if (e?.kind === "level" && Number.isInteger(e.level)) celebrate(e.level);
     if (document.querySelector("[data-now]")) { clearTimeout(timer); timer = setTimeout(load, 300); }
   });
-  return { _arrive: (z) => arrive(z), page, mounted, invalidate, removeDismissals, celebrate, _state: () => ({ advice, session, zone }) };
+  return { _arrive: (z) => arrive(z), page, mounted, invalidate, removeDismissals, syncDismissals, celebrate, _state: () => ({ advice, session, zone }) };
 })();

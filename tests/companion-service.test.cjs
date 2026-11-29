@@ -17,6 +17,22 @@ function fixture(id='ollama',authMode='api'){
 }
 test('shared service interface exists',()=>assert.equal(typeof CompanionService,'function'));
 
+test('personalized next steps stay offline and out of later provider history',async()=>{
+ const f=fixture();
+ f.service.advise=()=>({status:'ok',character:{name:'Alpha',level:16},log:{live:false},nextAction:{
+   kind:'objective',title:'LOCAL_PIN_CANARY',detail:'LOCAL_LOOP_CANARY',reason:'You pinned this quest.'
+ }});
+ await f.ask('Help me understand hunter pet choices');
+ const next=await f.ask('What should I do next?');
+ assert.match(next.text,/LOCAL_PIN_CANARY.*LOCAL_LOOP_CANARY/s);
+ assert.equal(f.seen.length,1);
+ assert.equal(f.memory.draft('Alpha'),null);
+ assert.equal(f.service.session.status().turns,1);
+ await f.ask('Help me compare hunter pet roles');
+ assert.match(f.seen[1].prompt,/hunter pet choices/i);
+ assert.doesNotMatch(f.seen[1].prompt,/LOCAL_PIN_CANARY|LOCAL_LOOP_CANARY|You pinned this quest/);
+});
+
 test('player questions use the selected live quest and walking origin without sending character data',async()=>{
  const f=fixture(),p=f.state.profiles[0];
  const {KnowledgeIndex}=require('../src/core/knowledge.cjs');

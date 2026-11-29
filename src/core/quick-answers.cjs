@@ -10,7 +10,7 @@ const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
 const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?|how to (do|finish|complete)|help( me)? (with|on|for)|stuck (on|with)|what do i do (for|in|with|on)|where do i (go|find|get) .*(for|in) (the )?(quest )?)\b/;
 const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where should i (level|go|quest)|next step|what to do next|where (do|should) i level)\b/;
-const isNextQuestion = (question) => /^(?:what (?:(?:quest|quests) )?should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?)(?: in wow forever)?$/.test(norm(question));
+const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?)(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
 const COMPLETION_QUERY = /^(?:(?:have|do) i (?:already )?(?:have |completed? )?|did i (?:already )?complete )(.+?)(?: (?:already|completed?|yet))+$/;
 const isQuestProgressQuestion = (question) => {
@@ -118,6 +118,16 @@ function questAnswer(question, { tools, live }) {
 function nextAnswer(advice) {
   if (!advice || advice.status !== "ok") return null;
   const c = advice.character, log = advice.log || {}, out = [`**Next for ${c.name}** (level ${c.level}${c.className ? ` ${c.className}` : ""})`];
+  const freshness = `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
+  if (Object.hasOwn(advice, "nextAction")) {
+    const step = advice.nextAction;
+    if (!step) return { text: `${out[0]}\n\nNo next action is available from your current journal.\n\n${freshness}.`, kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
+    const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
+    const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
+    out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
+      `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
+    return { text: out.join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+  }
   const steps = recommendSteps(advice).filter(step => step.kind !== "zone").slice(0, 3).map(step => {
     const point = step.where && step.kind !== "turnin" ? ` · ${step.where.mapName || "Map " + step.where.mapId} ${pct(step.where.x)}, ${pct(step.where.y)}` : "";
     return `${step.title} · ${step.detail}${point}`;
@@ -126,7 +136,7 @@ function nextAnswer(advice) {
   if (n && !c.dead) steps.push(`Level in ${n.name} (levels ${n.min}–${n.max})${n.available ? `: ${n.available} quests for you${n.quests?.length ? `, starting with ${n.quests.slice(0, 3).map((q) => q.title).join(", ")}` : ""}` : ""}.`);
   if (!steps.length) return null;
   out.push(lines("Suggested next steps", steps));
-  out.push(`${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}. Open Now for destination evidence and maps.`);
+  out.push(`${freshness}. Open Now for destination evidence and maps.`);
   return { text: out.join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
 }
 

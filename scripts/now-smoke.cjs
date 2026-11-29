@@ -16,7 +16,11 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       quests: [{ id: 96, title: "Call of Water", complete: true, objectives: [] }, { id: 5728, title: "Hidden Enemies", complete: false, objectives: [{ text: "0/1 Bazzalan slain", done: false, type: "monster", required: 1, fulfilled: 0 }, { text: "0/1 Jergosh the Invoker slain", done: false, type: "monster", required: 1, fulfilled: 0 }] }] };
     profile.source = { kind: "wow-addon", id: "synthetic-alpha", updatedAt: new Date().toISOString() };
     profile.clientBuild = require("../data/forever/pack.json").build;
-    const initial = { ...defaultState(), onboarded: true, activeProfileId: "Alpha", profiles: [profile], provider: { id: "ollama", model: "fixture", endpoint: "http://127.0.0.1:11434" } };
+    const alternate = { ...profile, id: "Beta", name: "Beta", journal: undefined,
+      source: { ...profile.source, id: "synthetic-beta" },
+      location: { zone: "Mulgore", mapId: 1412, x: 0.36, y: 0.18 },
+      quests: [{ id: 96294, title: "A Darker Truth", complete: true, objectives: [] }] };
+    const initial = { ...defaultState(), onboarded: true, activeProfileId: "Alpha", profiles: [profile, alternate], provider: { id: "ollama", model: "fixture", endpoint: "http://127.0.0.1:11434" } };
     await fs.writeFile(path.join(dir, "state.json"), JSON.stringify(validateState(initial)));
     const repo = path.resolve(__dirname, "..");
     await fs.writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "backstage-forever-now-fixture", version: "0.15.0", main: "fixture-main.cjs" }));
@@ -288,6 +292,24 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     });
     assert.equal(await stops.count(), 2);
     assert.match(await stops.first().innerText(), /Next stop · Verified turn-in/i);
+    const shared = await page.evaluate(async () => {
+      const now = await backstage.levelingAdvice();
+      const map = await backstage.questLoop();
+      const companion = await backstage.askCompanion({ provider: "ollama", prompt: "What should I do next?", profileId: "Alpha", shareProfile: true, memoryIds: [] });
+      return { now: now.nextAction, map: map.nextAction, companion };
+    });
+    assert.deepEqual(shared.now, shared.map);
+    assert.equal(shared.now.kind, "turnin");
+    assert.equal(shared.companion.characterContext.kind, "live");
+    for (const text of [shared.now.title, shared.now.destination, shared.now.where.mapName]) {
+      assert.ok(shared.companion.text.includes(text), shared.companion.text);
+      await page.locator(".wm-guide").getByText(text, { exact: false }).first().waitFor();
+    }
+    await page.getByRole("button", { name: "Show next step on map" }).click();
+    await page.waitForFunction(({ mapId, x, y }) => {
+      const pin = WorldMapView._state().focused?.pin;
+      return pin?.advisorPin && pin.mapId === mapId && pin.x === x && pin.y === y;
+    }, shared.now.where);
     const firstId = (await stops.first().innerText()).includes("Plainstrider") ? 844 : 845;
     const remaining = ready.filter((q) => q.id !== firstId);
     await frame({ seq: 8, characterHash: 0, questLog: remaining, turnedIn: [firstId] });
@@ -297,7 +319,27 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.match(await stops.first().innerText(), /Completed/);
     await frame({ seq: 10, questLog: [], turnedIn: [firstId, remaining[0].id] });
     await page.getByText("All stops completed.", { exact: true }).waitFor();
-    console.log("Now smoke passed, including verified quest loop progression");
+    await page.locator("#active-character").selectOption("Beta");
+    await page.locator(".wm-guide").getByText("Hand in A Darker Truth", { exact: true }).waitFor();
+    await page.locator(".wm-guide").getByText(/Last saved/).waitFor();
+    assert.equal(await page.evaluate(() => Boolean(WorldMapView._state().focused?.pin?.advisorPin)), false);
+    await page.locator('[data-nav="now"]').first().click();
+    await page.locator(".now-step-priority").getByText(/A Darker Truth/).waitFor();
+    await navigate(page, "assistant");
+    await page.getByRole("button", { name: "What should I do next?" }).click();
+    await page.locator("#share-profile").check();
+    await page.getByRole("button", { name: "Send question" }).click();
+    const savedReply = page.locator(".message.assistant").last();
+    await savedReply.getByText(/Last saved quest log/).waitFor();
+    assert.match(await savedReply.innerText(), /A Darker Truth.*Muln Earthfury.*Mulgore/s);
+    await page.locator("#active-character").selectOption("Alpha");
+    await page.locator('[data-nav="now"]').first().click();
+    await page.waitForFunction(() => NowView._state().advice?.character?.name === "Alpha" && NowView._state().advice?.log?.live);
+    await frame({ seq: 11, questLogHash: 0 });
+    await page.waitForFunction(() => NowView._state().advice?.log?.live === false);
+    await frame({ seq: 12, questLogHash: 0, questLog: [] });
+    await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
+    console.log("Now smoke passed, including shared advice, quest loop progression and character switching");
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { clearTimeout(watchdog); await app?.close().catch(() => {}); await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
 })();

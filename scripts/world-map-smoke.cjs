@@ -130,14 +130,16 @@ const { defaultState } = require("../src/core/validation.cjs");
     assert.equal(await page.evaluate(() => WorldMapView._state().layers["objective-area"]), false);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("bf-world-map-v2")).layers["objective-area"]), false, "the choice is remembered");
     await areaLayer.check();
-    // Click an area centre that no pin covers.
+    await page.locator("[data-wm-canvas]").scrollIntoViewIfNeeded();
+    // Click an exposed area centre that no pin covers.
     const spot = await page.evaluate(() => {
       const { model, view } = WorldMapView._state(), c = document.querySelector("[data-wm-canvas]"), r = c.getBoundingClientRect();
       const toScreen = (x, y) => [(x - view.cx) * c.width * view.zoom + c.width / 2, (y - view.cy) * c.height * view.zoom + c.height / 2];
       const pins = model.pins.filter((p) => p.kind !== "town").map((p) => toScreen(p.x, p.y));
       for (const a of [...model.areas].sort((p, q) => q.radius - p.radius)) {
         const [sx, sy] = toScreen(a.x, a.y);
-        if (pins.every(([px, py]) => Math.hypot(px - sx, py - sy) > 26)) return { id: a.id, label: a.label, x: r.left + sx * r.width / c.width, y: r.top + sy * r.height / c.height };
+        const x = r.left + sx * r.width / c.width, y = r.top + sy * r.height / c.height;
+        if (document.elementFromPoint(x, y) === c && pins.every(([px, py]) => Math.hypot(px - sx, py - sy) > 26)) return { id: a.id, label: a.label, x, y };
       }
       return null;
     });

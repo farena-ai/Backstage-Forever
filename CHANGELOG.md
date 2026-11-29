@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.8 - Shared next quest guidance
+
+- Now, World Map, and Companion use the same recommendation for your selected character, including the destination and hand-in NPC when recorded. See the [release notes](docs/releases/1.29.8.md).
+
 ## 1.29.7 - Clearer buttons in What’s New
 
 - Light buttons in What’s New use crisp labels and softer edge shadows, including on hover. See the [release notes](docs/releases/1.29.7.md).

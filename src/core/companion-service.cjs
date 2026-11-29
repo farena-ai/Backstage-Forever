@@ -55,11 +55,11 @@ class CompanionService {
       const savedContext = characterContext(profile, null, input.shareProfile, checkedAt);
       const scope={owner:this.owner(profileId),shareProfile:input.shareProfile,memoryIds};
       const refusal=scopeResponse(input.prompt);
-      const finishPrivateQuick=(text,topic,meta)=>{
+      const finishPrivateQuick=(text,topic,meta,evidence=savedContext)=>{
         if(signal.aborted)throw signal.reason;
         const conversation=this.session.skip(scope);
         this.travel?.clear();
-        return {text,kind:'quick',topic,characterContext:savedContext,conversation:meta?.resetReason?{...conversation,resetReason:meta.resetReason}:conversation};
+        return {text,kind:'quick',topic,characterContext:evidence,conversation:meta?.resetReason?{...conversation,resetReason:meta.resetReason}:conversation};
       };
       // Preparation and instance facts stay offline and out of conversation history and Memory.
       const workshop=!refusal&&workshopQuestion(input.prompt);
@@ -147,15 +147,16 @@ class CompanionService {
         this.travel?.clear();return {text:verified.answer,kind:'intent',intent:verified.intent,characterContext:savedContext,conversation:prepared.meta};
       }
       const advise=input.shareProfile&&this.advise?()=>this.advise(profileId):null;
+      const finishNext = next => finishPrivateQuick(next.text, next.topic, prepared.meta, localEvidence(next.usedLive));
       if(advise&&isNextQuestion(input.prompt)){
         const next=quickAnswer(input.prompt,{advise});
-        if(next)return finishQuick(next,localEvidence(next.usedLive));
+        if(next)return finishNext(next);
       }
       // No model chosen: answer the common questions locally (quest how-to, next steps, training).
       if(!selected.model){
         const tools=toolsFor(liveFrame);
         const quick=quickAnswer(input.prompt,{tools,live:liveFrame,talent,advise});
-        if(quick)return finishQuick(quick, localEvidence(quick.usedLive));
+        if(quick)return quick.topic === 'next' ? finishNext(quick) : finishQuick(quick, localEvidence(quick.usedLive));
         throw Error('Choose a model in Connections for AI questions. Local NPC locations, travel, quest how-to, next steps, training and talents need no model.');
       }
       let context=this.ai.profileContext(state,profileId,input.shareProfile,options);

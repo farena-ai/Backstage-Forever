@@ -757,7 +757,7 @@ app.whenReady().then(async () => {
     travelReference,
     live: liveBridge,
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
-    advise: (profileId) => leveling.advise(profileId),
+    advise: (profileId) => adviceWithNextAction(profileId),
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: Object.fromEntries(["nextStep", "alts", "worldTracker", "characterSheet", "playSession"].map((n) => [n, () => views[n]?.()])),
     // Talent questions use WoW Forever's own trees from the player's game client (read locally, never bundled).
@@ -848,7 +848,7 @@ app.whenReady().then(async () => {
       return frame ? { ...frame, questLog: undefined, turnedIn: undefined } : null;
     },
   });
-  const { direction, recommendSteps } = require("./core/next-step.cjs");
+  const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
   const nearbyLoops = new Map(), dismissedNow = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
@@ -875,28 +875,31 @@ app.whenReady().then(async () => {
     found.loop = advanceLoop(found.loop, advice || leveling.advise(id));
     return found.loop;
   }
-  function plannedStep(advice, id, loop = currentLoop(id, advice)) {
-    const stop = loop?.stops[loop.currentIndex];
-    if (!stop || advice?.character?.dead) return null;
-    const dir = direction(advice?.character?.position, stop.where)?.words || `in ${stop.where.mapName || "the marked zone"}`;
-    const source = advice?.log?.live ? "live" : "saved";
-    return { ...stop, dir, source, reason: `Stop ${loop.currentIndex + 1} of ${loop.stops.length} in your nearby quest loop.`, spoken: `${stop.title}, ${dir}.` };
-  }
-  function suggestedStep(advice) {
-    const id = activeOwner();
-    return plannedStep(advice, id) || recommendSteps(advice, stepOptions(id))[0] || null;
-  }
-  handle("levelingAdvice", () => {
-    const id = activeOwner(), advice = leveling.advise(id);
+  function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id)) {
     if (advice.status !== "ok") return advice;
     const options = stepOptions(id), loop = currentLoop(id, advice);
+    const plan = planNextAction(advice, options, loop);
+    const visibleLoop = loop && loop.currentIndex >= 0 ? {
+      ...loop,
+      paused: !plan.loopStep,
+      stops: loop.stops.map((stop, index) => index === loop.currentIndex && plan.loopStep ? { ...stop, ...plan.loopStep } : stop),
+    } : loop;
+    return { ...advice, ...plan, loop: visibleLoop };
+  }
+  function suggestedStep(advice) {
+    return adviceWithNextAction(activeOwner(), advice).nextAction || null;
+  }
+  handle("levelingAdvice", () => {
+    const advice = adviceWithNextAction();
+    if (advice.status !== "ok") return advice;
     const { completed, liveCompleted, ...log } = advice.log;
-    return { ...advice, log, recommendations: recommendSteps(advice, options), loop, loopStep: plannedStep(advice, id, loop), canPlanLoop: Boolean(!loop && buildLoop(advice, options)) };
+    return { ...advice, log, canPlanLoop: Boolean(!advice.loop && buildLoop(advice, stepOptions(activeOwner()))) };
   });
   handle("questLoop", (...args) => {
     if (args.length) throw Error("Invalid quest loop request.");
     const profileId = activeOwner();
-    return { profileId, loop: currentLoop(profileId) };
+    const advice = adviceWithNextAction(profileId);
+    return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null };
   }, { privateOnly: true });
   handle("changeQuestLoop", (...args) => {
     const [action, id] = args;
