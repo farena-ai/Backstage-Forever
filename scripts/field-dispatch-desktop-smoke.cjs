@@ -415,6 +415,10 @@ const { version } = require("../package.json");
       await app.evaluate(({ app }) => { app.fixtureUpdate = { ...app.fixtureUpdate, readyVersion: "9.9.2", availableVersion: "9.9.2" }; });
       await offer.getByRole("heading", { name: /9\.9\.2 is ready to install/ }).waitFor();
       assert.equal(await offer.getByText("Follow WoW keeps your three screens together.").count(), 0);
+      await complete("de");
+      await offer.getByRole("heading", { name: "Backstage Forever 9.9.2 kann installiert werden" }).waitFor();
+      await offer.getByText("Die Versionshinweise findest du unter Releases.").waitFor();
+      await offer.getByRole("button", { name: "Später", exact: true }).waitFor();
       await close();
       console.log("Ready update appeared with its highlights; Later left notes in Settings and a newer release could prompt again");
     }

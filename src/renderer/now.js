@@ -122,7 +122,13 @@ window.NowView = (() => {
     });
   }
   function loopAction(a) {
-    if (a.loop) return `<div class="now-loop-controls" data-now-loop><span>${a.loop.currentIndex < 0 ? "Nearby quest loop complete" : a.loop.paused ? "Nearby quest loop paused" : `Nearby quest loop · Stop ${a.loop.currentIndex + 1} of ${a.loop.stops.length}`}</span><button type="button" data-now-loop-action="map">Show loop on map</button><button type="button" data-now-loop-action="end">End loop</button></div>`;
+    if (a.loop) {
+      const status = a.loop.currentIndex < 0 ? "Nearby quest loop complete"
+        : a.loop.pauseReason === "pinned-quest" ? "Paused while your pinned quest is next."
+        : a.loop.paused ? "Nearby quest loop paused"
+        : `Nearby quest loop · Stop ${a.loop.currentIndex + 1} of ${a.loop.stops.length}`;
+      return `<div class="now-loop-controls" data-now-loop><span>${status}</span><button type="button" data-now-loop-action="map">Show loop on map</button><button type="button" data-now-loop-action="end">End loop</button></div>`;
+    }
     return a.canPlanLoop ? `<div class="now-loop-controls"><button type="button" data-now-loop-action="start">Plan nearby stops</button></div>` : "";
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;

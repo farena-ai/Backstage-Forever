@@ -33,6 +33,33 @@ test('the reported Thunder Bluff question gives sourced Forever walking directio
     assert.equal(f.counts().calls, 0);
   }
 });
+test('named boat and zeppelin questions keep the requested transport mode', async () => {
+  const f = fixture();
+  const boat = await f.ask('How do I take the boat from Booty Bay to Ratchet in WoW Forever?', { shareProfile: false });
+  assert.equal(boat.travel.status, 'route');
+  assert.deepEqual(boat.travel.options.map(option => option.mode), ['boat']);
+  assert.ok(boat.travel.sources.length);
+  for (const question of ['Ship to Ratchet', 'Is there a boat to Ratchet?', 'Is there a boat from here to Ratchet?']) {
+    const originMissing = await fixture().ask(question, { shareProfile: false });
+    assert.equal(originMissing.travel.status, 'clarify');
+    assert.equal(originMissing.travel.origin, null);
+    assert.equal(originMissing.travel.destination.label, 'Ratchet');
+  }
+  const boarding = await fixture().ask('Where do I catch the boat to Ratchet?');
+  assert.match(boarding.text, /from Booty Bay docks to Ratchet docks/);
+  const powderfuse = await fixture().ask('Where do I take the boat to Powderfuse Port?', { shareProfile: false });
+  assert.match(powderfuse.text, /from Steamwheedle Port dock to Powderfuse Port dock/);
+  assert.deepEqual((await f.ask('Is there a flight from Orgrimmar to Thunder Bluff?')).travel.options.map(option => option.mode), ['flight']);
+  for (const [mode, word] of [['zeppelin', 'zeppelin'], ['boat', 'ship']]) {
+    const question = `Is there a ${word} from Orgrimmar to Thunder Bluff?`;
+    const other = await f.ask(question);
+    assert.equal(other.travel.status, 'uncovered');
+    assert.equal(other.travel.options.length, 0);
+    assert.match(other.travel.headline, new RegExp(`sourced ${mode} route`, 'i'));
+    assert.equal(other.travel.claims.length, mode === 'zeppelin' ? 1 : 0);
+  }
+  assert.deepEqual(f.counts(), { calls: 0, keys: 0, saves: 0 });
+});
 test('an on-foot follow-up filters flights and sticks to that mode for the current trip', async () => {
   const f = fixture();
   assert.deepEqual((await f.ask()).travel.options.map(o => o.mode), ['flight', 'road']);

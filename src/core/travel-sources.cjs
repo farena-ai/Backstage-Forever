@@ -2,7 +2,8 @@
 // Immutable provenance and original factual curation; no guide prose is redistributed.
 const COMMIT = "23f9636486d3d60479dc0bcee2356053c33faf2c";
 const BUILD = "1.60.1.70862";
-const REVIEWED_ON = "2026-11-28";
+const ROAD_REVIEWED_ON = "2026-11-28";
+const REVIEWED_ON = "2026-11-30";
 const INPUTS = [
   {
     name: "flights.json",
@@ -120,36 +121,53 @@ const SOURCES = [
     product: "wowf", id: "E5", publisher: "Kiljó Kitten",
     url: "https://www.youtube.com/watch?v=6PXvjnhyKgU",
     scope: "published-forever-guidance", license: "Original factual curation only",
-    reviewedOn: REVIEWED_ON,
+    reviewedOn: ROAD_REVIEWED_ON,
   },
   {
     product: "wowf", id: "E6", publisher: "Clan Camp Gaming",
     url: "https://clancamp.gg/wow/forever/zones/camp-gevrek-17223",
     observedOn: "2026-11-10", scope: "published-forever-guidance",
-    license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+    license: "Original factual curation only", reviewedOn: ROAD_REVIEWED_ON,
   },
   {
     product: "wowf", id: "E7", publisher: "Bind on Forever",
     url: "https://bindonforever.com/zones/stonetalon-mountains",
     publishedOn: "2026-10-11", scope: "published-forever-guidance-prelaunch",
-    license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+    license: "Original factual curation only", reviewedOn: ROAD_REVIEWED_ON,
   },
   {
     product: "wowf", id: "E8", publisher: "r/wowforever player report",
     url: "https://www.reddit.com/r/wowforever/comments/1y2wluk/faster_way_from_thunder_bluff_to_the_barrens_and/",
     publishedOn: "2026-11-22", scope: "published-forever-guidance",
-    license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+    license: "Original factual curation only", reviewedOn: ROAD_REVIEWED_ON,
   },
   {
     product: "wowf", id: "E9", publisher: "Bind on Forever",
     url: "https://bindonforever.com/zones/westfall",
     publishedOn: "2026-10-11", scope: "published-forever-guidance-prelaunch",
-    license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+    license: "Original factual curation only", reviewedOn: ROAD_REVIEWED_ON,
   },
   {
     product: "wowf", id: "E10", publisher: "GAMES.GG",
     url: "https://games.gg/world-of-warcraft/guides/wow-forever-westfall-guide/",
     publishedOn: "2026-11-27", scope: "published-forever-guidance",
+    license: "Original factual curation only", reviewedOn: ROAD_REVIEWED_ON,
+  },
+  {
+    product: "wowf", id: "E11", publisher: "Forever Guide",
+    url: "https://foreverguide.net/travel/boats-and-zeppelins/",
+    scope: "published-forever-guidance", license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+  },
+  {
+    product: "wowf", id: "E12", publisher: "AzerothCompass",
+    url: "https://azerothcompass.com/en/wow-forever/travel-map/?map=1&select=s-riverglades",
+    observedOn: "2026-11-08", scope: "published-forever-guidance",
+    license: "Original factual curation only", reviewedOn: REVIEWED_ON,
+  },
+  {
+    product: "wowf", id: "E13", publisher: "Blizzard Entertainment",
+    url: "https://news.blizzard.com/en-us/article/24304071/world-of-warcraft-forever-found-photos-panel-recap",
+    publishedOn: "2026-09-12", scope: "published-forever-guidance-prelaunch",
     license: "Original factual curation only", reviewedOn: REVIEWED_ON,
   },
 ];
@@ -165,6 +183,8 @@ const CITIES = [
   ["auberdine", "Auberdine", ["auberdine"]],
   ["ratchet", "Ratchet", ["ratchet"]],
   ["booty-bay", "Booty Bay", ["booty bay"]],
+  ["steamwheedle-port", "Steamwheedle Port", ["steamwheedle port", "steamwheedle"], ["E11", "E12", "E13"]],
+  ["powderfuse-port", "Powderfuse Port", ["powderfuse port", "powderfuse"], ["E11", "E12", "E13"]],
 ];
 const ENDPOINTS = [
   ["orgrimmar-zeppelin-tower", "Orgrimmar zeppelin tower", "orgrimmar"],
@@ -174,6 +194,10 @@ const ENDPOINTS = [
   ["auberdine-dock", "Auberdine dock", "auberdine"],
   ["stormwind-tram", "Stormwind tram entrance", "stormwind"],
   ["ironforge-tram", "Ironforge tram entrance", "ironforge"],
+  ["ratchet-docks", "Ratchet docks", "ratchet", ["E11", "E12"]],
+  ["booty-bay-docks", "Booty Bay docks", "booty-bay", ["E11", "E12"]],
+  ["steamwheedle-dock", "Steamwheedle Port dock", "steamwheedle-port", ["E11", "E12"]],
+  ["powderfuse-dock", "Powderfuse Port dock", "powderfuse-port", ["E11", "E12"]],
 ];
 const ZONES = [
   ["mulgore", "Mulgore", ["mulgore"], ["E5", "E6"]],
@@ -220,6 +244,10 @@ const TRANSPORTS = [
   ["ironforge-tram", "stormwind-tram", "tram", "Alliance"],
   ["stormwind-harbour", "auberdine-dock", "boat", "Alliance"],
   ["auberdine-dock", "stormwind-harbour", "boat", "Alliance"],
+  ["ratchet-docks", "booty-bay-docks", "boat", "neutral", ["E4", "E11", "E12"]],
+  ["booty-bay-docks", "ratchet-docks", "boat", "neutral", ["E11", "E12"]],
+  ["steamwheedle-dock", "powderfuse-dock", "boat", "neutral", ["E4", "E11", "E12", "E13"]],
+  ["powderfuse-dock", "steamwheedle-dock", "boat", "neutral", ["E11", "E12"]],
 ];
 const ROAD_STEPS = [
   "Leave Orgrimmar through the main gate and follow the road south toward Razor Hill.",

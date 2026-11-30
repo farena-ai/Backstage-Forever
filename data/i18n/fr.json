@@ -5,6 +5,11 @@
  "machineTranslated": true,
  "note": "French, a first machine translation (Claude) awaiting a native review; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Open Party planning": "Ouvrir la préparation de groupe",
+  "Backstage Forever update": "Mise à jour de Backstage Forever",
+  "Open Releases to read the release notes.": "Ouvre Releases pour lire les notes de version.",
+  "What’s new": "Nouveautés",
+  "Release notes ↗": "Notes de version ↗",
   "No quest log received yet.": "Aucun journal de quêtes reçu pour le moment.",
   "Your quest log is empty.": "Ton journal de quêtes est vide.",
   "Fix connection": "Réparer la connexion",
@@ -1902,6 +1907,8 @@
   "Ask about this": "Demander",
   "Opens an editable Companion draft for The Deadmines (#dm). Nothing is sent until you choose Send.": "Ouvre un brouillon modifiable du Compagnon pour Les Mortemines (#dm). Rien n'est envoyé tant que tu ne choisis pas Envoyer.",
   "First run? Start with the entrance, quests and manual checks below. Boss reference and saved defeats are separate from your preparation.": "Premier run ? Commence par l'entrée, les quêtes et les vérifications à la main ci-dessous. La référence des boss et les victoires enregistrées sont séparées de ta préparation.",
+  "Confirm supplies and roles with your group in game.": "Confirme les provisions et les rôles avec ton groupe en jeu.",
+  "Paused while your pinned quest is next.": "La boucle est en pause tant que ta quête épinglée est la prochaine étape.",
   "Plan your role": "Prépare ton rôle",
   "Healer": "Soigneur",
   "Damage": "Dégâts",
@@ -4791,6 +4798,9 @@
   }
  },
  "appTemplates": {
+  "What’s new in {#0}": "Nouveautés de la version {0}",
+  "Backstage Forever {#0} is ready to install": "Backstage Forever {0} est prêt à être installé",
+  "Backstage Forever {#0} is ready to download": "Backstage Forever {0} est prêt à être téléchargé",
   "{#0} quests · {#1} ready to turn in": "{#0} quêtes · {#1} prêtes à rendre",
   "Last saved {#0} min ago": "Sauvegardé il y a {#0} min",
   "Last saved {#0} hr ago": "Sauvegardé il y a {#0} h",

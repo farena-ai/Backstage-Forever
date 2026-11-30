@@ -5,6 +5,11 @@
  "machineTranslated": true,
  "note": "German, machine-translated with the local model qwen3.8:27b and spot-checked; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Open Party planning": "Gruppenplanung öffnen",
+  "Backstage Forever update": "Backstage Forever-Update",
+  "Open Releases to read the release notes.": "Die Versionshinweise findest du unter Releases.",
+  "What’s new": "Was ist neu?",
+  "Release notes ↗": "Versionshinweise ↗",
   "No quest log received yet.": "Noch kein Quest-Tagebuch empfangen.",
   "Your quest log is empty.": "Dein Quest-Tagebuch ist leer.",
   "Fix connection": "Verbindung reparieren",
@@ -1902,6 +1907,8 @@
   "Ask about this": "Dazu fragen",
   "Opens an editable Companion draft for The Deadmines (#dm). Nothing is sent until you choose Send.": "Öffnet einen bearbeitbaren Companion-Entwurf für The Deadmines (#dm). Erst wenn du „Senden“ wählst, wird etwas gesendet.",
   "First run? Start with the entrance, quests and manual checks below. Boss reference and saved defeats are separate from your preparation.": "Zum ersten Mal hier? Beginne mit dem Eingang, den Quests und den manuellen Checks unten. Boss-Referenz und gespeicherte Siege sind von deiner Vorbereitung getrennt.",
+  "Confirm supplies and roles with your group in game.": "Stimme Vorräte und Rollen im Spiel mit deiner Gruppe ab.",
+  "Paused while your pinned quest is next.": "Die Runde pausiert, solange deine fixierte Quest als Nächstes ansteht.",
   "Plan your role": "Plane deine Rolle",
   "Healer": "Heiler",
   "Damage": "Schadensausteiler",
@@ -4794,6 +4801,9 @@
   }
  },
  "appTemplates": {
+  "What’s new in {#0}": "Neu in {0}",
+  "Backstage Forever {#0} is ready to install": "Backstage Forever {0} kann installiert werden",
+  "Backstage Forever {#0} is ready to download": "Backstage Forever {0} steht zum Download bereit",
   "{#0} quests · {#1} ready to turn in": "{#0} Quests · {#1} zum Abgeben bereit",
   "Last saved {#0} min ago": "Vor {#0} Min. gespeichert",
   "Last saved {#0} hr ago": "Vor {#0} Std. gespeichert",

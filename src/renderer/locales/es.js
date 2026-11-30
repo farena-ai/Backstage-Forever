@@ -296,6 +296,7 @@ window.BF_LOCALE_ES = {
  "Backstage Forever companion": "Compañero de Backstage Forever",
  "Backstage Forever mini Now": "Mini Ahora de Backstage Forever",
  "Backstage Forever radar": "Radar de Backstage Forever",
+ "Backstage Forever update": "Actualización de Backstage Forever",
  "Backstage Forever updates": "Actualizaciones de Backstage Forever",
  "Backstage team": "Equipo de Backstage",
  "Backups, updates and starting over.": "Copias de seguridad, actualizaciones y empezar de cero.",
@@ -554,6 +555,7 @@ window.BF_LOCALE_ES = {
  "Conditional options · confirm availability in game. Unlocks, timing, costs and safety are unknown.": "Opciones condicionales · confirma la disponibilidad en el juego. Desbloqueos, tiempos, costos y seguridad son desconocidos.",
  "Configure AI connection": "Configurar conexión de IA",
  "Configure provider": "Configurar proveedor",
+ "Confirm supplies and roles with your group in game.": "Confirma con tu grupo los suministros y los roles en el juego.",
  "Confirm the character in WoW before pasting. The command changes whoever you are playing, not the selected desktop character. Apply it outside combat with the updated addon.": "Confirma el personaje en WoW antes de pegar. El comando cambia al personaje con el que estés jugando, no al seleccionado en la app. Aplícalo fuera de combate con el addon actualizado.",
  "Confirmed in save": "Confirmado en el guardado",
  "Connect game": "Conectar juego",
@@ -1778,6 +1780,7 @@ window.BF_LOCALE_ES = {
  "Open officer debrief": "Abrir balance de oficiales",
  "Open organizer board": "Abrir tablero de organizador",
  "Open Party": "Abrir Grupo",
+ "Open Party planning": "Abrir la planificación del grupo",
  "Open places": "Plazas libres",
  "Open Plans": "Abrir Planes",
  "Open Plans · choose a plan to share →": "Abrir Planes · elige un plan para compartir →",
@@ -1789,6 +1792,7 @@ window.BF_LOCALE_ES = {
  "Open quest": "Abrir misión",
  "Open Quests": "Abrir Misiones",
  "Open Releases ↗": "Abrir Releases ↗",
+ "Open Releases to read the release notes.": "Abre Releases para leer las notas de la versión.",
  "Open saved quest": "Abrir misión guardada",
  "Open Sheet": "Abrir Ficha",
  "Open Talents": "Abrir Talentos",
@@ -1890,6 +1894,7 @@ window.BF_LOCALE_ES = {
  "Paste it in the app": "Pégalo en la app",
  "Paste your free key": "Pega tu clave gratuita",
  "Patch impact": "Impacto del parche",
+ "Paused while your pinned quest is next.": "El circuito está en pausa mientras tu misión fijada sea el próximo paso.",
  "People you have run with": "Gente con la que has jugado",
  "Per hour": "Por hora",
  "Personal best": "Récord personal",
@@ -2173,6 +2178,7 @@ window.BF_LOCALE_ES = {
  "Refresh saved snapshot": "Actualizar el guardado",
  "Refresh status": "Actualizar estado",
  "Release channel": "Canal de publicación",
+ "Release notes ↗": "Notas de la versión ↗",
  "Release Spirit": "Liberar espíritu",
  "remembers what you wear;": "recuerda lo que llevas puesto;",
  "Reminders": "Recordatorios",
@@ -3020,6 +3026,7 @@ window.BF_LOCALE_ES = {
  "What you're wearing": "Lo que llevas puesto",
  "What your recipes cost to make and what the result sold for, from prices you saw yourself.": "Lo que cuesta fabricar tus recetas y por cuánto se vendió el resultado, según precios que viste tú mismo.",
  "What your things are worth": "Lo que valen tus cosas",
+ "What’s new": "Novedades",
  "When": "Cuándo",
  "When a leader or officer connects the guild": "Cuando un maestro u oficial conecta la hermandad",
  "When bags, banks and mail were last seen": "Cuándo se vieron por última vez las bolsas, los bancos y el correo",
@@ -3758,6 +3765,13 @@ window.BF_LOCALE_ES_TEMPLATES = [
   ]
  ],
  [
+  "^Backstage Forever ([0-9][0-9.,:/%–-]*) is ready to download$",
+  "Backstage Forever {0} está listo para descargar",
+  [
+   0
+  ]
+ ],
+ [
   "^From your save · (.+?) · older than ([0-9][0-9.,:/%–-]*) minutes$",
   "De tu guardado · {0} · de hace más de {1} minutos",
   [
@@ -3796,6 +3810,13 @@ window.BF_LOCALE_ES_TEMPLATES = [
    0,
    1,
    2
+  ]
+ ],
+ [
+  "^Backstage Forever ([0-9][0-9.,:/%–-]*) is ready to install$",
+  "Backstage Forever {0} está listo para instalar",
+  [
+   0
   ]
  ],
  [
@@ -4700,6 +4721,13 @@ window.BF_LOCALE_ES_TEMPLATES = [
  [
   "^Reached level ([0-9][0-9.,:/%–-]*)$",
   "Nivel {0} alcanzado",
+  [
+   0
+  ]
+ ],
+ [
+  "^What’s new in ([0-9][0-9.,:/%–-]*)$",
+  "Novedades de la versión {0}",
   [
    0
   ]

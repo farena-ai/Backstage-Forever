@@ -74,14 +74,17 @@ window.WorldMapView = (() => {
     return info ? `<p class="wm-goal-evidence" data-wm-goal-evidence="${evidence}"><strong>${info[0]}</strong><br>${info[1]}</p>` : "";
   }
   function questLoopMarkup(loop) {
-    const complete = loop.stops.every((stop) => stop.done);
+    const complete = loop.currentIndex < 0;
     const rows = loop.stops.map((stop, index) => {
       const active = !loop.paused && !stop.done && index === loop.currentIndex;
       const state = stop.done ? "Completed" : active ? "Next stop" : "Upcoming";
       const evidence = destinationInfo(stop.evidence)?.[0];
       return `<li><button type="button" data-wm-quest-stop="${index}"${active ? ' aria-current="step"' : ""}><span class="wm-stop-number">${index + 1}</span><span><strong>${esc(stop.title)}</strong><small>${state}${evidence ? ` · ${evidence}` : ""}</small></span></button></li>`;
     }).join("");
-    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>' : loop.paused ? "<p>Paused until the current stop is confirmed.</p>" : ""}<ol>${rows}</ol>`;
+    const message = complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>'
+      : loop.pauseReason === "pinned-quest" ? "<p>Paused while your pinned quest is next.</p>"
+      : loop.paused ? "<p>Paused until the current stop is confirmed.</p>" : "";
+    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${message}<ol>${rows}</ol>`;
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
@@ -918,10 +921,12 @@ window.WorldMapView = (() => {
     const box = document.querySelector("[data-wm-near]"); if (!box) return;
     const me = model?.player?.live || model?.player?.saved;
     if (!me) { box.hidden = true; return; }
-    const near = visiblePins().filter((p) => NEAR_KINDS.has(p.kind)).map((p) => ({ p, d: Math.hypot(p.x - me.x, p.y - me.y) })).sort((a, b) => (a.p.kind === "quest-turnin" ? -0.05 : 0) + a.d - ((b.p.kind === "quest-turnin" ? -0.05 : 0) + b.d))
+    const candidates = visiblePins().filter((p) => !p.outsideGatheringSkill && (NEAR_KINDS.has(p.kind) || p.gatheringProfession));
+    const distanceRank = ({ p, d }) => d - (p.kind === "quest-turnin" ? 0.05 : p.gatheringProfession ? 0.02 : 0);
+    const near = candidates.map((p) => ({ p, d: Math.hypot(p.x - me.x, p.y - me.y) })).sort((a, b) => distanceRank(a) - distanceRank(b))
       .filter((n, i, all) => !all.slice(0, i).some((m) => m.p.label === n.p.label && Math.hypot(m.p.x - n.p.x, m.p.y - n.p.y) < 0.03)).slice(0, 5);
     box.hidden = !near.length;
-    box.innerHTML = `<h3>Near you${model.player.live ? "" : " (last saved)"}</h3><ol>${near.map(({ p, d }, i) => `<li><button type="button" data-wm-near-pin="${i}">${ico(p.kind, p.gather ? `data-gather="${esc(p.gather)}"` : "")}<span><strong${p.npcId ? ` data-card-npc="${esc(p.npcId)}"` : ""}>${esc(p.label)}</strong><small>${esc(p.sub || "")}${p.sub ? " · " : ""}${d < 0.02 ? "right here" : `${dirName(p.x - me.x, p.y - me.y)}, ${d < 0.08 ? "close" : d < 0.25 ? "short ride" : "far"}`}</small></span></button></li>`).join("")}</ol>`;
+    box.innerHTML = `<h3>Near you${model.player.live ? "" : " (last saved)"}</h3><ol>${near.map(({ p, d }, i) => `<li><button type="button" data-wm-near-pin="${i}">${ico(p.kind, p.gather ? `data-gather="${esc(p.gather)}"` : "")}<span><strong${p.npcId ? ` data-card-npc="${esc(p.npcId)}"` : ""}>${esc(p.label)}</strong><small>${[p.gatheringProfession, p.sub, d < 0.02 ? "right here" : `${dirName(p.x - me.x, p.y - me.y)}, ${d < 0.08 ? "close" : d < 0.25 ? "short ride" : "far"}`].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`).join("")}</ol>`;
     box._near = near.map((n) => n.p);
     paintIcons(box);
   }

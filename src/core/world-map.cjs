@@ -284,6 +284,14 @@ function canGather(skill, needed) {
   if (!Number.isFinite(skill) || !Number.isFinite(needed)) return null;
   return skill >= needed;
 }
+function forGatheringProfession(pin, skills) {
+  const kind = pin.gather || pin.kind;
+  if (kind !== "herb" && kind !== "ore") return pin;
+  const rank = skills[kind];
+  if (pin.gatherable === false || canGather(rank, pin.skill) === false) return { ...pin, outsideGatheringSkill: true };
+  if (!Number.isInteger(rank) || rank < 0) return pin;
+  return { ...pin, gatheringProfession: kind === "herb" ? "Herbalism" : "Mining" };
+}
 function communityPins(community, mapId, { staticNpcIds = new Set(), npcName = () => null, vendorIds = new Set(), nodeFacts = () => null, skills = {}, mine = new Set(), now = Date.now() } = {}) {
   if (!community) return [];
   const { provenance, daysSince, mineKey } = require("./community.cjs");
@@ -385,11 +393,12 @@ class WorldMap {
     return this.knowledge?.bundled?.pack?.npcs?.[`npc:${npcId}`]?.name || this.creatures.get(npcId)?.name || null;
   }
   profile() { const s = this.getState(); return s.profiles.find((p) => p.id === s.activeProfileId) || null; }
-  /** Gathering skills from the last save: a rank, -1 when the save lists professions without this one, null when unknown. */
+  /** Gathering skills from the last save: a rank, -1 for an absent skill in a complete list, null when unknown. */
   gatherSkills(profile) {
     const { professionSkill } = require("./gathering-loop.cjs");
-    const known = Array.isArray(profile?.readiness?.workshop?.professions?.items);
-    const one = (p) => { const rank = professionSkill(profile, p); return rank !== null ? rank : known ? -1 : null; };
+    const professions = profile?.readiness?.workshop?.professions;
+    const complete = professions?.complete === true && Array.isArray(professions.items);
+    const one = (p) => professionSkill(profile, p) ?? (complete ? -1 : null);
     return { herb: one("herbalism"), ore: one("mining") };
   }
   /** How much the bundled reference knows per leveling zone and faction (Help → Data coverage). */
@@ -467,6 +476,7 @@ class WorldMap {
     if (pins.length > MAX_PINS) pins = pins.slice(pins.length - MAX_PINS);
     // NPCs friendly only to the other faction stay available but are marked (hidden by default in the app).
     if (profile?.faction) pins = pins.map((p) => (p.sides && !p.sides.includes(profile.faction) ? { ...p, otherFaction: true } : p));
+    pins = pins.map((p) => forGatheringProfession(p, skills));
     const counts = {};
     // Reference herb and ore spots from the world finds pack are their own layer (off until asked for).
     // Community pins count under their own layer, so the bundled counts stay what the reference knows.

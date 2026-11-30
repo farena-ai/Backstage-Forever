@@ -21,7 +21,7 @@ function buildLoop(advice, options) {
   return stops.length < 2 ? null : { mapId: origin.mapId, savedAtStart: advice.character.savedAt || null, stops, currentIndex: 0 };
 }
 
-function advanceLoop(loop, advice) {
+function advanceLoop(loop, advice, holdPosition = false) {
   if (!loop || !advice?.log) return loop;
   const newerSave = Date.parse(advice.character?.savedAt) > (Date.parse(loop.savedAtStart) || 0);
   const freshLog = advice.log.live || newerSave;
@@ -31,7 +31,8 @@ function advanceLoop(loop, advice) {
     const done = stop.done || completed.has(stop.questId) || (stop.kind === "objective" && ready.has(stop.questId));
     return done === stop.done ? stop : { ...stop, done };
   });
-  return { ...loop, stops, currentIndex: stops.findIndex(stop => !stop.done) };
+  const currentIndex = holdPosition ? loop.currentIndex : stops.findIndex(stop => !stop.done);
+  return { ...loop, stops, currentIndex };
 }
 
 module.exports = { buildLoop, advanceLoop };

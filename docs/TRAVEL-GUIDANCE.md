@@ -14,16 +14,17 @@ The planner does not know the fastest route, prices, travel times, or current se
 
 ## What is covered
 
-The pack contains 17 distinct city/boarding nodes, 16 directed transport segments, one road itinerary and one explicit negative:
+The pack contains 30 named cities, zones, towns and boarding points, 20 directed transport segments, nine road itineraries and one explicit negative:
 
 - Six independently observed flights between Orgrimmar, Thunder Bluff and Crossroads, in both directions. Efficient Games published these for build `1.60.1.70862`, observed November 9, 2026. Doras, Tal and Devrak are the three proven masters. Every suggestion is conditional on the destination being offered.
 - Six separately documented zeppelin directions among the Orgrimmar, Tirisfal/Undercity and Grom'gol towers.
 - Stormwind/Ironforge tram in each direction, and Stormwind Harbour/Auberdine boat in each direction.
+- Neutral boats between Ratchet and Booty Bay and between Steamwheedle Port in Tanaris and Powderfuse Port in the Riverglades. Both directions are documented. Confirm the destination at the dock before boarding.
 - The Org to TB road itinerary and direct-zeppelin negative, from general November 6 guides.
 
 The scheduled transport segments come from Method's **October 14, 2026 prelaunch general guide**, not an exact-build observation. The source date and qualification remain in each returned answer. Boarding stops are separate from cities: the Orgrimmar tower is outside the main gate and Tirisfal's tower is north of Undercity. Other city approaches and onward journeys are explicitly not mapped. The planner never silently joins these into a continent-wide path.
 
-Ratchet to Booty Bay is deliberately excluded: its direction was documented, but the examined evidence did not establish neutral Forever eligibility. Its reverse was not explicitly enumerated. The named cities remain recognizable so both queries honestly return uncovered. This does not mean either trip is impossible.
+The neutral boat directions and faction scope were reviewed against [Forever Guide](https://foreverguide.net/travel/boats-and-zeppelins/) and the [AzerothCompass service directory](https://azerothcompass.com/en/wow-forever/travel-map/?map=1&select=s-riverglades). Blizzard's [Forever panel recap](https://news.blizzard.com/en-us/article/24304071/world-of-warcraft-forever-found-photos-panel-recap) also identifies the Tanaris connection to the Riverglades. These sources establish documented services and endpoints. BF leaves boarding times and live service status open.
 
 Node 77/Camp Taurajo flight locality, skycutters, temporary incident portals, the contradictory Theramore example and all other observed flight entries are excluded. Camp Taurajo remains a road landmark only. No route is rejected merely because it is missing from this small pack.
 

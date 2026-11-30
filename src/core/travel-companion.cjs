@@ -137,11 +137,6 @@ class TravelCompanion {
       result.cautions.unshift(note);
       result.text += "\n\n" + note;
     }
-    const claims = (this.reference?.negatives || [])
-      .filter(
-        (n) => n.from === intent.originId && n.to === intent.destinationId,
-      )
-      .map((n) => ({ text: n.text, sourceIds: [...n.sourceIds] }));
     const dto = {
       status: result.status,
       headline: result.text.split("\n")[0],
@@ -149,7 +144,7 @@ class TravelCompanion {
       destination: result.destination,
       options: result.options,
       cautions: result.cautions,
-      claims,
+      claims: result.claims,
       sources: result.sources,
       coverage: result.coverage,
       choiceToken: null,
