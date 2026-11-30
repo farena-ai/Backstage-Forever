@@ -7,6 +7,7 @@ const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
 const {createCompanionTools}=require('./companion-tools.cjs');
 const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer}=require('./quick-answers.cjs');
+const {isBoardingQuestion}=require('./travel.cjs');
 const {loreAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
 const {dungeonQuestion,dungeonAnswer,dungeonFactsQuestion,dungeonFactsAnswer}=require('./companion-dungeon.cjs');
@@ -130,7 +131,8 @@ class CompanionService {
       const localAll=talentFirst?null:this.travel?.resolve(input.prompt,{profileId,shareProfile:input.shareProfile,liveFrame});
       // Recognized trips stay with the planner, including explicit transport requests with no sourced route.
       const route=localAll?.dto,trip=localAll?.trip?.intent;
-      const modeWithEndpoint=trip?.mode&&(route.origin?.id||route.destination?.id);
+      const boardingLookup=verified?.intent==='travel'&&trip?.originSource!=='explicit'&&isBoardingQuestion(input.prompt);
+      const modeWithEndpoint=!boardingLookup&&trip?.mode&&(route.origin?.id||route.destination?.id);
       const kept=['route','unavailable','same-place'].includes(route?.status)||
         (route?.status==='clarify'&&((route.origin&&route.destination)||modeWithEndpoint))||
         (route?.status==='uncovered'&&modeWithEndpoint);

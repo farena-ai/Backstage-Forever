@@ -15,6 +15,7 @@ const labels = new Map(
 const MODE_QUALIFIER = /\(\s*(?:(?:on|by) foot|by (?:road|flight|boat|ship|tram|zeppelin))\s*\)|\b(?:on|by) foot\b|\bby (?:road|flight|boat|ship|tram|zeppelin)\b/gi;
 const MODE_VERB = /\b(walk(?:ing)?|fly(?:ing)?)\s+(?:from|to|there)\b/i;
 const MODE_TRANSPORT = /\b(boat|ship|tram|zeppelin|flight)\s+(?=from\b|to\b)/gi;
+const isBoardingQuestion = (q) => /^\s*where\b.*\b(?:catch|take|board)\b.*\b(?:boat|ship|tram|zeppelin)\b/i.test(q);
 const TRIP_CLAUSE = /[,;:]?\s+how\s+(?:do|can|should)\s+(?:i|we|you)\s+(?:get|go|travel|walk)\s*$/i;
 function trimTripTail(value) {
   return value.trim().replace(/[?.!,]+$/, "").replace(/\s+please$/i, "")
@@ -433,4 +434,4 @@ function originForMap(mapId) {
   return e?.id ? e : null;
 }
 
-module.exports = { parseTravelIntent, planTravel, originForMap };
+module.exports = { parseTravelIntent, planTravel, originForMap, isBoardingQuestion };

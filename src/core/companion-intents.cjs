@@ -8,7 +8,7 @@ const fs = require("node:fs"), path = require("node:path");
 const { MAP_NAMES } = require("./map-names.cjs");
 const { MASTERS } = require("./flight-masters.cjs");
 const { BASELINE } = require("./dungeon-atlas.cjs");
-const { parseTravelIntent, planTravel } = require("./travel.cjs");
+const { parseTravelIntent, planTravel, isBoardingQuestion } = require("./travel.cjs");
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
 const loose = (s) => norm(s).replace(/'/g, "");
@@ -324,6 +324,7 @@ function understand(question, { profile = null, data = loadData() } = {}) {
   else if (quest && RX.source.test(q)) out.intent = "quest-info";
   else if (RX.vendor.test(q) && !/\bsell (?:my )?junk\b/.test(q)) out.intent = "vendor";
   else if (dungeon && !RX.travel.test(q) && !(who && /\btrainers?\b/.test(q))) out.intent = "dungeon";
+  else if (isBoardingQuestion(q) && parseTravelIntent(question)?.destinationId) out.intent = "travel";
   else if (RX.travel.test(q) && (place || dungeon || /\bfrom here\b/.test(q))) out.intent = "travel";
   else if (who && /\b(kill|slay|hunt|hiding|mobs?|they|them)\b/.test(q) && beast()) { out.intent = "creature"; out.creature = beast(); }
   else if (who && creature && (!npc || creature.gram.length > npc.gram.length) && creature.ids.some((id) => idx.creatureAreas.has(id)) && beast()) { out.intent = "creature"; out.creature = beast(); }
@@ -638,19 +639,25 @@ function travelEnds(u, profile) {
 }
 function answerTransport(u, { profile }) {
   const ref = readJson("data/forever-travel/pack.json"); if (!ref) return null;
-  const ends = travelEnds(u, profile), dest = ends.dest; if (!dest) return null;
+  const ends = travelEnds(u, profile);
+  const trip = parseTravelIntent(u.q);
+  const dest = trip?.destinationId ? trip.destinationLabel : ends.dest;
+  if (!dest) return null;
   const startPt = ends.origin ? pointOf(ends.origin) : here(profile);
   const faction = side(profile), h = startPt, onK = h ? KALIMDOR.has(h.mapId) : null;
-  const label = (id) => ref.nodes.find((n) => n.id === id)?.label || id;
+  const node = (id) => ref.nodes.find((n) => n.id === id);
+  const label = (id) => node(id)?.label || id;
   const want = new RegExp(`\\b(${(slang(u.q).match(/\b(zeppelin|boat|ship|tram)\b/) || [])[1] || "zeppelin|boat|tram"})\\b`.replace("ship", "boat"));
-  const served = (e) => STOPS[e.to]?.serves.includes(dest) || STOPS[e.to]?.serves.some((x) => loose(x).replace(/^the /, "") === loose(dest).replace(/^the /, ""));
-  const all = ref.edges.filter((e) => e.mode !== "flight" && served(e) && want.test(e.mode.replace("ship", "boat")));
-  const edges = all.filter((e) => !faction || !e.faction || e.faction === faction);
+  const placeName = (name) => loose(name).replace(/^the /, "");
+  const serves = (id, place) => [...(STOPS[id]?.serves || []), label(id), node(node(id)?.cityId)?.label]
+    .some(name => name && placeName(name) === placeName(place));
+  const all = ref.edges.filter((e) => e.mode !== "flight" && serves(e.to, dest) && want.test(e.mode.replace("ship", "boat")));
+  const edges = all.filter((e) => !faction || !e.faction || e.faction === "neutral" || e.faction === faction);
   if (!edges.length && all.length && faction) { const other = all[0].faction; const text = `The ${all[0].mode} from ${label(all[0].from)} to ${label(all[0].to)} is a ${other} route. As ${faction} you'd be boarding in hostile territory, so take your own faction's way instead.`; return { text, facts: [text] }; }
   if (!edges.length && /\b(zeppelin|boat|ship|tram)\b/.test(slang(u.q))) { const mode = slang(u.q).match(/\b(zeppelin|boat|ship|tram)\b/)[1]; const text = `There's no ${mode} to ${dest} in the travel reference${ends.origin ? ` from ${ends.origin}` : ""}.`; return { text, facts: [text] }; }
   if (!edges.length) return null;
   // Prefer a departure on the player's own continent.
-  const fromOrigin = (e) => (ends.origin && STOPS[e.from]?.serves.some((x) => loose(x) === loose(ends.origin)) ? 1 : 0);
+  const fromOrigin = (e) => (ends.origin && serves(e.from, ends.origin) ? 1 : 0);
   edges.sort((a, b) => fromOrigin(b) - fromOrigin(a) || (STOPS[b.from]?.k === onK ? 1 : 0) - (STOPS[a.from]?.k === onK ? 1 : 0));
   const e = edges[0], how = (e.steps || [])[0] || "";
   const matchingOrigin = fromOrigin(e);

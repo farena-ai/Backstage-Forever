@@ -45,6 +45,10 @@ test('named boat and zeppelin questions keep the requested transport mode', asyn
     assert.equal(originMissing.travel.origin, null);
     assert.equal(originMissing.travel.destination.label, 'Ratchet');
   }
+  const boarding = await fixture().ask('Where do I catch the boat to Ratchet?');
+  assert.match(boarding.text, /from Booty Bay docks to Ratchet docks/);
+  const powderfuse = await fixture().ask('Where do I take the boat to Powderfuse Port?', { shareProfile: false });
+  assert.match(powderfuse.text, /from Steamwheedle Port dock to Powderfuse Port dock/);
   assert.deepEqual((await f.ask('Is there a flight from Orgrimmar to Thunder Bluff?')).travel.options.map(option => option.mode), ['flight']);
   for (const [mode, word] of [['zeppelin', 'zeppelin'], ['boat', 'ship']]) {
     const question = `Is there a ${word} from Orgrimmar to Thunder Bluff?`;
