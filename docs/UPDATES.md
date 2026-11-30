@@ -2,6 +2,8 @@
 
 Backstage Forever 0.2.0 and newer installed Windows builds check for updates after startup and every six hours while running. Newer authenticated releases download in the background and install on normal exit when that preference is enabled. Check now, Restart and update, automatic checks, and install-on-exit controls are available in Updates. No mid-session restart is forced. Source/development builds do not automatically contact the release service.
 
+Starting with 1.29.10, a verified update gets a card with the version and release highlights. On Windows, **Restart and update** installs the downloaded update. On Mac, **Download for Mac** opens Releases when the ZIP for your Mac is available. **Later** hides the card for that version for the rest of the session. Settings → Updates still shows the highlights, and **Later** preserves your install-on-exit preference. What's New after installation covers the changes since your last installed version.
+
 Version 0.1.0 has no updater: install a newer Windows release manually once. Profiles remain in the existing user-data directory. Downloads and preferences are held separately in the app-owned updates cache. Reset clears update work and settings as well as the documented profile reset behavior.
 
 Checks contact GitHub's public releases API and download from GitHub release asset hosts. GitHub receives the usual connection information, including IP address. No profile, conversation, provider token, or game data is sent as part of update checks. Turn automatic checks off to stop recurring checks; Check now remains available. Disable install-on-exit to keep control of installation timing.
