@@ -562,15 +562,17 @@ const repo = path.resolve(__dirname, ".."),
           ["full", 1440, 960],
           ["compact", 984, 635],
         ]) {
-          await app.evaluate(
+          const viewport = await app.evaluate(
             ({ BrowserWindow }, size) => {
               const w = BrowserWindow.getAllWindows()[0];
               w.setMinimumSize(0, 0);
               w.setContentSize(...size);
+              return w.getContentSize();
             },
             [width, height],
           );
-          await facts().scrollIntoViewIfNeeded();
+          await page.waitForFunction(([w, h]) => Math.abs(innerWidth - w) <= 1 && Math.abs(innerHeight - h) <= 1, viewport);
+          await facts().evaluate(node => node.scrollIntoView({ block: "nearest", behavior: "instant" }));
           assert.equal(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= innerWidth + 1,
