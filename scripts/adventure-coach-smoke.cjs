@@ -111,9 +111,10 @@ const { defaultState } = require("../src/core/validation.cjs"),
       timeout: 20000,
     });
     page = await testWindow(app);
-    page.setDefaultTimeout(6000);
     await page.evaluate(() => localStorage.setItem("bf-setup-v4", "complete"));
     await page.reload();
+    await page.getByRole("navigation", { name: "Main navigation", exact: true }).waitFor({ timeout: 15000 });
+    page.setDefaultTimeout(6000);
     await navigate(page, "adventure");
     await page.locator("[data-adventure-coach]").waitFor();
     await page.waitForFunction(() =>

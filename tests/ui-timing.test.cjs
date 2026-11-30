@@ -35,8 +35,14 @@ async function isolated(run) {
     `);
     app = await electron.launch({ args: [dir], env: { ...process.env, BF_USER_DATA: dir } });
     const page = await testWindow(app);
+    // These cases start after setup. Match the manual-mode choice without relying on the wizard's first paint.
+    await page.evaluate(() => {
+      localStorage.setItem("bf-setup-v4", "manual");
+      localStorage.setItem("bf-tour-v1", "done");
+    });
+    await page.reload();
+    await page.getByRole("navigation", { name: "Main navigation", exact: true }).waitFor({ timeout: 15000 });
     page.setDefaultTimeout(7000);
-    await page.getByRole("button", { name: "Use a manual character", exact: true }).click();
     await run(app, page, dir);
   } finally {
     await app?.close();
