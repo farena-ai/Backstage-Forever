@@ -74,7 +74,7 @@ window.WorldMapView = (() => {
     return info ? `<p class="wm-goal-evidence" data-wm-goal-evidence="${evidence}"><strong>${info[0]}</strong><br>${info[1]}</p>` : "";
   }
   function questLoopMarkup(loop) {
-    const complete = loop.stops.every((stop) => stop.done);
+    const complete = loop.currentIndex < 0;
     const rows = loop.stops.map((stop, index) => {
       const active = !loop.paused && !stop.done && index === loop.currentIndex;
       const state = stop.done ? "Completed" : active ? "Next stop" : "Upcoming";
