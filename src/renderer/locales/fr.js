@@ -551,6 +551,7 @@ window.BF_LOCALE_FR = {
  "Conditional options · confirm availability in game. Unlocks, timing, costs and safety are unknown.": "Options sous conditions · vérifie la disponibilité en jeu. Déblocages, délais, coûts et sécurité sont inconnus.",
  "Configure AI connection": "Configurer la connexion IA",
  "Configure provider": "Configurer le fournisseur",
+ "Confirm supplies and roles with your group in game.": "Confirme les provisions et les rôles avec ton groupe en jeu.",
  "Confirm the character in WoW before pasting. The command changes whoever you are playing, not the selected desktop character. Apply it outside combat with the updated addon.": "Vérifie le personnage dans WoW avant de coller. La commande change le personnage que tu joues, pas celui choisi dans l'app. Applique-la hors combat avec l'addon à jour.",
  "Confirmed in save": "Confirmé dans la sauvegarde",
  "Connect game": "Connecter le jeu",
