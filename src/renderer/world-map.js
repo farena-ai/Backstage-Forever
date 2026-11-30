@@ -81,7 +81,10 @@ window.WorldMapView = (() => {
       const evidence = destinationInfo(stop.evidence)?.[0];
       return `<li><button type="button" data-wm-quest-stop="${index}"${active ? ' aria-current="step"' : ""}><span class="wm-stop-number">${index + 1}</span><span><strong>${esc(stop.title)}</strong><small>${state}${evidence ? ` · ${evidence}` : ""}</small></span></button></li>`;
     }).join("");
-    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>' : loop.paused ? "<p>Paused until the current stop is confirmed.</p>" : ""}<ol>${rows}</ol>`;
+    const message = complete ? '<p class="wm-quest-loop-complete">All stops completed.</p>'
+      : loop.pauseReason === "pinned-quest" ? "<p>Paused while your pinned quest is next.</p>"
+      : loop.paused ? "<p>Paused until the current stop is confirmed.</p>" : "";
+    return `<div class="wm-quest-loop-head"><h3>Nearby quest loop</h3><button type="button" data-wm-act="fit-quest-loop">Show all stops</button></div>${message}<ol>${rows}</ol>`;
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;

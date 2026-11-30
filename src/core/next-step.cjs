@@ -83,6 +83,10 @@ function planNextAction(advice, options, loop) {
       loopStep = { ...current, reason: `Stop ${loop.currentIndex + 1} of ${loop.stops.length} in your nearby quest loop. ${current.reason}` };
     }
   }
+  const pinned = options?.pinnedQuest == null ? null : recommendations.find(step => step.questId === options.pinnedQuest);
+  if (loopStep && pinned && pinned.questId !== loopStep.questId) {
+    return { recommendations, loopStep: null, nextAction: pinned, loopPause: "pinned-quest" };
+  }
   const nextAction = loopStep || recommendations[0] || null;
   return { recommendations, loopStep, nextAction };
 }

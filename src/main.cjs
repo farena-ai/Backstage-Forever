@@ -905,6 +905,7 @@ app.whenReady().then(async () => {
     const visibleLoop = loop && loop.currentIndex >= 0 ? {
       ...loop,
       paused: !plan.loopStep,
+      ...(plan.loopPause ? { pauseReason: plan.loopPause } : {}),
       stops: loop.stops.map((stop, index) => index === loop.currentIndex && plan.loopStep ? { ...stop, ...plan.loopStep } : stop),
     } : loop;
     return { ...advice, ...plan, loop: visibleLoop };
