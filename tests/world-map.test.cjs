@@ -35,7 +35,7 @@ test("nearby gathering keeps profession relevance local to the selected characte
   const saved = (skillLineId) => ({
     ...player,
     gathering: { records: [player.gathering.records[0], herb] },
-    readiness: { workshop: { professions: { items: [{ skillLineId, rank: 12 }] } } },
+    readiness: { workshop: { professions: { complete: true, items: [{ skillLineId, rank: 12 }] } } },
   });
   const herbalist = make(saved(182)).build();
   assert.equal(herbalist.pins.find(p => p.id === "find:g2").gatheringProfession, "Herbalism");
@@ -43,6 +43,11 @@ test("nearby gathering keeps profession relevance local to the selected characte
   const miner = make(saved(186)).build();
   assert.equal(miner.pins.find(p => p.id === "find:g1").gatheringProfession, "Mining");
   assert.equal(miner.pins.find(p => p.id === "find:g2").outsideGatheringSkill, true);
+  const partial = saved(182);
+  partial.readiness.workshop.professions.complete = false;
+  const partialPins = make(partial).build().pins;
+  assert.equal(partialPins.find(p => p.id === "find:g1").outsideGatheringSkill, undefined);
+  assert.equal(partialPins.find(p => p.id === "find:g2").gatheringProfession, "Herbalism");
   assert.equal(make(player).build().pins.find(p => p.id === "find:g1").outsideGatheringSkill, undefined);
 });
 

@@ -393,11 +393,12 @@ class WorldMap {
     return this.knowledge?.bundled?.pack?.npcs?.[`npc:${npcId}`]?.name || this.creatures.get(npcId)?.name || null;
   }
   profile() { const s = this.getState(); return s.profiles.find((p) => p.id === s.activeProfileId) || null; }
-  /** Gathering skills from the last save: a rank, -1 when the save lists professions without this one, null when unknown. */
+  /** Gathering skills from the last save: a rank, -1 for an absent skill in a complete list, null when unknown. */
   gatherSkills(profile) {
     const { professionSkill } = require("./gathering-loop.cjs");
-    const known = Array.isArray(profile?.readiness?.workshop?.professions?.items);
-    const one = (p) => { const rank = professionSkill(profile, p); return rank !== null ? rank : known ? -1 : null; };
+    const professions = profile?.readiness?.workshop?.professions;
+    const complete = professions?.complete === true && Array.isArray(professions.items);
+    const one = (p) => professionSkill(profile, p) ?? (complete ? -1 : null);
     return { herb: one("herbalism"), ore: one("mining") };
   }
   /** How much the bundled reference knows per leveling zone and faction (Help → Data coverage). */
