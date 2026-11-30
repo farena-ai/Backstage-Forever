@@ -1098,7 +1098,10 @@ function paintUpdateOffer() {
     <div class="actions">${offer.phase === "ready" ? '<button type="button" class="primary" data-command="install-update">Restart and update</button>' : '<button type="button" class="primary" data-link="releases">Download for Mac ↗</button>'}
     <button type="button" data-command="dismiss-update">Later</button>${offer.phase === "ready" ? '<button type="button" data-link="releases">Release notes ↗</button>' : ""}</div>`);
   const restart = banner.querySelector('[data-command="install-update"]');
-  if (restart) restart.disabled = updateSaving;
+  if (restart) {
+    restart.disabled = updateSaving;
+    restart.dataset.updateTarget = offer.target;
+  }
 }
 function refreshUpdateWidgets() {
   document.querySelectorAll("[data-update-pref]").forEach((node) => {
@@ -1141,6 +1144,7 @@ function refreshUpdateWidgets() {
   paintUpdateOffer();
   document.querySelectorAll('[data-command="install-update"]').forEach((restart) => {
     restart.disabled = updateSaving || updateInfo.phase !== "ready";
+    restart.dataset.updateTarget = restart.disabled ? "" : updateInfo.readyVersion;
   });
   const check = document.querySelector('[data-command="check-updates"]');
   if (check) {
@@ -1599,6 +1603,7 @@ root.addEventListener("click", (event) => {
   if (button.dataset.nav || button.dataset.character || button.dataset.provider || ["clear-chat", "reset", "import", "new-character", "delete-character", "delete-key", "subscription-login", "subscription-logout", "explain-plan"].includes(button.dataset.command) || button.dataset.command?.startsWith("setup-")) retireCompanion();
   // A click owns its navigation before the save barrier; reference polls cannot retarget it.
   const navigation=button.dataset.nav?Object.freeze({page:button.dataset.nav,request:questNavigationRequest}):null;
+  const updateTarget = button.dataset.command === "install-update" ? button.dataset.updateTarget : null;
   const deleteTarget = button.dataset.command === "delete-character" && !characterSelectionPending() ? profile()?.id : null;
   action(async () => {
     await autosaveQueue;
@@ -1821,12 +1826,13 @@ root.addEventListener("click", (event) => {
         }
         break;
       case "install-update":
+        if (!updateTarget) break;
         if (
           confirm(
-            "Close Backstage Forever, install the verified update and restart? Your saved journal is preserved.",
+            "Close Backstage Forever, install version " + updateTarget + " and restart? Your saved journal is preserved.",
           )
         )
-          await api.installUpdate();
+          await api.installUpdate(updateTarget);
         break;
       case "dismiss-update":
         dismissedUpdateVersion = updateOffer()?.target ?? null;

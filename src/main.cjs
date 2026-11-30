@@ -338,8 +338,10 @@ app.whenReady().then(async () => {
   handle("updateStatus", () => updater.status());
   handle("checkForUpdates", () => updater.check());
   handle("setUpdatePreferences", (input) => updater.setPreferences(input));
-  handle("installUpdate", async () => {
-    const installed = await updater.install();
+  handle("installUpdate", async (expectedVersion, ...extra) => {
+    if (extra.length || !require("./core/whats-new-catalog.cjs").versionParts(expectedVersion))
+      throw Error("Choose the ready update first.");
+    const installed = await updater.install({ expectedVersion });
     if (installed) {
       quitApproved = true;
       app.quit();

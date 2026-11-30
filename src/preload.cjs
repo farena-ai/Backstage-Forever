@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld(
     checkForUpdates: () => invoke("checkForUpdates"),
     setUpdatePreferences: (preferences) =>
       invoke("setUpdatePreferences", preferences),
-    installUpdate: () => invoke("installUpdate"),
+    installUpdate: (version) => invoke("installUpdate", version),
     subscriptionStatus: () => invoke("subscriptionStatus"),
     connectSubscription: (provider) => invoke("connectSubscription", provider),
     disconnectSubscription: (provider) =>

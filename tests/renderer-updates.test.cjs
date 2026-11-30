@@ -30,7 +30,7 @@ function harness(overrides = {}) {
     "[data-update-summary]": summary,
     "[data-update-progress]": {},
     "[data-update-version]": {},
-    '[data-command="install-update"]': {},
+    '[data-command="install-update"]': { dataset: {} },
     '[data-command="check-updates"]': {},
   };
   const dispatchHost = { isConnected: true, append() {}, querySelector: () => ({ addEventListener() {} }) };

@@ -603,6 +603,7 @@ class Updater {
     return this.status();
   }
   async check() {
+    if (!this.packaged || (this.platform !== "win32" && !this.notifyOnly)) return this.status();
     if (this.pending) return this.pending;
     this.pending = this.performCheck().finally(() => {
       this.pending = null;
@@ -730,6 +731,13 @@ class Updater {
       const chosen = { envelope, manifest, highlights: releaseHighlights(manifest.version, release.body) };
       // Mac: the signed manifest proves the release is ours; say so and stop before any download.
       if (this.notifyOnly) {
+        const name = `Backstage-Forever-${manifest.version}-macOS-${process.arch}.zip`;
+        const url = `${REPO}/releases/download/${manifest.releaseTag}/${name}`;
+        if (!release.assets.some((asset) => asset?.name === name && asset.browser_download_url === url)) {
+          this.availableVersion = null;
+          this.phase = "idle";
+          return this.status();
+        }
         this.availableVersion = manifest.version;
         this.availableHighlights = chosen.highlights;
         this.phase = "available";
@@ -883,7 +891,7 @@ class Updater {
     this.ready.highlights = highlights;
     try { this.atomic("release-highlights.json", JSON.stringify(highlights)); } catch {}
   }
-  async install({ onQuit = false } = {}) {
+  async install({ onQuit = false, expectedVersion } = {}) {
     if (
       this.installing ||
       !this.packaged ||
@@ -899,6 +907,8 @@ class Updater {
       this.publicKey,
       this.currentVersion,
     );
+    if (expectedVersion !== undefined && verified.version !== expectedVersion)
+      throw Error("The ready update changed. Review the new version and try again.");
     const file = this.verifyFile(verified);
     if (epoch !== this.epoch) return false;
     this.installing = true;
