@@ -14,6 +14,7 @@ const labels = new Map(
 );
 const MODE_QUALIFIER = /\(\s*(?:(?:on|by) foot|by (?:road|flight|boat|ship|tram|zeppelin))\s*\)|\b(?:on|by) foot\b|\bby (?:road|flight|boat|ship|tram|zeppelin)\b/gi;
 const MODE_VERB = /\b(walk(?:ing)?|fly(?:ing)?)\s+(?:from|to|there)\b/i;
+const MODE_TRANSPORT = /\b(boat|ship|tram|zeppelin)\s+(?=from\b|to\b)/gi;
 const TRIP_CLAUSE = /[,;:]?\s+how\s+(?:do|can|should)\s+(?:i|we|you)\s+(?:get|go|travel|walk)\s*$/i;
 function trimTripTail(value) {
   return value.trim().replace(/[?.!,]+$/, "").replace(/\s+please$/i, "")
@@ -75,6 +76,7 @@ function parseTravelIntent(question, { previousQuestion, profile, liveOrigin, al
     const word = phrase.toLowerCase().match(/(foot|road|flight|boat|ship|tram|zeppelin)\b/)[1];
     return word === "foot" ? "road" : word === "ship" ? "boat" : word;
   }));
+  for (const [, word] of q.toLowerCase().matchAll(MODE_TRANSPORT)) modes.add(word === "ship" ? "boat" : word);
   if (verb) modes.add(verb.startsWith("walk") ? "road" : "flight");
   const mode = modes.size === 1 ? [...modes][0] : null;
   const routeQuestion = trimTripTail(q.replace(MODE_QUALIFIER, " ").replace(/\s+/g, " "));
@@ -89,7 +91,7 @@ function parseTravelIntent(question, { previousQuestion, profile, liveOrigin, al
   const routeParts =
     forward?.slice(1) || reverse?.slice(1) || (barePair ? simple.slice(1) : []);
   const geographic =
-    /\b(?:travel|flight|fly|zeppelin|boat|tram)\b/i.test(q) ||
+    modes.size > 0 || /\b(?:travel|flight|fly|zeppelin|boat|tram)\b/i.test(q) ||
     routeParts.some((part) => endpoint(part).id);
   // A quest route can mean ordering objectives, without requesting transport.
   // Explicit travel language or endpoints still take the ordinary travel path.
@@ -200,6 +202,7 @@ function planTravel(reference, intent, { profile } = {}) {
     destination: null,
     options: [],
     cautions: [],
+    claims: [],
     sources: [],
     coverage: COVERAGE,
   };
@@ -326,8 +329,9 @@ function planTravel(reference, intent, { profile } = {}) {
       sourceIds: [...e.sourceIds],
     });
   const negatives = ref.negatives.filter(
-    (n) => n.from === origin.id && n.to === destination.id,
+    (n) => (!intent.mode || n.mode === intent.mode) && n.from === origin.id && n.to === destination.id,
   );
+  result.claims = negatives.map((n) => ({ text: n.text, sourceIds: [...n.sourceIds] }));
   // The pinned reference has one comparable pair: a directed flight and the
   // road itinerary for the same endpoints. Don't compose other legs to fill it.
   const flight = allowed.find((e) => e.mode === "flight");
@@ -341,7 +345,7 @@ function planTravel(reference, intent, { profile } = {}) {
     result.text =
       result.status === "clarify"
         ? "Which faction is this trip for?"
-        : `I don't have a sourced ${intent.mode === "road" ? "walking route" : "usable route"} from ` +
+        : `I don't have a sourced ${intent.mode === "road" ? "walking" : intent.mode || "usable"} route from ` +
           origin.label +
           " to " +
           destination.label +

@@ -128,10 +128,11 @@ class CompanionService {
       // A travel route or a follow-up to an open trip stays with the travel planner.
       const tripOpen=Boolean(this.travel?.trip?.pending);
       const localAll=talentFirst?null:this.travel?.resolve(input.prompt,{profileId,shareProfile:input.shareProfile,liveFrame});
-      // The new answer only replaces a "where are you starting?" kind of clarification, or a trip
-      // the planner misread (a flight master in a town is a person, not a trip).
-      // A trip the planner fully recognized stays with it, even when it must ask (your faction, say).
-      const kept=['route','unavailable','same-place'].includes(localAll?.dto?.status)||Boolean(localAll?.dto?.status==='clarify'&&localAll?.dto?.origin&&localAll?.dto?.destination);
+      // Recognized trips stay with the planner, including explicit transport requests with no sourced route.
+      const route=localAll?.dto,trip=localAll?.trip?.intent;
+      const explicitMode=trip?.originSource==='explicit'&&trip.mode&&route.origin?.id&&route.destination?.id;
+      const kept=['route','unavailable','same-place'].includes(route?.status)||
+        (route?.status==='clarify'&&route.origin&&route.destination)||(route?.status==='uncovered'&&explicitMode);
       const local=localAll&&(kept||tripOpen||!verified?.answer)?localAll:null;
       if(local){
         if(signal.aborted)throw signal.reason;

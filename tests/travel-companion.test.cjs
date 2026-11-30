@@ -33,6 +33,22 @@ test('the reported Thunder Bluff question gives sourced Forever walking directio
     assert.equal(f.counts().calls, 0);
   }
 });
+test('named boat and zeppelin questions keep the requested transport mode', async () => {
+  const f = fixture();
+  const boat = await f.ask('How do I take the boat from Booty Bay to Ratchet in WoW Forever?', { shareProfile: false });
+  assert.equal(boat.travel.status, 'route');
+  assert.deepEqual(boat.travel.options.map(option => option.mode), ['boat']);
+  assert.ok(boat.travel.sources.length);
+  for (const [mode, word] of [['zeppelin', 'zeppelin'], ['boat', 'ship']]) {
+    const question = `Is there a ${word} from Orgrimmar to Thunder Bluff?`;
+    const other = await f.ask(question);
+    assert.equal(other.travel.status, 'uncovered');
+    assert.equal(other.travel.options.length, 0);
+    assert.match(other.travel.headline, new RegExp(`sourced ${mode} route`, 'i'));
+    assert.equal(other.travel.claims.length, mode === 'zeppelin' ? 1 : 0);
+  }
+  assert.deepEqual(f.counts(), { calls: 0, keys: 0, saves: 0 });
+});
 test('an on-foot follow-up filters flights and sticks to that mode for the current trip', async () => {
   const f = fixture();
   assert.deepEqual((await f.ask()).travel.options.map(o => o.mode), ['flight', 'road']);
