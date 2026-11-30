@@ -5,6 +5,7 @@
  "machineTranslated": true,
  "note": "German, machine-translated with the local model qwen3.8:27b and spot-checked; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Open Party planning": "Gruppenplanung öffnen",
   "Backstage Forever update": "Backstage Forever-Update",
   "Open Releases to read the release notes.": "Die Versionshinweise findest du unter Releases.",
   "What’s new": "Was ist neu?",

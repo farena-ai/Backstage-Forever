@@ -1769,6 +1769,7 @@ window.BF_LOCALE_FR = {
  "Open officer debrief": "Ouvrir le bilan des officiers",
  "Open organizer board": "Ouvrir le tableau d'organisateur",
  "Open Party": "Ouvrir Groupe",
+ "Open Party planning": "Ouvrir la préparation de groupe",
  "Open places": "Places libres",
  "Open Plans": "Ouvrir Plans",
  "Open Plans · choose a plan to share →": "Ouvrir Plans · choisis un plan à partager →",

@@ -118,6 +118,11 @@ const { defaultState, validateState } = require('../src/core/validation.cjs');
         await prepSection.getByRole('heading', { name: 'Supplies to check in game', exact: true }).waitFor();
         await prepSection.getByRole('heading', { name: 'Plan your role', exact: true }).waitFor();
         await prepSection.getByText('Confirm supplies and roles with your group in game.', { exact: true }).waitFor();
+        await prepSection.getByRole('button', { name: 'Open Party planning', exact: true }).press('Enter');
+        await page.locator('body[data-page="party"] [data-party]').waitFor();
+        assert.equal(await page.locator('#active-character').inputValue(), 'main');
+        await page.locator('.primary-navigation [data-nav="adventure"]').press('Enter');
+        await page.locator('[data-shell-control="subtab:dungeons"]').press('Enter');
         await caverns.locator('[data-atlas-open="wc"]').press('Enter');
       }
       await tab('dungeon').focus();

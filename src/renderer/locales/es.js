@@ -1780,6 +1780,7 @@ window.BF_LOCALE_ES = {
  "Open officer debrief": "Abrir balance de oficiales",
  "Open organizer board": "Abrir tablero de organizador",
  "Open Party": "Abrir Grupo",
+ "Open Party planning": "Abrir la planificación del grupo",
  "Open places": "Plazas libres",
  "Open Plans": "Abrir Planes",
  "Open Plans · choose a plan to share →": "Abrir Planes · elige un plan para compartir →",

@@ -126,7 +126,7 @@ window.DungeonAtlas = (() => {
       ${saved && wished.length ? `<p class="atlas-src">From bundled loot records. A star is not an owned item or a personal drop.</p>
       <ul>${wished.map((item) => `<li><span><strong>${esc(item.name || `Item #${item.itemId}`)}</strong> · ${esc(item.boss)}</span>${compareButton(item.itemId)}</li>`).join("")}</ul>` : `<p class="atlas-src">${message}</p>`}</section>`;
   }
-  function fieldbook(entry, saved, preflight, lootAction, recap) {
+  function fieldbook(entry, saved, preflight, actions, recap) {
     const compact = fieldbookMode === "compact";
     const supporting = (label, content) => compact ? `<details class="atlas-fieldbook-support"><summary>${label}</summary>${content}</details>` : content;
     return `<div class="atlas-details atlas-fieldbook" data-dungeon-fieldbook="${fieldbookMode}">
@@ -145,7 +145,7 @@ window.DungeonAtlas = (() => {
           <button type="button" data-fieldbook-practice="opener" data-fieldbook-instance="dm">Practice the opener</button>
           <p class="atlas-src">Opens a fictional drill. Nothing is sent to the game.</p>
         </section>
-        ${fieldbookWishes(entry, saved)}${lootAction}
+        ${fieldbookWishes(entry, saved)}${actions}
       </section>
       ${supporting("Boss reference &amp; tips · Classic", `<section class="atlas-fieldbook-encounters" data-fieldbook-stage="inside" aria-labelledby="fieldbook-encounters-heading">
         <h4 id="fieldbook-encounters-heading">Boss reference &amp; tips</h4>
@@ -191,6 +191,7 @@ window.DungeonAtlas = (() => {
     const ready = `<ul class="atlas-ready"><li class="${lvlOk ? "ok" : "warn"}">${esc(lvlLine)}</li><li class="na">${e.kind === "raid" ? "Check raid size and roles in game" : "Group of five: a tank, a healer and three damage"}</li></ul>`;
     const pickList = pick.length ? `<div class="atlas-pickup"><h5>Possible quest pickups · Reference</h5><p class="atlas-src">Check availability and prerequisites in game.</p><ul>${pick.map((q) => `<li><span><strong>${esc(q.title)}</strong>${q.level ? ` <small>lvl ${q.level}</small>` : ""}${q.giver ? `<small>from ${esc(q.giver.name)}</small>` : ""}</span><span class="atlas-pickup-actions">${q.giver && Number.isSafeInteger(q.giver.mapId) ? `<button type="button" data-map-focus='${esc(JSON.stringify({ mapId: q.giver.mapId, x: q.giver.x, y: q.giver.y, npcId: q.giver.npcId, label: q.giver.name, sub: q.title, goal: { title: `Check availability: “${q.title}”`, questId: q.id, steps: [`Ask ${q.giver.name} whether this quest is available before heading into ${e.name}.`] } }))}'>Show on map</button>` : ""}<button type="button" data-quest-open="${esc(q.id)}">Open quest</button></span></li>`).join("")}</ul></div>` : "";
     const lootAction = e.loot?.items ? `<div class="atlas-actions"><button type="button" data-atlas-loot="${esc(e.id)}">Browse recorded loot</button></div>` : "";
+    const partyAction = '<div class="atlas-actions"><button type="button" data-nav="party">Open Party planning</button></div>';
     const manualPrep = `<p class="atlas-src">Confirm supplies and roles with your group in game.</p>
       <div class="atlas-cols atlas-fieldbook-prep"><section><h5>Supplies to check in game</h5><ul>${e.prep.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>
       <section><h5>Plan your role</h5><ul>${e.roles.map((role) => `<li>${esc(role)}</li>`).join("")}</ul></section></div>`;
@@ -215,7 +216,7 @@ window.DungeonAtlas = (() => {
         ${!isOpen && (yourQuests.length || pick.length) ? `<p class="atlas-brief">${yourQuests.length ? `${yourQuests.length} related quest${yourQuests.length === 1 ? "" : "s"} in your saved log` : `${pick.length} possible quest pickup${pick.length === 1 ? "" : "s"}`}</p>` : ""}
         <div class="atlas-toggles"><button type="button" class="atlas-toggle" data-atlas-open="${esc(e.id)}" aria-expanded="${isOpen && view === "details"}">${pilot ? (isOpen && view === "details" ? "Hide Dungeon Fieldbook" : "Open Dungeon Fieldbook") : isOpen && view === "details" ? "Hide details" : `Bosses, roles & prep (${e.bosses.length + e.observedOnly.length} bosses)`}</button>${e.loot ? `<button type="button" class="atlas-loot-btn${isOpen && view === "loot" ? " on" : ""}" data-atlas-loot="${esc(e.id)}" aria-expanded="${isOpen && view === "loot"}"><span class="atlas-chest" aria-hidden="true"></span>${isOpen && view === "loot" ? "Hide loot" : `Loot${e.loot.items ? ` (${e.loot.items} items)` : ""}`}</button>` : ""}</div>
         ${isOpen && view === "loot" ? lootView(e) : ""}
-        ${isOpen && view === "details" ? pilot ? fieldbook(e, saved, preflight + (pickList || '<p class="atlas-src">No possible quest pickups listed in this reference. Check availability in game.</p>'), lootAction, recap) + progressionContent(atlas?.progression) : `<div class="atlas-details"><div class="atlas-preflight">${preflight}${pickList}${manualPrep}${saved && e.loot?.wished?.length ? fieldbookWishes(e, saved) : ""}${lootAction}</div>
+        ${isOpen && view === "details" ? pilot ? fieldbook(e, saved, preflight + (pickList || '<p class="atlas-src">No possible quest pickups listed in this reference. Check availability in game.</p>'), partyAction + lootAction, recap) + progressionContent(atlas?.progression) : `<div class="atlas-details"><div class="atlas-preflight">${preflight}${pickList}${manualPrep}${saved && e.loot?.wished?.length ? fieldbookWishes(e, saved) : ""}${partyAction}${lootAction}</div>
           ${recap}
           <h4>Boss reference & tips</h4><p class="atlas-src">${esc(e.source)}. Community marks aren’t your character’s defeats.</p><ul class="atlas-bosses">${bosses}${extra}</ul>
           </div>` : ""}
