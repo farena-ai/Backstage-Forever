@@ -100,6 +100,19 @@ function verifyManifest(envelope, key, current) {
     throw Error("Invalid signed update");
   return m;
 }
+function releaseHighlights(version, body) {
+  if (typeof body !== "string") return null;
+  const items = [];
+  for (const line of body.slice(0, 16000).split(/\r?\n/)) {
+    const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
+    if (!bullet || /[<>]/.test(bullet[1])) continue;
+    const text = bullet[1].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[*`]/g, "").replace(/[\p{C}]/gu, "").trim().slice(0, 240);
+    if (text && !items.includes(text)) items.push(text);
+    if (items.length === 5) break;
+  }
+  return items.length ? { version, items } : null;
+}
 const errorCodes = new Set([
   "NETWORK",
   "TIMEOUT",
@@ -489,6 +502,7 @@ class Updater {
       availableVersion:
         this.availableVersion ?? this.ready?.manifest.version ?? null,
       readyVersion: this.ready?.manifest.version ?? null,
+      releaseHighlights: this.phase === "available" ? this.availableHighlights ?? null : this.ready?.highlights ?? null,
       ...this.preferences,
       progress: this.progress,
       lastChecked: this.lastChecked,
@@ -522,7 +536,17 @@ class Updater {
       );
       this.verifyFile(manifest);
       if (this.preferences.automatic) {
-        this.ready = { envelope, manifest };
+        let highlights = null;
+        try {
+          const file = this.safeFile("release-highlights.json");
+          if (fs.statSync(file).size <= 8192) {
+            const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+            if (saved?.version === manifest.version && Array.isArray(saved.items) && saved.items.every((item) => typeof item === "string")) {
+              highlights = releaseHighlights(manifest.version, saved.items.map((item) => "- " + item).join("\n"));
+            }
+          }
+        } catch {}
+        this.ready = { envelope, manifest, highlights };
         this.phase =
           this.packaged && this.platform === "win32" ? "ready" : "unsupported";
       }
@@ -703,10 +727,11 @@ class Updater {
       );
       if (manifest.releaseTag !== release.tag_name)
         throw updateError("MANIFEST");
-      const chosen = { envelope, manifest };
+      const chosen = { envelope, manifest, highlights: releaseHighlights(manifest.version, release.body) };
       // Mac: the signed manifest proves the release is ours; say so and stop before any download.
       if (this.notifyOnly) {
         this.availableVersion = manifest.version;
+        this.availableHighlights = chosen.highlights;
         this.phase = "available";
         return this.status();
       }
@@ -714,6 +739,7 @@ class Updater {
         this.ready &&
         !newer(chosen.manifest.version, this.ready.manifest.version)
       ) {
+        if (chosen.manifest.version === this.ready.manifest.version) this.saveHighlights(chosen.highlights);
         this.phase = "ready";
         return this.status();
       }
@@ -824,6 +850,7 @@ class Updater {
         fs.renameSync(tmp, this.safeFile(filename(chosen.manifest.version)));
         this.atomic("ready.json", JSON.stringify(chosen.envelope));
         this.ready = chosen;
+        this.saveHighlights(chosen.highlights);
         this.phase = "ready";
         this.progress = 100;
         this.message = "";
@@ -851,6 +878,10 @@ class Updater {
       }
     }
     return this.status();
+  }
+  saveHighlights(highlights) {
+    this.ready.highlights = highlights;
+    try { this.atomic("release-highlights.json", JSON.stringify(highlights)); } catch {}
   }
   async install({ onQuit = false } = {}) {
     if (

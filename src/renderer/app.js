@@ -539,6 +539,7 @@ function paintCharacterFreshness() {
 }
 window.addEventListener("bf-live-status", () => {
   paintCharacterFreshness();
+  paintUpdateOffer();
   const live = window.LiveLink?.status();
   if (state && live?.liveProfileId && live.liveProfileId !== state.activeProfileId) void refreshGameSnapshot();
 });
@@ -676,7 +677,7 @@ function render() {
   const previousSupplyDesk = root.querySelector("[data-supply-desk]");
   const supplyFocus = previousSupplyDesk?.contains(document.activeElement) ? document.activeElement : null;
   const previousPracticeLab = page === "practice-lab" ? root.querySelector("[data-practice-lab]") : null;
-  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${page === "practice-lab" ? "" : setupDock()}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div>`;
+  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${page === "practice-lab" ? "" : setupDock()}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div><aside class="update-offer panel" aria-label="Backstage Forever update" data-update-offer hidden></aside>`;
   if (pendingCharacterSelection) document.getElementById("active-character").value = pendingCharacterSelection.id;
   void NowView.syncDismissals();
   paintCharacterFreshness();
@@ -1063,6 +1064,42 @@ function updateSummary() {
     return onMac() ? "Checks start in the Backstage Forever app from Applications. Source builds never check." : onLinux() ? "The Linux build does not update itself. Download the new AppImage from the releases page; your journal stays." : "Automatic checks start in the installed Windows app. Source builds never install updates.";
   return onMac() ? "Your companion checks for a new version while it is open and tells you here when one is out." : "Your companion checks for updates while it is open.";
 }
+let dismissedUpdateVersion = null;
+function updateOffer() {
+  const phase = updateInfo.phase;
+  const target = phase === "ready" ? updateInfo.readyVersion : phase === "available" ? updateInfo.availableVersion : null;
+  if (!target) return null;
+  const highlights = updateInfo.releaseHighlights;
+  return { target, phase, items: highlights?.version === target && Array.isArray(highlights.items) ? highlights.items : [] };
+}
+function updateHighlightsMarkup(offer) {
+  return offer.items.length
+    ? `<ul>${offer.items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+    : "<p>Open Releases to read the release notes.</p>";
+}
+function paintUpdateOffer() {
+  const offer = updateOffer();
+  const details = document.querySelector("[data-update-highlights]");
+  const banner = document.querySelector("[data-update-offer]");
+  const markup = offer && updateHighlightsMarkup(offer);
+  const replace = (node, html) => {
+    if (node && node.dataset.updateMarkup !== html) {
+      node.dataset.updateMarkup = html;
+      node.innerHTML = html;
+    }
+  };
+  replace(details, offer ? `<h4>What’s new in ${esc(offer.target)}</h4>${markup}` : "");
+  if (!banner) return;
+  banner.hidden = !offer || dismissedUpdateVersion === offer.target ||
+    window.LiveLink?.status()?.frame?.combat === true || Boolean(document.querySelector("dialog[open]"));
+  if (banner.hidden) return;
+  replace(banner, `<div role="status"><h2>Backstage Forever ${esc(offer.target)} is ready${offer.phase === "ready" ? " to install" : " to download"}</h2>
+    <strong>What’s new</strong>${markup}</div>
+    <div class="actions">${offer.phase === "ready" ? '<button type="button" class="primary" data-command="install-update">Restart and update</button>' : '<button type="button" class="primary" data-link="releases">Download for Mac ↗</button>'}
+    <button type="button" data-command="dismiss-update">Later</button>${offer.phase === "ready" ? '<button type="button" data-link="releases">Release notes ↗</button>' : ""}</div>`);
+  const restart = banner.querySelector('[data-command="install-update"]');
+  if (restart) restart.disabled = updateSaving;
+}
 function refreshUpdateWidgets() {
   document.querySelectorAll("[data-update-pref]").forEach((node) => {
     node.disabled = updateSaving;
@@ -1101,8 +1138,10 @@ function refreshUpdateWidgets() {
       : updateInfo.availableVersion
       ? "Available: " + updateInfo.availableVersion
       : "Installed: " + version;
-  const restart = document.querySelector('[data-command="install-update"]');
-  if (restart) restart.disabled = updateSaving || updateInfo.phase !== "ready";
+  paintUpdateOffer();
+  document.querySelectorAll('[data-command="install-update"]').forEach((restart) => {
+    restart.disabled = updateSaving || updateInfo.phase !== "ready";
+  });
   const check = document.querySelector('[data-command="check-updates"]');
   if (check) {
     check.textContent = updateInfo.message && !["checking", "downloading"].includes(updateInfo.phase) ? "Retry update" : "Check for updates";
@@ -1113,7 +1152,7 @@ function refreshUpdateWidgets() {
 function updatesPage() {
   if (onMac()) return macUpdatesPage();
   return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Updates", title: "Keep the app up to date", subtitle: `Installed: version ${esc(version)}. Updates download in the background and install when you close the app.` })}
-  <div class="grid"><section class="panel update-panel"><div class="panel-header"><h3>Backstage Forever updates</h3><span class="tag" data-update-version>Installed: ${esc(version)}</span></div><p class="update-summary" data-update-summary>${esc(updateSummary())}</p><progress data-update-progress max="100" value="${Number(updateInfo.progress) || 0}" ${updateInfo.phase === "downloading" ? "" : "hidden"} aria-label="Update download progress"></progress>
+  <div class="grid"><section class="panel update-panel"><div class="panel-header"><h3>Backstage Forever updates</h3><span class="tag" data-update-version>Installed: ${esc(version)}</span></div><div class="update-highlights" data-update-highlights></div><p class="update-summary" data-update-summary>${esc(updateSummary())}</p><progress data-update-progress max="100" value="${Number(updateInfo.progress) || 0}" ${updateInfo.phase === "downloading" ? "" : "hidden"} aria-label="Update download progress"></progress>
   <div class="update-options"><label class="check-label"><input type="checkbox" data-update-pref="automatic" ${updateInfo.automatic ? "checked" : ""}>Automatically check and download updates</label><p>Check after startup and every six hours while the app is open. Downloads come from this project’s GitHub Releases.</p><label class="check-label"><input type="checkbox" data-update-pref="installOnQuit" ${updateInfo.installOnQuit ? "checked" : ""}>Install downloaded updates when I close the app</label><p>No forced restart during your game. You can also restart here when you’re ready.</p></div>
   <div class="actions">${FieldDispatchDesktop.button()}<button class="primary" data-command="check-updates">Check for updates</button><button data-command="install-update" ${updateInfo.phase === "ready" ? "" : "disabled"}>Restart and update</button><button data-link="releases">Open Releases ↗</button></div><p class="corner-note">Last checked: ${updateInfo.lastChecked ? esc(new Date(updateInfo.lastChecked).toLocaleString()) : "Not checked in this session"}</p></section>
   <aside class="panel"><h3>A trusted path forward.</h3><div class="steps"><div class="step"><b>1</b><div><p>Authenticate the release</p><small>Only releases signed by Backstage Forever’s update key are accepted.</small></div></div><div class="step"><b>2</b><div><p>Verify the download</p><small>The complete installer’s size and fingerprint must match before it can run.</small></div></div><div class="step"><b>3</b><div><p>Keep your journal</p><small>Profiles and provider settings remain in your Windows account’s app folder.</small></div></div></div><div class="callout brass">Older updater stuck? Open Releases and run the latest installer once. Older installed apps cannot receive these retry and recovery improvements until they are upgraded.</div><p class="corner-note">Application update signatures authenticate future downloads. Windows installers are signed by Frank Arena; Windows may still show a notice for a newly released download.</p></aside></div>`;
@@ -1121,7 +1160,7 @@ function updatesPage() {
 // Mac (1.0.1): checks only. Nothing downloads or installs by itself; the player replaces the app.
 function macUpdatesPage() {
   return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Updates", title: "Keep the app up to date", subtitle: `Installed: version ${esc(version)}. The app tells you when a new version is out.` })}
-  <div class="grid"><section class="panel update-panel"><div class="panel-header"><h3>Backstage Forever updates</h3><span class="tag" data-update-version>Installed: ${esc(version)}</span></div><p class="update-summary" data-update-summary>${esc(updateSummary())}</p>
+  <div class="grid"><section class="panel update-panel"><div class="panel-header"><h3>Backstage Forever updates</h3><span class="tag" data-update-version>Installed: ${esc(version)}</span></div><div class="update-highlights" data-update-highlights></div><p class="update-summary" data-update-summary>${esc(updateSummary())}</p>
   <div class="update-options"><label class="check-label"><input type="checkbox" data-update-pref="automatic" ${updateInfo.automatic ? "checked" : ""}>Check for new versions</label><p>After startup and every six hours while the app is open, from this project’s GitHub Releases. Only releases signed by Backstage Forever’s update key count.</p></div>
   <div class="actions">${FieldDispatchDesktop.button()}<button class="primary" data-command="check-updates">Check for updates</button><button data-link="releases">Download for Mac ↗</button></div><p class="corner-note">Last checked: ${updateInfo.lastChecked ? esc(new Date(updateInfo.lastChecked).toLocaleString()) : "Not checked in this session"}</p></section>
   <aside class="panel"><h3>Updating on a Mac.</h3><div class="steps"><div class="step"><b>1</b><div><p>Download</p><small>The macOS-arm64 zip for Apple silicon, or macOS-x64 for Intel.</small></div></div><div class="step"><b>2</b><div><p>Replace</p><small>Quit Backstage Forever, unzip, and drag the new app into Applications over the old one.</small></div></div><div class="step"><b>3</b><div><p>Keep your journal</p><small>Your characters and settings stay in your Mac account's app folder. The new app updates the addon; type /reload in WoW once.</small></div></div></div></aside></div>`;
@@ -1788,6 +1827,11 @@ root.addEventListener("click", (event) => {
           )
         )
           await api.installUpdate();
+        break;
+      case "dismiss-update":
+        dismissedUpdateVersion = updateOffer()?.target ?? null;
+        paintUpdateOffer();
+        root.querySelector("#main-content")?.focus({ preventScroll: true });
         break;
 
       case "stop-response": {
