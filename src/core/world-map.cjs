@@ -284,6 +284,14 @@ function canGather(skill, needed) {
   if (!Number.isFinite(skill) || !Number.isFinite(needed)) return null;
   return skill >= needed;
 }
+function forGatheringProfession(pin, skills) {
+  const kind = pin.gather || pin.kind;
+  if (kind !== "herb" && kind !== "ore") return pin;
+  const rank = skills[kind];
+  if (rank === -1 || pin.gatherable === false) return { ...pin, outsideGatheringSkill: true };
+  if (!Number.isInteger(rank) || rank < 0) return pin;
+  return { ...pin, gatheringProfession: kind === "herb" ? "Herbalism" : "Mining" };
+}
 function communityPins(community, mapId, { staticNpcIds = new Set(), npcName = () => null, vendorIds = new Set(), nodeFacts = () => null, skills = {}, mine = new Set(), now = Date.now() } = {}) {
   if (!community) return [];
   const { provenance, daysSince, mineKey } = require("./community.cjs");
@@ -467,6 +475,7 @@ class WorldMap {
     if (pins.length > MAX_PINS) pins = pins.slice(pins.length - MAX_PINS);
     // NPCs friendly only to the other faction stay available but are marked (hidden by default in the app).
     if (profile?.faction) pins = pins.map((p) => (p.sides && !p.sides.includes(profile.faction) ? { ...p, otherFaction: true } : p));
+    pins = pins.map((p) => forGatheringProfession(p, skills));
     const counts = {};
     // Reference herb and ore spots from the world finds pack are their own layer (off until asked for).
     // Community pins count under their own layer, so the bundled counts stay what the reference knows.

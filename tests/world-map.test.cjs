@@ -30,6 +30,22 @@ test("a zone map combines references, quests, finds and the saved position", () 
   assert.ok(m.pins.filter((p) => p.kind === "quest-giver").every((p) => !/\(level (2[0-9]|[3-9]\d)\)/.test(p.sub)));
 });
 
+test("nearby gathering keeps profession relevance local to the selected character", () => {
+  const herb = { ...player.gathering.records[0], id: "g2", method: "herbalism", name: "Peacebloom" };
+  const saved = (skillLineId) => ({
+    ...player,
+    gathering: { records: [player.gathering.records[0], herb] },
+    readiness: { workshop: { professions: { items: [{ skillLineId, rank: 12 }] } } },
+  });
+  const herbalist = make(saved(182)).build();
+  assert.equal(herbalist.pins.find(p => p.id === "find:g2").gatheringProfession, "Herbalism");
+  assert.equal(herbalist.pins.find(p => p.id === "find:g1").outsideGatheringSkill, true);
+  const miner = make(saved(186)).build();
+  assert.equal(miner.pins.find(p => p.id === "find:g1").gatheringProfession, "Mining");
+  assert.equal(miner.pins.find(p => p.id === "find:g2").outsideGatheringSkill, true);
+  assert.equal(make(player).build().pins.find(p => p.id === "find:g1").outsideGatheringSkill, undefined);
+});
+
 test("the live position leads, and frames from another character are ignored", () => {
   const { identityHash, rememberLiveKey } = require("../src/core/live-bridge.cjs");
   // Profiles hold a digest of the GUID; the live key is learned when SavedVariables are read.
