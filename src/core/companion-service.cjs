@@ -130,9 +130,10 @@ class CompanionService {
       const localAll=talentFirst?null:this.travel?.resolve(input.prompt,{profileId,shareProfile:input.shareProfile,liveFrame});
       // Recognized trips stay with the planner, including explicit transport requests with no sourced route.
       const route=localAll?.dto,trip=localAll?.trip?.intent;
-      const explicitMode=trip?.originSource==='explicit'&&trip.mode&&route.origin?.id&&route.destination?.id;
+      const modeWithEndpoint=trip?.mode&&(route.origin?.id||route.destination?.id);
       const kept=['route','unavailable','same-place'].includes(route?.status)||
-        (route?.status==='clarify'&&route.origin&&route.destination)||(route?.status==='uncovered'&&explicitMode);
+        (route?.status==='clarify'&&((route.origin&&route.destination)||modeWithEndpoint))||
+        (route?.status==='uncovered'&&modeWithEndpoint);
       const local=localAll&&(kept||tripOpen||!verified?.answer)?localAll:null;
       if(local){
         if(signal.aborted)throw signal.reason;
