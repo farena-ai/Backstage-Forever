@@ -1878,6 +1878,7 @@ window.BF_LOCALE_DE = {
  "Paste it in the app": "In der App einfügen",
  "Paste your free key": "Füge deinen kostenlosen Schlüssel ein",
  "Patch impact": "Auswirkungen des Patches",
+ "Paused while your pinned quest is next.": "Die Runde pausiert, solange deine fixierte Quest als Nächstes ansteht.",
  "People you have run with": "Leute, mit denen du unterwegs warst",
  "Per hour": "Pro Stunde",
  "Personal best": "Persönliche Bestzeit",

@@ -1878,6 +1878,7 @@ window.BF_LOCALE_FR = {
  "Paste it in the app": "Colle-le dans l'app",
  "Paste your free key": "Colle ta clé gratuite",
  "Patch impact": "Effet du patch",
+ "Paused while your pinned quest is next.": "La boucle est en pause tant que ta quête épinglée est la prochaine étape.",
  "People you have run with": "Personnes avec qui tu as joué",
  "Per hour": "Par heure",
  "Personal best": "Record personnel",

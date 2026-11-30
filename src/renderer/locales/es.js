@@ -1891,6 +1891,7 @@ window.BF_LOCALE_ES = {
  "Paste it in the app": "Pégalo en la app",
  "Paste your free key": "Pega tu clave gratuita",
  "Patch impact": "Impacto del parche",
+ "Paused while your pinned quest is next.": "El circuito está en pausa mientras tu misión fijada sea el próximo paso.",
  "People you have run with": "Gente con la que has jugado",
  "Per hour": "Por hora",
  "Personal best": "Récord personal",

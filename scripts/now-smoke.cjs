@@ -283,7 +283,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       bridge.now = () => bridge.frame?.receivedAt ?? Date.now();
     });
     const ready = [{ id: 844, complete: true }, { id: 845, complete: true }];
-    await frame({ seq: 7, questLog: ready, turnedIn: [] });
+    await frame({ seq: 7, questLog: [...ready, { id: 5728, complete: false }], turnedIn: [] });
     await page.locator('[data-now-loop-action="start"]').click();
     const stops = page.locator("[data-wm-quest-stop]");
     await stops.first().waitFor().catch(async (error) => {
@@ -310,6 +310,25 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       const pin = WorldMapView._state().focused?.pin;
       return pin?.advisorPin && pin.mapId === mapId && pin.x === x && pin.y === y;
     }, shared.now.where);
+    const pin = await page.evaluate(build => backstage.changeObjective({
+      profileId: "Alpha", expectedId: null, sourceId: "synthetic-alpha", build,
+      target: { kind: "quest", questId: 5728, title: "Hidden Enemies" },
+    }), profile.clientBuild);
+    assert.ok(pin);
+    await page.locator('[data-nav="now"]').first().click();
+    await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
+    await page.locator("[data-now-loop]").getByText("Paused while your pinned quest is next.", { exact: true }).waitFor();
+    const pinnedAdvice = await page.evaluate(async () => ({
+      map: await backstage.questLoop(),
+      companion: await backstage.askCompanion({ provider: "ollama", prompt: "What should I do next?", profileId: "Alpha", shareProfile: true, memoryIds: [] }),
+    }));
+    assert.equal(pinnedAdvice.map.nextAction.questId, 5728);
+    assert.equal(pinnedAdvice.map.loop.currentIndex, 0);
+    assert.match(pinnedAdvice.companion.text, /Hidden Enemies/);
+    await page.getByRole("button", { name: "Clear objective", exact: true }).click();
+    await page.locator("[data-now-loop]").getByText("Nearby quest loop · Stop 1 of 2", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Show loop on map", exact: true }).click();
+    await stops.first().waitFor();
     const firstId = (await stops.first().innerText()).includes("Plainstrider") ? 844 : 845;
     const remaining = ready.filter((q) => q.id !== firstId);
     await frame({ seq: 8, characterHash: 0, questLog: remaining, turnedIn: [firstId] });
