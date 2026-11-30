@@ -295,6 +295,14 @@ function shortPath(target) {
       assert.equal(await page.evaluate(() => WorldMapView._state().model.pins.some(pin => pin.id === 'focus' && pin.label === 'Mahu')), false);
       await navigate(page, 'preparation');
       await page.getByRole('heading', { name: 'Amber restorative', exact: true, level: 2 }).waitFor();
+      // Exercise a pending historical focus when the user has already left the map.
+      await page.evaluate(point => {
+        WorldMapView.focus({ ...point, label: 'Retired observation', goal: { reference: 'workshop-material' } });
+        WorldMapView.mounted();
+      }, observation);
+      await navigate(page, 'world-map');
+      await page.locator('[data-wm-title]').getByText('Thunder Bluff', { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => WorldMapView._state().focused), null);
       console.log('Workshop material map PASS: browse-only stays informational, matching character opens the exact historical point, and the recipe remains selected.');
       return;
     }

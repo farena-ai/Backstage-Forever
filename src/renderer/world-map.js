@@ -1278,7 +1278,14 @@ window.WorldMapView = (() => {
     if (pendingFocus?.routeBuild && (!root || !routeOwner(pendingFocus))) pendingFocus = null;
     if ((selected?.scopedQuest && (!root || !routeOwner(selected))) ||
         model?.pins.some((p) => p.routeBuild && (!root || !routeOwner(p)))) clearRoutePin();
-    if (!root) { if (selected?.workshopMaterial) { selected = null; focused = null; } mountedFor = null; clearInterval(loopPoll); loopPoll = null; return; }
+    if (!root) {
+      if (pendingFocus?.goal?.reference === "workshop-material") pendingFocus = null;
+      if (selected?.workshopMaterial) { selected = null; focused = null; }
+      mountedFor = null;
+      clearInterval(loopPoll);
+      loopPoll = null;
+      return;
+    }
     if (mountedFor === root) return;
     mountedFor = root; bind(); load();
     if (api.questLoop && !loopPoll) loopPoll = setInterval(refreshQuestLoop, 3000);
