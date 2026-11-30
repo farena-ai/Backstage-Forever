@@ -20,8 +20,8 @@ const PACK_BYTES = 256 * 1024,
   TOTAL_BYTES = 5 * 1024 * 1024;
 // Updating evidence requires deliberate review of this canonical compiled identity.
 const PINNED_PACK = {
-  bytes: 18047,
-  sha256: "324e1050f50a9c20e109ed3a095e02e8e91ac45a29f82352730c039e01df206e",
+  bytes: 21862,
+  sha256: "bd0ad7f76e056aa83fff3cb2c422ef6124b2b85939dbcf783edd991a056ff5f0",
 };
 const fail = (reason) => {
   throw Error("Travel reference: " + reason);
@@ -318,12 +318,12 @@ function compileTravelReference(inputs) {
   const f = raw["flights.json"],
     npcs = raw["npcs.json"].npcs,
     quests = raw["quests.enUS.json"].quests;
-  const nodes = CITIES.map(([id, label, aliases]) => ({
+  const nodes = CITIES.map(([id, label, aliases, sourceIds = ["E4"]]) => ({
     id,
     label,
     kind: "city",
     aliases: [...aliases],
-    sourceIds: ["E4"],
+    sourceIds: [...sourceIds],
   }));
   for (const m of MASTERS) {
     const fm = f.masters[m.npcId],
@@ -347,13 +347,13 @@ function compileTravelReference(inputs) {
     city.position = { uiMap, mapX, mapY };
   }
   nodes.push(
-    ...ENDPOINTS.map(([id, label, cityId]) => ({
+    ...ENDPOINTS.map(([id, label, cityId, sourceIds = ["E4"]]) => ({
       id,
       label,
       cityId,
       kind: "transport-endpoint",
       aliases: [normalizeAlias(label)],
-      sourceIds: ["E4"],
+      sourceIds: [...sourceIds],
     })),
   );
   nodes.push(...ZONES.map(([id, label, aliases, sourceIds, kind = "zone"]) => ({ id, label, kind, aliases: [...aliases], sourceIds: [...sourceIds] })));
@@ -390,7 +390,7 @@ function compileTravelReference(inputs) {
       ],
     };
   });
-  for (const [from, to, mode, faction] of TRANSPORTS) {
+  for (const [from, to, mode, faction, sourceIds = ["E4"]] of TRANSPORTS) {
     const label = (id) => nodes.find((n) => n.id === id).label;
     const access =
       from === "orgrimmar-zeppelin-tower"
@@ -407,7 +407,7 @@ function compileTravelReference(inputs) {
       mode,
       faction,
       scope: "published-forever-guidance",
-      sourceIds: ["E4"],
+      sourceIds: [...sourceIds],
       conditional: true,
       steps: [
         access,

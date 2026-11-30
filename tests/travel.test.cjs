@@ -144,8 +144,14 @@ test("all six scheduled zeppelin directions and optional explicit E4 directions 
       "route",
       q,
     );
-  assert.equal(trip("ratchet to booty bay").status, "uncovered");
-  assert.equal(trip("booty bay to ratchet").status, "uncovered");
+  for (const query of ["ratchet to booty bay", "booty bay to ratchet", "steamwheedle port to powderfuse port", "powderfuse port to steamwheedle port"]) {
+    for (const profile of [null, { ...matching, faction: "Horde" }, { ...matching, faction: "Alliance" }]) {
+      const result = trip(query, profile);
+      assert.equal(result.status, "route", query);
+      assert.equal(result.options.length, 1, query);
+      assert.match(result.text, /confirm the boat is operating/i);
+    }
+  }
 });
 test("all published flights stay conditional, carry build/date, and never imply learned routes", () => {
   for (const q of [
@@ -190,7 +196,7 @@ test("unknown and opposing factions never offer restricted transport as usable",
     trip("sw to ironforge", { ...matching, faction: "Horde" }).options.length,
     0,
   );
-  assert.equal(trip("ratchet to booty bay", null).options.length, 0);
+  assert.equal(trip("walk from ratchet to booty bay", null).options.length, 0);
 });
 test("saved addon location is qualified; explicit origin wins and omitted profile means unknown", () => {
   const i = intent("how to get to tb", { profile: matching });

@@ -46,7 +46,7 @@ test("bounded shipped pack validates with six independent flights and original o
   const p = api().loadTravelReference(Buffer.from(JSON.stringify(pack())));
   assert.equal(p.product, "wowf");
   assert.equal(p.edges.filter((e) => e.mode === "flight").length, 6);
-  assert.equal(p.edges.length, 16);
+  assert.equal(p.edges.length, 20);
   assert.ok(
     p.edges.some(
       (e) =>

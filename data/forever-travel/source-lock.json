@@ -156,10 +156,39 @@
       "scope": "published-forever-guidance",
       "license": "Original factual curation only",
       "reviewedOn": "2026-11-28"
+    },
+    {
+      "product": "wowf",
+      "id": "E11",
+      "publisher": "Forever Guide",
+      "url": "https://foreverguide.net/travel/boats-and-zeppelins/",
+      "scope": "published-forever-guidance",
+      "license": "Original factual curation only",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "product": "wowf",
+      "id": "E12",
+      "publisher": "AzerothCompass",
+      "url": "https://azerothcompass.com/en/wow-forever/travel-map/?map=1&select=s-riverglades",
+      "observedOn": "2026-11-08",
+      "scope": "published-forever-guidance",
+      "license": "Original factual curation only",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "product": "wowf",
+      "id": "E13",
+      "publisher": "Blizzard Entertainment",
+      "url": "https://news.blizzard.com/en-us/article/24304071/world-of-warcraft-forever-found-photos-panel-recap",
+      "publishedOn": "2026-09-12",
+      "scope": "published-forever-guidance-prelaunch",
+      "license": "Original factual curation only",
+      "reviewedOn": "2026-11-30"
     }
   ],
   "compiled": {
-    "bytes": 18047,
-    "sha256": "324e1050f50a9c20e109ed3a095e02e8e91ac45a29f82352730c039e01df206e"
+    "bytes": 21862,
+    "sha256": "bd0ad7f76e056aa83fff3cb2c422ef6124b2b85939dbcf783edd991a056ff5f0"
   }
 }
