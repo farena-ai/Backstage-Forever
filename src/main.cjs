@@ -891,16 +891,17 @@ app.whenReady().then(async () => {
     }
     return { pinnedQuest: validPin ? pinned.questId : null, hidden };
   }
-  function currentLoop(id, advice) {
+  function currentLoop(id, advice, options) {
     const found = nearbyLoops.get(id);
     if (!found || !id) return null;
     if (found.owner !== loopOwner(id)) { nearbyLoops.delete(id); return null; }
-    found.loop = advanceLoop(found.loop, advice || leveling.advise(id));
+    const holdPosition = options.pinnedQuest != null && Boolean(planNextAction(advice, options, found.loop).loopPause);
+    found.loop = advanceLoop(found.loop, advice, holdPosition);
     return found.loop;
   }
   function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id)) {
     if (advice.status !== "ok") return advice;
-    const options = stepOptions(id), loop = currentLoop(id, advice);
+    const options = stepOptions(id), loop = currentLoop(id, advice, options);
     const plan = planNextAction(advice, options, loop);
     const visibleLoop = loop && loop.currentIndex >= 0 ? {
       ...loop,
@@ -930,7 +931,8 @@ app.whenReady().then(async () => {
     const [action, id] = args;
     if (args.length !== 2 || !["start", "end"].includes(action) || typeof id !== "string" || id !== activeOwner()) throw Error("Choose the current character.");
     if (action === "end") { nearbyLoops.delete(id); return { profileId: id, loop: null }; }
-    const loop = currentLoop(id) || buildLoop(leveling.advise(id), stepOptions(id));
+    const advice = leveling.advise(id), options = stepOptions(id);
+    const loop = currentLoop(id, advice, options) || buildLoop(advice, options);
     if (loop) nearbyLoops.set(id, { owner: loopOwner(id), loop });
     return { profileId: id, loop };
   }, { privateOnly: true });

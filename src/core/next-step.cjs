@@ -76,16 +76,16 @@ function nextStep(advice, options) { return recommendSteps(advice, options)[0] |
 function planNextAction(advice, options, loop) {
   const recommendations = recommendSteps(advice, options);
   const stop = loop?.stops[loop.currentIndex];
+  const pinned = options?.pinnedQuest == null ? null : recommendations.find(step => step.questId === options.pinnedQuest);
+  if (stop && pinned && pinned.questId !== stop.questId) {
+    return { recommendations, loopStep: null, nextAction: pinned, loopPause: "pinned-quest" };
+  }
   let loopStep = null;
   if (stop && advice?.status === "ok" && !advice.character.dead) {
     const current = recommendations.find(step => step.key === stop.key) || recommendSteps(advice).find(step => step.key === stop.key);
     if (current?.where?.mapId === loop.mapId) {
       loopStep = { ...current, reason: `Stop ${loop.currentIndex + 1} of ${loop.stops.length} in your nearby quest loop. ${current.reason}` };
     }
-  }
-  const pinned = options?.pinnedQuest == null ? null : recommendations.find(step => step.questId === options.pinnedQuest);
-  if (loopStep && pinned && pinned.questId !== loopStep.questId) {
-    return { recommendations, loopStep: null, nextAction: pinned, loopPause: "pinned-quest" };
   }
   const nextAction = loopStep || recommendations[0] || null;
   return { recommendations, loopStep, nextAction };

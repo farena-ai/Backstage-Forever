@@ -48,6 +48,12 @@ test("a matching pinned quest takes priority while a different nearby loop keeps
   assert.equal(pinned.loopStep, null);
   assert.equal(pinned.loopPause, "pinned-quest");
   assert.equal(loop.currentIndex, 0);
+  const progress = advice({ active: [active(2, .57), active(3, .55, 1411)], completed: [1] });
+  const held = advanceLoop(loop, progress, true);
+  assert.equal(held.currentIndex, 0);
+  assert.equal(held.stops[0].done, true);
+  assert.equal(planNextAction(progress, { pinnedQuest: 3 }, held).loopPause, "pinned-quest");
+  assert.equal(advanceLoop(held, advice()).currentIndex, 1, "clearing the pin resumes from retained observations");
 
   const resumed = planNextAction(data, { pinnedQuest: 3, hidden: ["quest:3"] }, loop);
   assert.equal(resumed.nextAction, resumed.loopStep);
