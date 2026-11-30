@@ -8680,6 +8680,65 @@
           "text": "See what’s new before you update. Backstage Forever shows a card with the available version, release highlights, and an update button. Choose Later to keep playing and find the highlights in Settings → Updates."
         }
       ]
+    },
+    {
+      "version": "1.29.11",
+      "channel": "stable",
+      "source": "docs/releases/1.29.11.md",
+      "title": "Backstage Forever 1.29.11 — Quest priorities, gathering, and group prep",
+      "changes": [
+        {
+          "id": "held-quest-loop",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Put your pinned quest first. Now, World Map, and Companion agree on the next step. A nearby loop holds its place and remembers confirmed turn-ins until you resume it."
+        },
+        {
+          "id": "neutral-boat-crossings",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Find the right dock. Companion covers both directions of the Ratchet–Booty Bay and Steamwheedle Port–Powderfuse Port boats. It can tell you where to board or ask where you’re starting when you need directions."
+        },
+        {
+          "id": "nearby-gathering-skill",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See gathering spots for your professions. World Map prioritizes nearby observations for your saved Herbalism or Mining skill and checks known rank requirements."
+        },
+        {
+          "id": "dungeon-party-prep",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "atlas",
+          "section": "Changes",
+          "text": "Get ready for a dungeon in one place. See supplies, roles, and your starred gear before the boss list, then open Party planning from the same screen."
+        },
+        {
+          "id": "update-offer-locales",
+          "kind": "improved",
+          "platforms": [
+            "windows",
+            "macos"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Read update prompts in your language. The update card supports German, French, and Spanish."
+        }
+      ]
     }
   ],
   "excluded": [
