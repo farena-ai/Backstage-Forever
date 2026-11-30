@@ -537,7 +537,7 @@ window.WorldMapView = (() => {
     const [tx, ty] = toScreen(f.pin.x, f.pin.y);
     const me = model?.player?.live || model?.player?.saved;
     ctx.save();
-    if (me) {
+    if (me && !f.pin.workshopMaterial) {
       const [mx, my] = toScreen(me.x, me.y);
       ctx.lineCap = "round"; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -(flow % 18);
       for (const [width, style] of [[10, "rgba(246,196,69,0.22)"], [4, "rgba(246,196,69,0.85)"]]) { ctx.lineWidth = width; ctx.strokeStyle = style; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke(); }
@@ -839,8 +839,13 @@ window.WorldMapView = (() => {
     const goal = focused?.goal;
     const missing = goal?.evidence === "missing-location";
     const report = missing && Number.isSafeInteger(goal.questId) ? '<button type="button" data-wm-act="report-missing-location">Report missing location</button>' : "";
-    const goalBox = focused ? `<section class="wm-goal" data-wm-goal><span class="wm-goal-eyebrow">Your goal here</span><h4>${esc(goal?.title || p.label)}</h4>${goalEvidence(goal?.evidence)}${goal?.steps?.length ? `<ol>${goal.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}<div class="wm-goal-actions">${goal?.questId ? `<button type="button" data-quest-open="${esc(goal.questId)}"${p.routeBuild ? ` data-ledger-quest-profile="${esc(p.profileId)}"` : ""}>Open quest</button>` : ""}${report}<button type="button" class="subtle" data-wm-act="unfocus">Show the full map</button></div></section>` : "";
+    const goalBox = focused ? `<section class="wm-goal" data-wm-goal><span class="wm-goal-eyebrow">${goal?.reference === "workshop-material" ? "Historical material observation" : "Your goal here"}</span><h4>${esc(goal?.title || p.label)}</h4>${goalEvidence(goal?.evidence)}${goal?.steps?.length ? `<ol>${goal.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}<div class="wm-goal-actions">${goal?.questId ? `<button type="button" data-quest-open="${esc(goal.questId)}"${p.routeBuild ? ` data-ledger-quest-profile="${esc(p.profileId)}"` : ""}>Open quest</button>` : ""}${report}<button type="button" class="subtle" data-wm-act="unfocus">Show the full map</button></div></section>` : "";
     if (missing) { box.innerHTML = goalBox; window.I18n?.apply(box); return; }
+    if (p.workshopMaterial) {
+      box.innerHTML = `${goalBox}<p class="wm-coords">${esc(model.mapName)} · ${pct(p.x)}, ${pct(p.y)}</p><p class="wm-src">${esc(p.source)}</p>`;
+      window.I18n?.apply(box);
+      return;
+    }
     if (p.routeBuild) {
       // Route focus contains only escaped display data and a scoped quest action, not a waypoint command.
       box.innerHTML = `${goalBox}<p class="wm-coords">${esc(model.mapName)} · ${pct(p.x)}, ${pct(p.y)}</p><p class="wm-src">Approximate route reference</p>`;
@@ -1057,8 +1062,9 @@ window.WorldMapView = (() => {
           ...(f.objectivePoint ? { objectivePoint: true, questId: f.questId, source: "From your quest page" } : {}),
           ...(f.routeBuild ? { questId: f.questId, profileId: f.profileId, routeBuild: f.routeBuild, routeSource: f.routeSource } : {}),
           ...(f.advisorKey ? { advisorPin: true } : {}),
-          ...(f.scopedQuest ? { scopedQuest: f.scopedQuest } : {}) };
-        if (!real) model.pins.push(pin);
+          ...(f.scopedQuest ? { scopedQuest: f.scopedQuest } : {}),
+          ...(f.goal?.reference === "workshop-material" ? { workshopMaterial: true } : {}) };
+        if (!real && !pin.workshopMaterial) model.pins.push(pin);
         selected = pin; pendingFocus = null;
         focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, questLoop: Boolean(f.fitLoop), ...(f.fitLoop ? { automatic: true } : {}) };
         revealRoute = Boolean(f.routeBuild);
@@ -1256,12 +1262,13 @@ window.WorldMapView = (() => {
       if (act === "in" || act === "out") { view.zoom = Math.min(8, Math.max(1, view.zoom * (act === "in" ? 1.5 : 1 / 1.5))); if (view.zoom === 1) { view.cx = 0.5; view.cy = 0.5; } draw(); }
       if (act === "reset") { view = { zoom: 1, cx: 0.5, cy: 0.5 }; draw(); }
       if (act === "focus-area" && selected?.kind === "objective-area") dialArea(selected);
-      if (act === "unfocus") { if (selected?.routeBuild) clearRoutePin(); focused = null; view = { zoom: 1, cx: 0.5, cy: 0.5 }; card(); draw(); }
+      if (act === "unfocus") { if (selected?.routeBuild) clearRoutePin(); if (selected?.workshopMaterial) selected = null; focused = null; view = { zoom: 1, cx: 0.5, cy: 0.5 }; card(); draw(); }
       if (act === "me") { const me = model?.player?.live || model?.player?.saved; if (me) { view = { zoom: Math.max(view.zoom, 2.5), cx: me.x, cy: me.y }; draw(); } }
       if (act === "clear") { results = null; resultsList(); root.querySelector("[data-wm-search] input").focus(); }
       if (act === "radar") { try { await api.openRadar(); } catch {} }
       if (act === "replay") { await loadJourney(true); if (ownsMap()) startReplay(); }
       if (act === "share") { await loadJourney(true); if (ownsMap()) await sharePicture(); }
+      if (selected?.workshopMaterial && (act === "track" || act === "way")) return;
       if (act === "track" && selected) { try { await api.setRadarTarget({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label, sub: selected.sub || null, kind: selected.kind }); await api.openRadar(); e.target.textContent = "Tracking on radar"; } catch (err) { e.target.textContent = err.message; } }
       if (act === "way" && selected) { try { const t = await api.copyWaypoint({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label }); window.toast?.(t.message); e.target.textContent = "Copied — paste in WoW chat"; } catch (err) { e.target.textContent = err.message; } }
     });
@@ -1271,7 +1278,7 @@ window.WorldMapView = (() => {
     if (pendingFocus?.routeBuild && (!root || !routeOwner(pendingFocus))) pendingFocus = null;
     if ((selected?.scopedQuest && (!root || !routeOwner(selected))) ||
         model?.pins.some((p) => p.routeBuild && (!root || !routeOwner(p)))) clearRoutePin();
-    if (!root) { mountedFor = null; clearInterval(loopPoll); loopPoll = null; return; }
+    if (!root) { if (selected?.workshopMaterial) { selected = null; focused = null; } mountedFor = null; clearInterval(loopPoll); loopPoll = null; return; }
     if (mountedFor === root) return;
     mountedFor = root; bind(); load();
     if (api.questLoop && !loopPoll) loopPoll = setInterval(refreshQuestLoop, 3000);

@@ -1436,6 +1436,9 @@ DesktopViewPresets.init({ root, esc, activeId: () => page === "game" && !setupOp
 Preparation.init({
   api, root, esc, portrait,
   openDraft: openQuestionDraft,
+  openMap: point => {
+    if (WorldMapView.focus(point, { revealGoal: true })) { page = "world-map"; render(); }
+  },
   sourcesInitiallyOpen: id => DesktopViewPresets.defaults(id).preparationSources,
   character: () => profile(),
   characterPending: characterSelectionPending,

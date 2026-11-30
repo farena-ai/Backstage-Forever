@@ -269,6 +269,36 @@ function shortPath(target) {
     assert.match(await shopping.innerText(), /Own storage, last seen: bank 10/);
     assert.match(await shopping.innerText(), /Alt stock, last seen: Vaelric \(Synthetic Realm\) · bags 99/);
 
+    if (process.argv.includes("--workshop-source-map")) {
+      const thread = page.locator('[data-preparation-reagent="2320"]');
+      await thread.locator('.acquisition-sources summary').click();
+      await thread.getByRole('heading', { name: 'Mahu' }).waitFor();
+      assert.equal(await thread.locator('[data-preparation-source-map]').count(), 0);
+      const horde = initial.profiles.find(profile => profile.name === 'Vaelric').id;
+      await page.locator('#active-character').selectOption(horde);
+      await page.waitForFunction(id => document.querySelector('#active-character')?.value === id, horde);
+      await thread.locator('.acquisition-sources summary').click();
+      const target = thread.getByRole('button', { name: /Show on map · Mahu/ }).first();
+      await target.press('Enter');
+      await page.locator('[data-wm-title]').getByText('Thunder Bluff', { exact: true }).waitFor();
+      const goal = page.locator('[data-wm-goal]');
+      await goal.getByText('Historical material observation', { exact: true }).waitFor();
+      await goal.getByRole('heading', { name: 'Mahu', exact: true }).waitFor();
+      await goal.getByText(/Approximate historical observation/).waitFor();
+      await page.locator('[data-wm-card]').getByText(/Historical material observation · 1\.60\.1\.70862/).waitFor();
+      const point = await page.evaluate(() => WorldMapView._state().focused.pin);
+      const observation = await page.evaluate(async id => (await backstage.professionCoach(id, { recipeId: 100 })).shoppingRows.find(r => r.itemId === 2320).acquisition.sources.find(r => r.referenceName === 'Mahu').positions[0], horde);
+      assert.deepEqual([point.mapId, point.x, point.y], [observation.mapId, observation.x, observation.y]);
+      assert.equal(await page.locator('[data-wm-card] [data-wm-act="way"], [data-wm-card] [data-wm-act="track"]').count(), 0);
+      await goal.getByRole('button', { name: 'Show the full map' }).press('Enter');
+      assert.equal(await page.locator('[data-wm-card] .wm-src').filter({ hasText: 'Historical material observation' }).count(), 0);
+      assert.equal(await page.evaluate(() => WorldMapView._state().model.pins.some(pin => pin.id === 'focus' && pin.label === 'Mahu')), false);
+      await navigate(page, 'preparation');
+      await page.getByRole('heading', { name: 'Amber restorative', exact: true, level: 2 }).waitFor();
+      console.log('Workshop material map PASS: browse-only stays informational, matching character opens the exact historical point, and the recipe remains selected.');
+      return;
+    }
+
     // The saved recipe book and savings scenario remain usable; the new
     // recipe-chain and cross-character capability projections do not ship.
     const heldProjection = await page.evaluate(async id => {
