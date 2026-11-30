@@ -295,6 +295,7 @@ window.BF_LOCALE_DE = {
  "Backstage Forever companion": "Backstage Forever Begleiter",
  "Backstage Forever mini Now": "Backstage Forever Mini-Jetzt",
  "Backstage Forever radar": "Backstage Forever Radar",
+ "Backstage Forever update": "Backstage Forever-Update",
  "Backstage Forever updates": "Backstage Forever Updates",
  "Backstage team": "Backstage-Team",
  "Backups, updates and starting over.": "Sicherungen, Updates und Neustart.",
@@ -1779,6 +1780,7 @@ window.BF_LOCALE_DE = {
  "Open quest": "Quest öffnen",
  "Open Quests": "Quests öffnen",
  "Open Releases ↗": "Releases öffnen ↗",
+ "Open Releases to read the release notes.": "Die Versionshinweise findest du unter Releases.",
  "Open saved quest": "Gespeicherte Quest öffnen",
  "Open Sheet": "Charakterbogen öffnen",
  "Open Talents": "Talente öffnen",
@@ -2159,6 +2161,7 @@ window.BF_LOCALE_DE = {
  "Refresh saved snapshot": "Gespeicherten Snapshot aktualisieren",
  "Refresh status": "Status aktualisieren",
  "Release channel": "Veröffentlichungskanal",
+ "Release notes ↗": "Versionshinweise ↗",
  "Release Spirit": "Geist freilassen",
  "remembers what you wear;": "merkt sich, was du trägst;",
  "Reminders": "Erinnerungen",
@@ -3002,6 +3005,7 @@ window.BF_LOCALE_DE = {
  "What you're wearing": "Was du trägst",
  "What your recipes cost to make and what the result sold for, from prices you saw yourself.": "Was deine Rezepte kosten und wofür das Ergebnis verkauft wurde, aus Preisen, die du selbst gesehen hast.",
  "What your things are worth": "Was deine Sachen wert sind",
+ "What’s new": "Was ist neu?",
  "When": "Wann",
  "When a leader or officer connects the guild": "Wenn ein Gildenleiter oder Offizier die Gilde verbindet",
  "When bags, banks and mail were last seen": "Wann Taschen, Bank und Post zuletzt gesehen wurden",
@@ -3738,6 +3742,13 @@ window.BF_LOCALE_DE_TEMPLATES = [
   ]
  ],
  [
+  "^Backstage Forever ([0-9][0-9.,:/%–-]*) is ready to download$",
+  "Backstage Forever {0} steht zum Download bereit",
+  [
+   0
+  ]
+ ],
+ [
   "^From your save · (.+?) · older than ([0-9][0-9.,:/%–-]*) minutes$",
   "Aus deinem Speicherstand · {0} · älter als {1} Minuten",
   [
@@ -3776,6 +3787,13 @@ window.BF_LOCALE_DE_TEMPLATES = [
    0,
    1,
    2
+  ]
+ ],
+ [
+  "^Backstage Forever ([0-9][0-9.,:/%–-]*) is ready to install$",
+  "Backstage Forever {0} kann installiert werden",
+  [
+   0
   ]
  ],
  [
@@ -4680,6 +4698,13 @@ window.BF_LOCALE_DE_TEMPLATES = [
  [
   "^Reached level ([0-9][0-9.,:/%–-]*)$",
   "Stufe {0} erreicht",
+  [
+   0
+  ]
+ ],
+ [
+  "^What’s new in ([0-9][0-9.,:/%–-]*)$",
+  "Neu in {0}",
   [
    0
   ]
