@@ -339,6 +339,94 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.waitForFunction(() => NowView._state().advice?.log?.live === false);
     await frame({ seq: 12, questLogHash: 0, questLog: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
+
+    // Follow WoW uses a real saved roster and live observations from the fixture bridge.
+    const game = path.join(dir, "follow-wow-client");
+    const file = path.join(game, "WTF", "Account", "Synthetic", "SavedVariables", "BackstageForever.lua");
+    const heroes = [
+      { id: "Player-4373-00000031", name: "Rill", mapId: 1413, zone: "The Barrens", className: "Hunter" },
+      { id: "Player-4373-00000032", name: "Sable", mapId: 1412, zone: "Mulgore", className: "Mage" },
+      { id: "Player-4373-00000033", name: "Tern", mapId: 1411, zone: "Durotar", className: "Shaman" },
+    ];
+    const saveRoster = async (active, count, observedAt) => fs.writeFile(file, "BackstageForeverExport = " + JSON.stringify(JSON.stringify({
+      schema: 1, observedAt, activeId: active.id,
+      characters: heroes.slice(0, count).map(({ id, name, mapId, zone, className }) => ({
+        id, name, realm: "Synthetic", className, faction: "Horde", level: 19, updatedAt: observedAt,
+        location: { mapId, zone, subZone: "", x: 0.51, y: 0.30 }, quests: [],
+      })),
+    })));
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(path.join(game, ".flavor.info"), "wowf");
+    const observedAt = Math.ceil(Date.now() / 1000);
+    await saveRoster(heroes[0], 2, observedAt);
+    await app.evaluate(() => { liveFixture.bridge.signal = "minimized"; liveFixture.bridge.emit(); });
+    const selected = "#active-character option:checked";
+    await page.evaluate(async (game) => window.backstage.prepareGame(game), game);
+    const pickerShows = (name) => page.locator(selected).filter({ hasText: name }).waitFor({ state: "attached" });
+    await pickerShows("Rill");
+    const { identityHash } = require("../src/core/live-bridge.cjs");
+    const liveHero = (i, seq) => frame({
+      seq, characterHash: identityHash(heroes[i].id),
+      position: { mapId: heroes[i].mapId, x: 0.51, y: 0.30, facing: 1 },
+      questLog: [],
+    });
+    const initialSave = await fs.readFile(file, "utf8");
+    await liveHero(1, 13);
+    await pickerShows("Sable");
+    await page.waitForFunction(() => NowView._state().advice?.character?.name === "Sable" && NowView._state().advice?.log?.live);
+    await navigate(page, "world-map");
+    await page.waitForFunction(() => WorldMapView._state().model?.mapId === 1412);
+    await liveHero(0, 14);
+    await pickerShows("Rill");
+    await page.waitForFunction(() => WorldMapView._state().model?.mapId === 1413);
+    await navigate(page, "assistant");
+    const locationShows = (text) => page.waitForFunction(
+      (expected) => document.querySelector("[data-companion-character-location]")?.textContent === expected, text,
+    );
+    await locationShows("Live location · The Barrens");
+    await liveHero(1, 15);
+    await pickerShows("Sable");
+    await locationShows("Live location · Mulgore");
+    assert.equal(await fs.readFile(file, "utf8"), initialSave, "known character switching does not write a new snapshot");
+
+    await page.getByRole("button", { name: "Pin this character", exact: true }).click();
+    await page.getByRole("button", { name: "Resume Follow WoW" }).waitFor();
+    const alt = await page.locator("#active-character option").filter({ hasText: "Sable" }).getAttribute("value");
+    await liveHero(0, 16);
+    assert.equal(await page.evaluate(async () => (await backstage.bootstrap()).state.activeProfileId), alt);
+    await locationShows("Saved location · Mulgore");
+    const pinned = await page.evaluate(async () => ({
+      session: await backstage.playSession(),
+      map: await backstage.worldMap({}),
+      advice: await backstage.levelingAdvice(),
+    }));
+    assert.equal(pinned.session.active, false, "an alt does not inherit the game character's session");
+    assert.equal(pinned.map.player.live, null, "an alt does not inherit the game character's coordinates");
+    assert.equal(pinned.advice.profileId, alt);
+    assert.equal(pinned.advice.log.live, false, "an alt does not inherit the game character's quest log");
+    await page.getByRole("button", { name: "Resume Follow WoW" }).click();
+    await pickerShows("Rill");
+    await page.locator("#active-character").selectOption(alt);
+    await page.getByRole("button", { name: "Resume Follow WoW" }).waitFor();
+    await page.getByRole("button", { name: "Resume Follow WoW" }).click();
+    await pickerShows("Rill");
+    await liveHero(2, 17);
+    await page.getByText("Waiting for this character’s first WoW save.").waitFor();
+    await pickerShows("Rill");
+    await saveRoster(heroes[2], 3, observedAt + 1);
+    await page.evaluate(() => backstage.refreshGame());
+    await pickerShows("Tern");
+    await locationShows("Live location · Durotar");
+    await app.evaluate(() => { liveFixture.bridge.signal = "minimized"; liveFixture.bridge.emit(); });
+    await locationShows("Saved location · Durotar");
+    await saveRoster(heroes[1], 3, observedAt + 2);
+    await page.evaluate(() => backstage.refreshGame());
+    await pickerShows("Sable");
+    await locationShows("Saved location · Mulgore");
+    await liveHero(0, 18);
+    await pickerShows("Rill");
+    await locationShows("Live location · The Barrens");
+    console.log("Follow WoW passed live switching, alt pinning, first save, and saved fallback");
     console.log("Now smoke passed, including shared advice, quest loop progression and character switching");
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { clearTimeout(watchdog); await app?.close().catch(() => {}); await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }

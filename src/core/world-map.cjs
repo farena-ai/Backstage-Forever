@@ -2,6 +2,7 @@
 // World Map model: everything a player wants to find on one zone map, from the
 // bundled, source-labelled references plus the player's own quests, finds and live link.
 const { MAP_NAMES } = require("./companion-tools.cjs");
+const { matchingLiveFrame } = require("./character-freshness.cjs");
 
 const GATHER_SPELLS = { 2366: "herb", 2368: "herb", 3570: "herb", 2575: "ore", 2576: "ore", 3564: "ore" };
 const KINDS = ["quest-turnin", "quest-giver", "quest-objective", "rare", "flight", "class-trainer", "profession-trainer", "vendor", "herb", "ore", "chest", "community", "find", "town", "mailbox", "npc"];
@@ -436,19 +437,13 @@ class WorldMap {
     return this._coverage;
   }
   liveFrame(profile) {
-    const st = this.live?.status?.();
-    const f = st?.frame;
-    if (!f?.position) return null;
-    if (profile?.source?.kind === "wow-addon" && f.characterHash) {
-      const key = require("./live-bridge.cjs").liveKeyFor(profile.source.id);
-      if (key !== f.characterHash) return null; // unknown key (GUID not read yet) never binds
-    }
-    return f;
+    const frame = matchingLiveFrame(profile, this.live?.status?.());
+    return frame?.position ? frame : null;
   }
   // Why a present live frame was not used: another saved character, or one not saved yet.
-  liveIssue(profile, used) {
+  liveIssue(used) {
     const f = this.live?.status?.()?.frame;
-    if (used || !f?.position || !f.characterHash || profile?.source?.kind !== "wow-addon") return null;
+    if (used || !f?.position || !f.characterHash) return null;
     return require("./live-bridge.cjs").isKnownLiveKey(f.characterHash) ? "other-character" : "unsaved-character";
   }
   maps() {
@@ -490,7 +485,7 @@ class WorldMap {
         liveElsewhere: live && live.position.mapId !== mapId ? { mapId: live.position.mapId, mapName: mapName(live.position.mapId) } : null,
         saved: saved && saved.mapId === mapId ? { x: saved.x, y: saved.y, at: profile.source?.updatedAt || null } : null,
         name: profile?.name || null, faction: profile?.faction || null, level: profile?.level || null,
-        liveIssue: this.liveIssue(profile, live),
+        liveIssue: this.liveIssue(live),
         // The renderer applies streamed frames only when they carry this key (null: not an addon character).
         liveKey: profile?.source?.kind === "wow-addon" ? require("./live-bridge.cjs").liveKeyFor(profile.source.id) ?? -1 : null,
       },

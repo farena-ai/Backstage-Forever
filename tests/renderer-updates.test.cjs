@@ -30,7 +30,7 @@ function harness(overrides = {}) {
     "[data-update-summary]": summary,
     "[data-update-progress]": {},
     "[data-update-version]": {},
-    '[data-command="install-update"]': {},
+    '[data-command="install-update"]': { dataset: {} },
     '[data-command="check-updates"]': {},
   };
   const dispatchHost = { isConnected: true, append() {}, querySelector: () => ({ addEventListener() {} }) };
@@ -164,6 +164,32 @@ function harness(overrides = {}) {
       JSON.parse(vm.runInContext("JSON.stringify(updateInfo)", context)),
   };
 }
+
+test("the update card waits for readiness, uses matching escaped notes and dismisses per version", () => {
+  const h = harness();
+  const banner = { dataset: {}, querySelector: () => null }, notes = { dataset: {} };
+  const select = h.context.document.querySelector;
+  h.context.document.querySelector = (selector) => selector === "[data-update-offer]" ? banner :
+    selector === "[data-update-highlights]" ? notes : select(selector);
+  const status = (phase, version, readyVersion = version) => {
+    h.context.fixtureUpdate = { phase, availableVersion: version, readyVersion, releaseHighlights: { version, items: ["Follow WoW <b>highlight</b>"] } };
+    vm.runInContext("updateInfo = fixtureUpdate; paintUpdateOffer();", h.context);
+  };
+  status("checking", "2.0.0");
+  assert.equal(banner.hidden, true);
+  status("ready", "2.0.0", "1.99.0");
+  assert.match(banner.innerHTML, /1\.99\.0.*ready to install/);
+  assert.doesNotMatch(banner.innerHTML, /Follow WoW/);
+  status("ready", "2.0.0");
+  assert.equal(banner.hidden, false);
+  assert.match(banner.innerHTML, /Follow WoW &lt;b&gt;highlight&lt;\/b&gt;/);
+  vm.runInContext("dismissedUpdateVersion = updateOffer().target; paintUpdateOffer();", h.context);
+  status("ready", "2.0.0");
+  assert.equal(banner.hidden, true);
+  assert.match(notes.innerHTML, /Follow WoW/);
+  status("ready", "2.0.1");
+  assert.equal(banner.hidden, false);
+});
 
 test("Company render deferral follows the current pointer and native-select lifecycle", () => {
   const h=harness();let rendered=0;

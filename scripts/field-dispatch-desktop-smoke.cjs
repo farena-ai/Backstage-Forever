@@ -12,7 +12,7 @@ const { version } = require("../package.json");
 
 (async () => {
   const cases = new Set(process.argv.slice(2));
-  const reviews = ["focus", "retry", "combat", "reset"];
+  const reviews = ["focus", "retry", "combat", "reset", "update-offer"];
   for (const name of cases) assert.ok(reviews.includes(name), `Unknown regression: ${name}`);
   const scratch = await fs.mkdtemp(path.join(process.env.BF_TEST_TMP || os.tmpdir(), "bf-dispatch-desktop-"));
   let app, page, cdp;
@@ -393,6 +393,31 @@ const { version } = require("../package.json");
   };
   try {
     await reviewScenarios();
+    if (run("update-offer")) {
+      await installed("update-offer", version, { setup: `
+        const U = load('./src/core/updater.cjs').Updater, status = U.prototype.status;
+        U.prototype.status = function () { return app.fixtureUpdate || status.call(this); };
+      ` });
+      await complete();
+      await app.evaluate(({ app }) => { app.fixtureUpdate = {
+        phase: "ready", automatic: true, readyVersion: "9.9.1", availableVersion: "9.9.1",
+        releaseHighlights: { version: "9.9.1", items: ["Follow WoW keeps your three screens together."] },
+      }; });
+      const offer = page.locator("[data-update-offer]");
+      await offer.getByRole("heading", { name: /9\.9\.1 is ready to install/ }).waitFor();
+      await offer.getByText("Follow WoW keeps your three screens together.").waitFor();
+      assert.equal(await offer.getByRole("button", { name: "Restart and update" }).isEnabled(), true);
+      await offer.getByRole("button", { name: "Later" }).click();
+      await offer.waitFor({ state: "hidden" });
+      await updates();
+      await page.locator("[data-update-highlights]").getByText("Follow WoW keeps your three screens together.").waitFor();
+      await offer.waitFor({ state: "hidden" });
+      await app.evaluate(({ app }) => { app.fixtureUpdate = { ...app.fixtureUpdate, readyVersion: "9.9.2", availableVersion: "9.9.2" }; });
+      await offer.getByRole("heading", { name: /9\.9\.2 is ready to install/ }).waitFor();
+      assert.equal(await offer.getByText("Follow WoW keeps your three screens together.").count(), 0);
+      await close();
+      console.log("Ready update appeared with its highlights; Later left notes in Settings and a newer release could prompt again");
+    }
     if (cases.size) { assert.deepEqual(errors, []); return; }
     let file = await installed("fresh", version, { legacy: false });
     await gate(true);

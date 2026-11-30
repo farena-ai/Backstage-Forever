@@ -32,6 +32,7 @@ window.WorldMapView = (() => {
   const explored = (id) => { try { return JSON.parse(localStorage.getItem(EXPLORED + id) || "[]"); } catch { return []; } };
   const remember = (id, p) => { try { const a = explored(id); const last = a[a.length - 1]; if (last && Math.hypot(last[0] - p.x, last[1] - p.y) < 0.004) return; a.push([+p.x.toFixed(4), +p.y.toFixed(4)]); if (a.length > 4000) a.splice(0, a.length - 4000); localStorage.setItem(EXPLORED + id, JSON.stringify(a)); } catch {} };
   let canvas, ctx, parchment, results = null, loading = false, lastLive = null, dragging = null, mountedFor = null, error = "";
+  let characterEpoch = 0;
   // 1.5 (J19): the route to a dialed-in target flows toward it and the target pulses; footprints
   // mark your trail. Still pictures for players who ask their system for less motion.
   let flow = 0, anim = null, lastFrame = 0;
@@ -637,7 +638,11 @@ window.WorldMapView = (() => {
   async function loadJourney(force) {
     if (!api.playTrail || !model?.mapId || (!force && Date.now() - journeyAt < 5000)) return;
     journeyAt = Date.now();
-    try { journey = await api.playTrail(model.mapId); draw(); legend(); } catch {}
+    const ownedModel = model;
+    try {
+      const next = await api.playTrail(ownedModel.mapId);
+      if (model === ownedModel) { journey = next; draw(); legend(); }
+    } catch {}
   }
   function compassRose(x, y, r) {
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 0.8;
@@ -1007,10 +1012,12 @@ window.WorldMapView = (() => {
   }
   async function load(next) {
     if (loading) return; loading = true;
+    const owner = characterEpoch;
     const wanted = pendingFocus;
     let revealRoute = false, revealGoal = false;
     try {
       const m = await api.worldMap(next ? { mapId: next } : mapId ? { mapId } : {});
+      if (owner !== characterEpoch || characterSelectionPending() || m.profileId !== (profile()?.id ?? null)) return;
       if (wanted?.advisorProfile && (wanted !== pendingFocus || characterSelectionPending() || profile()?.id !== wanted.advisorProfile || m.profileId !== wanted.advisorProfile)) {
         if (wanted === pendingFocus) pendingFocus = null;
         return;
@@ -1058,12 +1065,16 @@ window.WorldMapView = (() => {
       }
       if (m.player?.live) pushTrail(m.mapId, m.player.live);
     } catch (e) {
-      if (wanted?.routeBuild && wanted === pendingFocus) pendingFocus = null;
-      error = e.message;
+      if (owner === characterEpoch) {
+        if (wanted?.routeBuild && wanted === pendingFocus) pendingFocus = null;
+        error = e.message;
+      }
     } finally {
       loading = false;
       const root = document.querySelector("[data-world-map]");
-      if (root && pendingFocus && pendingFocus !== wanted && (!pendingFocus.routeBuild || routeOwner(pendingFocus))) {
+      if (root && owner !== characterEpoch) {
+        if (!characterSelectionPending()) void load(pendingFocus?.mapId);
+      } else if (root && pendingFocus && pendingFocus !== wanted && (!pendingFocus.routeBuild || routeOwner(pendingFocus))) {
         void load(pendingFocus.mapId);
       } else if (root && wanted?.routeBuild && !routeOwner(wanted)) {
         // The settling selection will mount a fresh map; don't reload the old character meanwhile.
@@ -1087,12 +1098,15 @@ window.WorldMapView = (() => {
   let foreignKey = null;
   function onLive(status) {
     const f = status?.frame;
-    if (!document.querySelector("[data-world-map]")) return;
-    if (!f?.position) { if (model?.player?.live) { delete model.player.live; draw(); } liveLine(); return; }
-    // A frame from a different (or not yet saved) character: rebuild once so the map explains it.
-    const key = model?.player?.liveKey;
-    if (key != null && f.characterHash && f.characterHash !== key) {
-      if (f.characterHash !== foreignKey) { foreignKey = f.characterHash; if (model.player.live) delete model.player.live; load(mapId); }
+    if (!document.querySelector("[data-world-map]") || !model || characterSelectionPending()) return;
+    if (!f?.position || status.liveProfileId !== model.profileId) {
+      if (model.player.live) { model.player.live = null; draw(); }
+      // Refresh the explanation once per foreign identity without placing its marker.
+      if (f?.position && f.characterHash && f.characterHash !== foreignKey) {
+        foreignKey = f.characterHash;
+        void load(mapId);
+      }
+      liveLine();
       return;
     }
     foreignKey = null;
@@ -1182,11 +1196,16 @@ window.WorldMapView = (() => {
     root.addEventListener("submit", async (e) => {
       if (!e.target.matches("[data-wm-search]")) return; e.preventDefault();
       const q = e.target.elements.q.value.trim(); if (!q) return;
-      try { results = await api.worldMapSearch(q); } catch (err) { results = { query: q, results: [] }; }
+      const owner = characterEpoch;
+      const found = await api.worldMapSearch(q).catch(() => ({ query: q, results: [] }));
+      if (owner !== characterEpoch || root !== mountedFor) return;
+      results = found;
       resultsList();
       if (e.target.contains(document.activeElement)) reveal("[data-wm-results]");
     });
     root.addEventListener("click", async (e) => {
+      const owner = characterEpoch;
+      const ownsMap = () => owner === characterEpoch && root === mountedFor;
       if (e.target.closest("[data-wm-loop], [data-wm-rares]") && await window.WorldFinders?.onClick(e, finderHooks)) return;
       const stop = e.target.closest("[data-wm-quest-stop]");
       if (stop) { showQuestStop(Number(stop.dataset.wmQuestStop)); return; }
@@ -1197,7 +1216,18 @@ window.WorldMapView = (() => {
       const cp = e.target.closest("[data-wm-camp]");
       if (cp) { const c = model?.camps?.[Number(cp.dataset.wmCamp)]; dialArea(model?.areas?.find((a) => a.id === c?.areaId)); reveal("[data-wm-card]"); return; }
       const r = e.target.closest("[data-wm-result]");
-      if (r) { const hitR = results.results[Number(r.dataset.wmResult)]; follow = false; const f = root.querySelector("[data-wm-follow]"); if (f) f.checked = false; await load(hitR.mapId); selected = model.pins.find((p) => p.id === hitR.id) || { ...hitR }; view = { zoom: 2.2, cx: hitR.x, cy: hitR.y }; card(); draw(); reveal("[data-wm-card]"); return; }
+      if (r) {
+        const hit = results?.results[Number(r.dataset.wmResult)];
+        if (!hit) return;
+        follow = false;
+        const toggle = root.querySelector("[data-wm-follow]");
+        if (toggle) toggle.checked = false;
+        await load(hit.mapId);
+        if (!ownsMap() || model?.mapId !== hit.mapId) return;
+        selected = model.pins.find((p) => p.id === hit.id) || { ...hit };
+        view = { zoom: 2.2, cx: hit.x, cy: hit.y }; card(); draw(); reveal("[data-wm-card]");
+        return;
+      }
       const back = e.target.closest("[data-scoped-quest-return]");
       if (back) {
         // Guard the existing shell quest-open dispatch before the click bubbles to it.
@@ -1225,8 +1255,8 @@ window.WorldMapView = (() => {
       if (act === "me") { const me = model?.player?.live || model?.player?.saved; if (me) { view = { zoom: Math.max(view.zoom, 2.5), cx: me.x, cy: me.y }; draw(); } }
       if (act === "clear") { results = null; resultsList(); root.querySelector("[data-wm-search] input").focus(); }
       if (act === "radar") { try { await api.openRadar(); } catch {} }
-      if (act === "replay") { await loadJourney(true); startReplay(); }
-      if (act === "share") { await loadJourney(true); await sharePicture(); }
+      if (act === "replay") { await loadJourney(true); if (ownsMap()) startReplay(); }
+      if (act === "share") { await loadJourney(true); if (ownsMap()) await sharePicture(); }
       if (act === "track" && selected) { try { await api.setRadarTarget({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label, sub: selected.sub || null, kind: selected.kind }); await api.openRadar(); e.target.textContent = "Tracking on radar"; } catch (err) { e.target.textContent = err.message; } }
       if (act === "way" && selected) { try { const t = await api.copyWaypoint({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label }); window.toast?.(t.message); e.target.textContent = "Copied — paste in WoW chat"; } catch (err) { e.target.textContent = err.message; } }
     });
@@ -1256,15 +1286,12 @@ window.WorldMapView = (() => {
     if (focused?.pin?.routeBuild) focused = null;
   }
   function retireRouteFocus() {
+    characterEpoch++;
     questLoop = null; nextAdvice = null; loopRequest = null; pendingLoopFit = null;
-    clearAdvisorPin();
-    if (focused?.questLoop) { focused = null; selected = null; card(); }
-    if (document.querySelector("[data-world-map]")) { paintQuestLoop(); draw(); }
-    if (pendingFocus?.routeBuild) pendingFocus = null;
-    if (selected?.scopedQuest || model?.pins.some((p) => p.routeBuild)) {
-      clearRoutePin();
-      if (document.querySelector("[data-world-map]")) { card(); draw(); }
-    }
+    model = null; selected = null; focused = null; pendingFocus = null;
+    lastLive = null; foreignKey = null; trail = []; journey = null; journeyAt = 0; results = null;
+    if (replay) { clearInterval(replay.timer); replay = null; }
+    mapId = null; view = { zoom: 1, cx: 0.5, cy: 0.5 };
   }
   function clearAdvisorPin() {
     if (model) model.pins = model.pins.filter(pin => !pin.advisorPin);

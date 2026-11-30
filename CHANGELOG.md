@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.29.10 - Follow WoW and clearer updates
+
+- Now, World Map and Companion follow your recognized live character together. Pin an alt from the character picker and resume following from the header.
+- A visible update card shows the verified version, release highlights, and your update options. See the [release notes](docs/releases/1.29.10.md).
+
 ## 1.29.9 - Reliable guild linking
 
 - Guild links survive a WoW reload and work when Forever supplies the realm through the character's name. Guild setup explains how to recover a waiting link and choose a Discord text channel. See the [release notes](docs/releases/1.29.9.md).

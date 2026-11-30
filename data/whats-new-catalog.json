@@ -8651,6 +8651,35 @@
           "text": "See what to do when guild setup is waiting. The guild setup card shows when to use /reload and points you to a regular Discord text channel if the bot cannot post."
         }
       ]
+    },
+    {
+      "version": "1.29.10",
+      "channel": "stable",
+      "source": "docs/releases/1.29.10.md",
+      "title": "Backstage Forever 1.29.10 — Follow WoW and clearer updates",
+      "changes": [
+        {
+          "id": "follow-wow-cross-view",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Follow the character you’re playing. Now, World Map and Companion switch together for known live characters on Windows. A first-time character appears after WoW saves it. Pin an alt or choose Resume Follow WoW in the header."
+        },
+        {
+          "id": "visible-update-offer",
+          "kind": "improved",
+          "platforms": [
+            "windows",
+            "macos"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See what’s new before you update. Backstage Forever shows a card with the available version, release highlights, and an update button. Choose Later to keep playing and find the highlights in Settings → Updates."
+        }
+      ]
     }
   ],
   "excluded": [

@@ -171,7 +171,7 @@ async function finishRefresh(page) {
     await page.waitForTimeout(5500);
     assert.ok(await page.evaluate(() => document.activeElement === window.focusFixture && window.focusFixture.isConnected));
     await navigate(page, "game");
-    await page.getByRole("checkbox", { name: "Follow my last played character", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Follow WoW", exact: true }).uncheck();
     const options = await page.getByLabel("Active character", { exact: true }).locator("option").evaluateAll(nodes => nodes.map(n => ({ value: n.value, text: n.textContent })));
     const horde = options.find(option => option.text.includes("Vaelric")).value;
     await page.getByLabel("Active character", { exact: true }).selectOption(horde);
@@ -180,10 +180,10 @@ async function finishRefresh(page) {
     await page.getByRole("button", { name: "Adventure", exact: true }).click();
     await page.getByRole("heading", { name: "Vaelric", exact: true }).waitFor();
     assert.equal(await page.locator("body").getAttribute("data-faction"), "horde");
-    assert.match(await page.locator(".follow-paused").innerText(), /paused/);
+    await page.locator(".active-character-status").getByText("Character pinned", { exact: true }).waitFor();
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: path.join(evidence, "fictional-horde-follow-paused-1000x700.png") });
-    await page.getByRole("button", { name: "Follow saved game", exact: true }).click();
+    await page.getByRole("button", { name: "Resume Follow WoW", exact: true }).click();
     await page.getByRole("heading", { name: "Aeralyn", exact: true }).waitFor();
     snapshot = await page.evaluate(() => window.backstage.bootstrap());
     assert.equal(snapshot.state.followGameCharacter, true);

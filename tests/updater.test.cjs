@@ -84,12 +84,17 @@ function harness(t, options = {}) {
             tag_name: "v0.3.0",
             draft: false,
             prerelease: true,
+            body: options.releaseBody,
             assets: [
               {
                 name: "backstage-update.json",
                 browser_download_url:
                   "https://github.com/farena-ai/Backstage-Forever/releases/download/v0.3.0/backstage-update.json",
               },
+              ...(options.platform === "darwin" && options.macAssets !== false ? [{
+                name: `Backstage-Forever-0.3.0-macOS-${process.arch}.zip`,
+                browser_download_url: `https://github.com/farena-ai/Backstage-Forever/releases/download/v0.3.0/Backstage-Forever-0.3.0-macOS-${process.arch}.zip`,
+              }] : []),
             ],
           },
         ]),
@@ -146,6 +151,19 @@ test("preview fixture downloads atomically, restores and installs only after reh
   );
   await assert.rejects(restored.install());
 });
+test("verified update status includes bounded release highlights as text", async (t) => {
+  const h = harness(t, { releaseBody: "# Backstage Forever\n\n<!-- comment -->\n- **Follow WoW.** Use `/reload` for a first save.\n- [Read more](https://example.invalid/)\n- <img src=x>" });
+  assert.equal(h.updater.status().releaseHighlights, null);
+  const ready = await h.updater.check();
+  assert.deepEqual(ready.releaseHighlights, { version: "0.3.0", items: ["Follow WoW. Use /reload for a first save.", "Read more"] });
+  const restored = new Updater({
+    dataDir: h.dir, currentVersion: "0.2.0", publicKey: keys.publicKey,
+    platform: "win32", packaged: true,
+  });
+  assert.deepEqual(restored.status().releaseHighlights, ready.releaseHighlights);
+  await assert.rejects(h.updater.install({ expectedVersion: "0.2.9" }), /ready update changed/);
+  assert.equal(h.launches(), 0);
+});
 test("hash mismatch never becomes an installer or leaves a partial file", async (t) => {
   const h = harness(t, { corrupt: true });
   assert.equal((await h.updater.check()).phase, "error");
@@ -200,7 +218,8 @@ test("source builds schedule no network and cannot execute installers", async (t
   });
   h.updater.start();
   assert.equal(h.calls(), 0);
-  await h.updater.check();
+  assert.equal((await h.updater.check()).phase, "unsupported");
+  assert.equal(h.calls(), 0);
   assert.equal(await h.updater.install(), false);
 });
 test("install-on-exit preference prevents automatic installation", async (t) => {
@@ -305,4 +324,10 @@ test("the Mac app (1.0.1) checks the signed feed and says a version is out, but 
   assert.equal((await h.updater.setPreferences({ automatic: false, installOnQuit: true })).phase, "disabled");
   // An unpackaged Mac build (npm start) still never checks.
   assert.equal(new Updater({ dataDir: h.dir, currentVersion: "0.2.0", publicKey: keys.publicKey, packaged: false, platform: "darwin" }).status().phase, "unsupported");
+});
+test("Mac waits until the matching architecture's asset is published", async (t) => {
+  const h = harness(t, { platform: "darwin", macAssets: false });
+  const status = await h.updater.check();
+  assert.equal(status.phase, "idle");
+  assert.equal(status.availableVersion, null);
 });

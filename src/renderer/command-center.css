@@ -7,6 +7,7 @@
 .active-character-status label, .active-character-status select { width: 100%; min-width: 0; }
 .character-freshness-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .character-freshness-row small { color: #d2c6ac; font-size: 11px; }
+.active-character-status [data-follow-wow-note] { max-width: 16rem; color: #e1d6b4; font-size: 11px; text-align: end; }
 .character-freshness-row [data-character-freshness="live"] { color: #a8e0ba; font-weight: 650; }
 .character-freshness-row [data-character-freshness="live"]::before { content: "●"; margin-inline-end: 5px; font-size: .8em; }
 .character-freshness-row button { border: 0; padding: 1px 0; background: none; color: #ecd19b; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; box-shadow: none; }

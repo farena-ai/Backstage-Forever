@@ -16,6 +16,7 @@ const { defaultState } = require("../src/core/validation.cjs");
       quests: [{ id: 96, title: "Call of Water", complete: true, objectives: [] }, { id: 5728, title: "Hidden Enemies", complete: false, objectives: [{ text: "0/1 Bazzalan slain", done: false, type: "monster", required: 1, fulfilled: 0 }, { text: "0/1 Jergosh the Invoker slain", done: false, type: "monster", required: 1, fulfilled: 0 }] }] };
     // Remembered nodes: herbs, ore and chests in the Barrens plus one in Durotar (gathering heat layer).
     const at = "2026-11-01T12:00:00.000Z", node = (method, entityId, mapId, x, y, name) => ({ id: `wowf:${method}:${entityId}:${mapId}:${Math.floor(x * 10000 + .5)}:${Math.floor(y * 10000 + .5)}:1.60.1.70888`, method, entityId, itemIds: [2449], mapId, x, y, observedAt: at, clientBuild: "1.60.1.70888", name, evidence: "observed-gathering-loot", precision: "recorded-standing-point", approximate: true });
+    profile.source = { kind: "wow-addon", id: "world-map-alpha", updatedAt: at };
     const records = [];
     for (let i = 0; i < 9; i++) records.push(node("herbalism", 1618, 1413, 0.44 + (i % 3) * 0.02, 0.36 + Math.floor(i / 3) * 0.02, "Earthroot"));
     for (let i = 0; i < 5; i++) records.push(node("mining", 1731, 1413, 0.6 + i * 0.015, 0.5 - i * 0.01, "Copper Vein"));
@@ -44,6 +45,10 @@ const { defaultState } = require("../src/core/validation.cjs");
       load('./src/core/claude.cjs').status=async()=>({available:false,connected:false});
       load('./src/core/game-runtime.cjs').GameRuntime.prototype.probe=async()=>({state:'not-running',launchAvailable:false});
       load('./src/core/voice.cjs').VoiceService.prototype.capabilities=async()=>({available:false,recognizers:[],voices:[]});
+      const live=load('./src/core/live-bridge.cjs');
+      const guid='Player-4373-0000002A';
+      live.rememberLiveKey('world-map-alpha', guid);
+      globalThis.worldMapAlphaHash=live.identityHash(guid);
       load('./src/core/community.cjs').CommunityService.prototype.start=function(){};
       const { clipboard, ipcMain } = require('electron');
       clipboard.writeText=value=>{globalThis.fixtureClipboard=value;};
@@ -111,7 +116,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     const painted = await page.evaluate(() => { const c = document.querySelector("[data-wm-canvas]"); const d = c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data; return [d[0], d[1], d[2]]; });
     assert.ok(painted[0] > 120 && painted[0] > painted[2], "parchment tone at map centre");
     // Live frame arrives: arrow and live label.
-    await app.evaluate(() => { const b = liveFixture.bridge; b.enabled = true; b.frame = { version: 2, seq: 1, combat: false, characterHash: 0, mounted: true, position: { mapId: 1413, x: 0.6, y: 0.08, facing: 2.4 }, level: 15, receivedAt: Date.now() }; b.signal = "live"; b.emit(); });
+    await app.evaluate(() => { const b = liveFixture.bridge; b.enabled = true; b.frame = { version: 2, seq: 1, combat: false, characterHash: worldMapAlphaHash, mounted: true, position: { mapId: 1413, x: 0.6, y: 0.08, facing: 2.4 }, level: 15, receivedAt: Date.now() }; b.signal = "live"; b.emit(); });
     await page.locator("[data-wm-live]").getByText(/Live · 60\.0, 8\.0 · mounted/).waitFor();
     await page.screenshot({ path: path.join(capture, "world-map-barrens.png") });
     // Gathering heat: drawn from the remembered nodes, counted per zone, zone rows switch maps.

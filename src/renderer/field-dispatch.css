@@ -165,3 +165,21 @@
 @media (forced-colors: active) {
   .field-dispatch__illustration { display: none; }
 }
+.update-offer {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  z-index: 25;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  background: #17222c;
+  color: #f5ecd7;
+  border-color: #b79959;
+  box-shadow: 0 8px 24px #0008;
+}
+.update-offer[hidden] { display: none; }
+.update-offer h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+.update-offer ul, .update-highlights ul { padding-inline-start: 1.3rem; }
+.update-offer li + li, .update-highlights li + li { margin-block-start: .35rem; }

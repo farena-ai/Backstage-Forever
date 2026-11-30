@@ -25,9 +25,6 @@
 .prepared-adventure > .grid { margin-top: 22px; }
 .prepared-adventure .panel p { line-height: 1.65; }
 .hero-saved { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
-.follow-paused { display: inline-flex; align-items: center; gap: 9px; }
-.follow-paused span { color: #e1d6b4; font-size: 11px; }
-.follow-paused button { flex-shrink: 0; margin: 0; min-height: 28px; padding: 4px 10px; font-size: 11px; line-height: 1.3; }
 @media (max-width: 1100px) {
   .living-setup .setup-hero { padding: 22px 28px; }
   .living-setup .setup-hero .brand { margin-bottom: 13px; }
@@ -40,5 +37,4 @@
 }
 @media (max-width: 800px) {
   .living-promises, .setup-candidates { grid-template-columns: 1fr; }
-  .follow-paused { flex-wrap: wrap; }
 }

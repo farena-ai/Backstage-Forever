@@ -1,12 +1,11 @@
 "use strict";
 
-const { liveKeyFor } = require("./live-bridge.cjs");
+const { ownsLiveKey } = require("./live-bridge.cjs");
 
 function matchingLiveFrame(profile, status) {
   if (profile?.source?.kind !== "wow-addon" || !status?.enabled || status.signal !== "live") return null;
-  const expected = liveKeyFor(profile.source.id);
   const frame = status.frame;
-  return expected !== null && frame?.characterHash === expected ? frame : null;
+  return ownsLiveKey(profile.source.id, frame?.characterHash) ? frame : null;
 }
 
 function characterContext(profile, liveFrame, share, checkedAt = Date.now()) {

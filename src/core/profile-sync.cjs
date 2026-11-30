@@ -4,6 +4,20 @@ const { validateState, object, str } = require("./validation.cjs");
 const { preserveMemories } = require("./memory-data.cjs");
 const { latchBadgeAwards } = require("./badges.cjs");
 const { normalizeEncounterHistory } = require("./journal-data.cjs");
+const { liveKeyFor, ownsLiveKey } = require("./live-bridge.cjs");
+
+/** Resolve only an unambiguous live identity from the connected game's saved roster. */
+function liveCharacterSelection(state, status, roster) {
+  const hash = status?.frame?.characterHash;
+  if (state.followGameCharacter === false || !status?.enabled || status.signal !== "live" ||
+      !Number.isInteger(hash) || hash <= 0 || hash >= 65521)
+    return { kind: "saved" };
+  const matches = roster.filter((character) => liveKeyFor(character.id) === hash);
+  if (!matches.length) return { kind: "unsaved" };
+  if (matches.length !== 1 || !ownsLiveKey(matches[0].id, hash)) return { kind: "unmatched" };
+  const profile = state.profiles.find((p) => p.source?.kind === "wow-addon" && p.source.id === matches[0].id);
+  return profile ? { kind: "matched", profileId: profile.id } : { kind: "unmatched" };
+}
 
 function timestamp(value) {
   if (
@@ -269,4 +283,4 @@ function mergeUserEdits(current, edited, base) {
     next.activeProfileId = next.profiles[0]?.id ?? null;
   return validateState(preserveMemories(current, next));
 }
-module.exports = { mergeSnapshot, mergeUserEdits };
+module.exports = { mergeSnapshot, mergeUserEdits, liveCharacterSelection };
