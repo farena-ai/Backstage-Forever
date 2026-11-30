@@ -288,7 +288,7 @@ function forGatheringProfession(pin, skills) {
   const kind = pin.gather || pin.kind;
   if (kind !== "herb" && kind !== "ore") return pin;
   const rank = skills[kind];
-  if (rank === -1 || pin.gatherable === false) return { ...pin, outsideGatheringSkill: true };
+  if (pin.gatherable === false || canGather(rank, pin.skill) === false) return { ...pin, outsideGatheringSkill: true };
   if (!Number.isInteger(rank) || rank < 0) return pin;
   return { ...pin, gatheringProfession: kind === "herb" ? "Herbalism" : "Mining" };
 }

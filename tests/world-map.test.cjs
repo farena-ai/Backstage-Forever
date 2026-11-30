@@ -11,9 +11,9 @@ const { loadCreaturePack, creatureIndex } = require("../src/core/creature-data.c
 const root = path.join(__dirname, "..");
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 const index = new KnowledgeIndex(read("data/forever/pack.json"));
-function make(profile, live = null) {
+function make(profile, live = null, worldPack = null) {
   const state = { activeProfileId: "A", profiles: [{ id: "A", ...profile }] };
-  return new WorldMap({ getState: () => state, knowledge: { bundled: index, index: () => index }, npcReference: read("data/forever-npc-locations/pack.json"), travelReference: loadTravelReference(fs.readFileSync(path.join(root, "data/forever-travel/pack.json"))), vendorPack: loadVendorPack(), insights: loadBundledInsights(), acquisitionPack: loadAcquisitionPack(), creaturePack: loadCreaturePack(), live: { status: () => ({ enabled: true, signal: live ? "live" : "nogame", frame: live }) } });
+  return new WorldMap({ getState: () => state, knowledge: { bundled: index, index: () => index }, npcReference: read("data/forever-npc-locations/pack.json"), travelReference: loadTravelReference(fs.readFileSync(path.join(root, "data/forever-travel/pack.json"))), vendorPack: loadVendorPack(), insights: loadBundledInsights(), acquisitionPack: loadAcquisitionPack(), creaturePack: loadCreaturePack(), worldPack, live: { status: () => ({ enabled: true, signal: live ? "live" : "nogame", frame: live }) } });
 }
 const player = { name: "P", level: 15, faction: "Horde", location: { zone: "The Barrens", mapId: 1413, x: 0.52, y: 0.29 }, quests: [{ id: 96, title: "Call of Water", complete: true, objectives: [] }], gathering: { records: [{ id: "g1", method: "mining", mapId: 1413, x: 0.4, y: 0.5, name: "Copper Vein", observedAt: "2026-11-11T10:00:00Z" }] } };
 
@@ -48,6 +48,12 @@ test("nearby gathering keeps profession relevance local to the selected characte
   const partialPins = make(partial).build().pins;
   assert.equal(partialPins.find(p => p.id === "find:g1").outsideGatheringSkill, undefined);
   assert.equal(partialPins.find(p => p.id === "find:g2").gatheringProfession, "Herbalism");
+  const worldPack = { rares: [], chests: [], mailboxes: [], nodes: [
+    { id: 1618, kind: "herb", name: "Earthroot", skill: 15, positions: [{ mapId: 1413, x: .52, y: .29 }] },
+  ] };
+  const node = make(partial, null, worldPack).build().pins.find(p => p.reference && p.label === "Earthroot");
+  assert.equal(node.outsideGatheringSkill, true);
+  assert.equal(node.gatheringProfession, undefined);
   assert.equal(make(player).build().pins.find(p => p.id === "find:g1").outsideGatheringSkill, undefined);
 });
 
