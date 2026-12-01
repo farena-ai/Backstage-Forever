@@ -67,8 +67,13 @@ function voice(){
   const f=load("voice"),question={value:"Keep this typed question",selectionStart:5,selectionEnd:9,isConnected:true,dataset:{}};
   let resolve,html="",rootRenders=0;
   const control={setAttribute(){},disabled:false,textContent:"",value:""},draft={querySelector:()=>control};
-  const region={dataset:{},contains:()=>false,querySelector:s=>s==='[data-voice-draft]'?draft:control,querySelectorAll:()=>[],set outerHTML(v){html=v;}};
-  f.root.querySelector=s=>s==='[data-voice]'?region:question;f.document.activeElement=question;
+  const controls = new Map([
+    ...["hold", "status", "clock", "stop", "check"].map(name => [`[data-voice-${name}]`, control]),
+    ["[data-voice-draft]", draft],
+  ]);
+  const region={dataset:{},contains:()=>false,querySelector:s=>controls.get(s)??null,querySelectorAll:()=>[],set outerHTML(v){html=v;}};
+  const elements = new Map([["[data-voice]", region], ['#chat-form [name="prompt"]', question]]);
+  f.root.querySelector=s=>elements.get(s)??null;f.document.activeElement=question;
   f.c.Voice.init({root:f.root,esc,active:()=>true,busy:()=>false,answer:()=>"",plan:()=>null,render:()=>rootRenders++,api:{voiceCapabilities:()=>new Promise(r=>resolve=r),voiceCancel:async()=>{}}});
   return {...f,question,resolve:available=>resolve({recognition:{available,cultures:available?["en-US"]:[]},synthesis:{available:false,voices:[]},message:available?"Available":"Unavailable"}),html:()=>html,rootRenders:()=>rootRenders};
 }
