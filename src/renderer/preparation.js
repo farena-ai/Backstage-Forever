@@ -30,12 +30,13 @@ window.Preparation = (() => {
     if(!active())return;
     const id=host.profileId()??null,selected=options(id),next=currentSignature();
     if(next===signature)return;
-    signature=next;sourceRevision++;const request=++read,token=generation,epoch=host.epoch();loading=true;
+    signature=next;const request=++read,token=generation,epoch=host.epoch();loading=true;
     try{
       const result=host.character && host.character()?.source?.kind!=="wow-addon" ? await host.api.preparationBrief(id,{...(selected.recipeId?{recipeId:selected.recipeId}:{}),crafts:selected.crafts}) : await host.api.professionCoach(id,selected);
       if(!active()||token!==generation||request!==read)return;
       if(epoch!==host.epoch()){signature="";return;}
-      loading=false;choicePending=false;model=result;modelSignature=next;if(errorKind==="read"&&retryFocus===focusRevision)requestFocus("add");retryFocus=null;if(errorKind==="read"){error="";errorKind="";}paint();
+      // The rendered source revision belongs to the accepted model.
+      loading=false;choicePending=false;model=result;modelSignature=next;sourceRevision++;if(errorKind==="read"&&retryFocus===focusRevision)requestFocus("add");retryFocus=null;if(errorKind==="read"){error="";errorKind="";}paint();
     }catch{
       if(!active()||token!==generation||request!==read)return;
       loading=false;if(!error||errorKind==="read"){error="Your workshop could not be opened. Your saved observations are safe. Try again.";errorKind="read";}signature="";paint();
