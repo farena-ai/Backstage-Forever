@@ -33,6 +33,19 @@ test('the reported Thunder Bluff question gives sourced Forever walking directio
     assert.equal(f.counts().calls, 0);
   }
 });
+test('returning from Thunder Bluff to Orgrimmar on foot uses the sourced eastbound landmarks', async () => {
+  const f = fixture();
+  const answer = await f.ask('How do I walk from Thunder Bluff to Orgrimmar?');
+  assert.equal(answer.travel.status, 'route');
+  assert.deepEqual(answer.travel.options.map(option => option.mode), ['road']);
+  assert.match(answer.travel.options[0].steps.join(' '), /Bloodhoof Village.*Camp Taurajo.*Crossroads.*Razor Hill/);
+  assert.ok(answer.travel.sources.some(source => source.url.includes('dailyrespawn.com')));
+  const shorter = await f.ask('How do I walk from Mulgore to the Crossroads?');
+  assert.equal(shorter.travel.status, 'route');
+  assert.deepEqual(shorter.travel.options.map(option => option.mode), ['road']);
+  assert.match(shorter.travel.options[0].steps.join(' '), /Camp Taurajo.*Gold Road.*Crossroads/);
+  assert.equal(f.counts().calls, 0);
+});
 test('named boat and zeppelin questions keep the requested transport mode', async () => {
   const f = fixture();
   const boat = await f.ask('How do I take the boat from Booty Bay to Ratchet in WoW Forever?', { shareProfile: false });

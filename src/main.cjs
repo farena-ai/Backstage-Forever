@@ -942,7 +942,7 @@ app.whenReady().then(async () => {
       const remaining = step => step && !completedKeys.has(step.key) && !current.session.confirmedTurnIns.has(step.questId);
       const recommendations = plan.recommendations.filter(remaining);
       const pin = options.pinnedQuest != null ? recommendations.find(step => step.questId === options.pinnedQuest) : null;
-      if (expedition.next && pin && expedition.next.questId !== pin.questId) {
+      if (pin && expedition.status !== "paused" && expedition.next?.questId !== pin.questId) {
         return { ...advice, recommendations, loop: null, loopStep: null, nextAction: pin, expedition: { ...expedition, next: null, status: "pinned" } };
       }
       const nextAction = expedition.next || (remaining(plan.nextAction) ? plan.nextAction : recommendations[0] || null);

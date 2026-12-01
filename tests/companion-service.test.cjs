@@ -113,6 +113,36 @@ test('public Forever lore questions get dated Blizzard sources without inference
  }
 });
 
+test('named Forever forge and quest hotfix questions stay offline and cite Blizzard', async () => {
+  const f = fixture();
+  f.transport(() => assert.fail('reviewed Forever guidance went to a provider'));
+  for (const [question, expected] of [
+    ['Where is Toron Rockhoof’s forge?', /Summit of Eternity.*blacksmithing.*smelting/s],
+    ['Where is Toron Rockhoof?', /current position is unverified.*forge and anvil in Summit of Eternity/s],
+    ['What changed in Dunston Checks Out?', /Riverglades.*runs near the end/s],
+  ]) {
+    const reply = await f.ask(question, { shareProfile: false });
+    assert.equal(reply.topic, 'forever-field-note');
+    assert.match(reply.text, expected);
+    assert.match(reply.text, /news\.blizzard\.com/);
+  }
+});
+
+test('asking for the hand-in for Exploring the Horde identifies Thrall from the Forever quest record', () => {
+  const { questAnswer } = require('../src/core/quick-answers.cjs');
+  const pack = require('../data/forever/pack.json');
+  const record = pack.quests[93739];
+  const receiver = pack.npcs[`npc:${record.turnIns[0].id}`];
+  const tools = { lookup(name, input) {
+    if (name === 'search_quests') return { quests: input.query === 'exploring the horde' ? [{ id: 93739, title: record.title }] : [] };
+    return { status: 'found', title: record.title, turnIns: [{ id: receiver.id, name: receiver.name, locations: [{ place: 'Orgrimmar', x: '32.1', y: '37.9' }] }] };
+  } };
+  const answer = questAnswer('Where is the hand-in for Exploring the Horde in WoW Forever?', { tools });
+  assert.equal(answer?.questId, 93739);
+  assert.match(answer.text, /Thrall.*Orgrimmar.*32\.1, 37\.9/);
+  assert.match(answer.text, /Cairne.*objective/);
+});
+
 test('lore matching leaves travel, location and leveling questions to their own paths',()=>{
  const {loreAnswer}=require('../src/core/forever-lore.cjs');
  for(const question of [

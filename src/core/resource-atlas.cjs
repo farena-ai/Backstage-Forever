@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  function rankResources(pins, { mapId, skills = {}, itemIds = [], here = null, build = null }) {
+  function rankResources(pins, { mapId, skills = {}, itemIds = [], here = null, build = null, distinct = false }) {
     const wanted = new Set(itemIds);
     const results = [];
     for (const pin of pins) {
@@ -18,8 +18,16 @@
     const fitness = row => row.eligible === true ? 0 : row.eligible === false ? 3 : Number.isInteger(row.rank) && row.rank >= 0 ? 1 : 2;
     const mismatch = row => Number(Boolean(build && row.build && build !== row.build));
     const range = row => here ? Math.hypot(row.x - here.x, row.y - here.y) : 0;
-    return results.sort((a, b) => fitness(a) - fitness(b) || mismatch(a) - mismatch(b) || b.matches.length - a.matches.length ||
-      String(b.lastSeen ?? "").localeCompare(String(a.lastSeen ?? "")) || range(a) - range(b) || a.id.localeCompare(b.id)).slice(0, 10);
+    const ranked = results.sort((a, b) => fitness(a) - fitness(b) || mismatch(a) - mismatch(b) || b.matches.length - a.matches.length ||
+      String(b.lastSeen ?? "").localeCompare(String(a.lastSeen ?? "")) || range(a) - range(b) || a.id.localeCompare(b.id));
+    if (!distinct) return ranked.slice(0, 10);
+    const kinds = new Set();
+    return ranked.filter(spot => {
+      const key = `${spot.method}:${spot.label}`;
+      if (kinds.has(key)) return false;
+      kinds.add(key);
+      return true;
+    }).slice(0, 10);
   }
 
   if (typeof module === "object" && module.exports) module.exports = { rankResources };

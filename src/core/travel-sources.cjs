@@ -170,6 +170,12 @@ const SOURCES = [
     publishedOn: "2026-09-12", scope: "published-forever-guidance-prelaunch",
     license: "Original factual curation only", reviewedOn: REVIEWED_ON,
   },
+  {
+    product: "wowf", id: "E14", publisher: "Daily Respawn",
+    url: "https://dailyrespawn.com/article/wow-forever-horde-leveling-route-levels-12-20-step-by-step",
+    publishedOn: "2026-11-20", scope: "published-forever-guidance",
+    license: "Original factual curation only", reviewedOn: "2026-12-01",
+  },
 ];
 
 const CITIES = [
@@ -262,6 +268,16 @@ const STONETALON_STEPS = [
 ];
 const ROADS = [
   { id: "org-tb-road", from: "orgrimmar", to: "thunder-bluff", faction: "Horde", sourceIds: ["E2", "E3"], steps: ROAD_STEPS },
+  { id: "tb-org-road", from: "thunder-bluff", to: "orgrimmar", faction: "Horde", sourceIds: ["E2", "E3", "E14"], steps: [
+    "Take a lift down from Thunder Bluff. Follow the road south through Bloodhoof Village in Mulgore.",
+    "Take the eastbound pass into the Barrens and go through Camp Taurajo. Follow the Gold Road north to the Crossroads.",
+    "From the Crossroads, head north to the Durotar junction. Take the east road past Far Watch Post and cross the Southfury River toward Razor Hill.",
+    "At Razor Hill, follow the road north to Orgrimmar’s main gate.",
+  ] },
+  { id: "mulgore-crossroads-road", from: "mulgore", to: "crossroads", faction: "Horde", sourceIds: ["E14"], steps: [
+    "Follow the road east out of Mulgore through the pass into the Barrens. Continue through Camp Taurajo.",
+    "Take the Gold Road north from Camp Taurajo to the Crossroads.",
+  ] },
   { id: "tb-stonetalon-road", from: "thunder-bluff", to: "stonetalon-mountains", faction: "neutral", sourceIds: ["E2", "E3", "E5", "E6"], steps: [
     "Take one of the Thunder Bluff lifts down to Mulgore, then head northwest across the plains toward the hills.",
     ...STONETALON_STEPS,

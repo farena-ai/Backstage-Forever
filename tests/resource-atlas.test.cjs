@@ -22,6 +22,17 @@ test("profession mode prioritizes a learned skill and will not classify an objec
   assert.deepEqual(rows.map(row => row.id), ["ore", "herb"]);
 });
 
+test("a short watch list has room for distinct resources even when one herb has many nearby spots", () => {
+  const common = { mapId: 1413, kind: "herb", skill: 1, y: .3 };
+  const pins = Array.from({ length: 12 }, (_, i) => ({ ...common, id: `herb:${i}`, label: "Peacebloom", x: .4 + i / 1000 }));
+  pins.push({ ...common, id: "earthroot", label: "Earthroot", skill: 15, x: .5 });
+  const options = { mapId: 1413, skills: { herb: 50 }, here: { x: .4, y: .3 } };
+  assert.equal(rankResources(pins, options).length, 10);
+  const ranked = rankResources(pins, { ...options, distinct: true });
+  assert.deepEqual(ranked.map(row => row.label), ["Peacebloom", "Earthroot"]);
+  assert.equal(ranked[0].id, "herb:0");
+});
+
 test("the bundled acquisition spot preserves the reviewed node skill when ranked for its item", () => {
   const { buildStaticIndex } = require("../src/core/world-map.cjs");
   const acquisitionPack = require("../src/core/acquisition-data.cjs").loadAcquisitionPack();

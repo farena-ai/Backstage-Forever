@@ -10,7 +10,7 @@ const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
 const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?|how to (do|finish|complete)|help( me)? (with|on|for)|stuck (on|with)|what do i do (for|in|with|on)|where do i (go|find|get) .*(for|in) (the )?(quest )?)\b/;
 const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where should i (level|go|quest)|next step|what to do next|where (do|should) i level)\b/;
-const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop)(?: in wow forever)?$/.test(norm(question));
+const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on))(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
 const COMPLETION_QUERY = /^(?:(?:have|do) i (?:already )?(?:have |completed? )?|did i (?:already )?complete )(.+?)(?: (?:already|completed?|yet))+$/;
 const isQuestProgressQuestion = (question) => {
@@ -40,16 +40,17 @@ function turnInLocation(receiver) {
 }
 
 function questAnswer(question, { tools, live }) {
-  const q = norm(question);
+  const q = norm(question).replace(/ in (?:world of warcraft|wow) forever$/, "");
   const thisQuest = /\b(this|my|current|tracked) quest\b/.test(q);
   let id = null, title = null;
   if (thisQuest && live?.quest?.id) id = live.quest.id;
   const turnIn = isTurnInQuestion(question);
-  const query = turnIn && !/["“”]/.test(question)
+  const directHandIn = /^(?:where|who) is the (?:quest )?(?:turn|hand) in (?:for|of) (.+)$/.exec(q);
+  const query = directHandIn?.[1] || (turnIn && !/["“”]/.test(question)
     ? q.replace(/^(?:where|can|how|who|is|did|have)\s+(?:(?:do|can|should|would|is)\s+)?(?:i\s+)?(?:already\s+)?/, "")
       .replace(/^(?:turn(?:ed)?|hand(?:ed)?) (?:in )?/, "")
       .replace(/\s+(?:yet|now|already)(?=\s|$)/g, "").replace(/\s+in(?: to)?(?: wow forever)?$/, "").replace(/^quest\s+(?=#?\d+$)/, "").trim()
-    : !/["“”]/.test(question) && q.match(COMPLETION_QUERY)?.[1] || questQuery(question);
+    : !/["“”]/.test(question) && q.match(COMPLETION_QUERY)?.[1] || questQuery(question));
   if (thisQuest && !id && isQuestProgressQuestion(question))
     return { text: "Which quest do you mean? Tell me its quest title or ID, or track it in game so the live link can identify it.", topic: "quest-clarify" };
   if (!id && query.length >= 3) {
@@ -87,7 +88,10 @@ function questAnswer(question, { tools, live }) {
     return result();
   }
   const receiver = d.turnIns?.[0];
-  const turnInPoint = turnInLocation(receiver);
+  const tourNote = id === 93739 && receiver?.id === 4949 && turnIn
+    ? " Cairne Bloodhoof is a tour objective in Thunder Bluff. Return to Thrall in Grommash Hold after the conversations are credited.\n\nSource: Exploring the Horde walkthrough\nhttps://playermanual.com/games/world-of-warcraft/forever/leveling-quests/exploring-the-horde-skyborne/"
+    : "";
+  const turnInPoint = turnInLocation(receiver) + tourNote;
   if (progress?.readyToTurnIn) {
     out.push(`${progressLabel} · Ready to turn in. ${turnInPoint}`);
     return result();
@@ -121,12 +125,16 @@ function nextAnswer(advice) {
   const freshness = `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
-    if (!step) return { text: `${out[0]}\n\nNo next action is available from your current journal.\n\n${freshness}.`, kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
+    const expedition = advice.expedition;
+    const progress = expedition?.progress;
+    if (progress) out.push(`Turn-in confirmed · ${progress.title} (${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}).`);
+    if (!step) return { text: [...out, "No next action is available from your current journal.", `${freshness}.`].join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
     const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
     const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
     out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
+      expedition?.status === "pinned" ? "Your pinned quest takes priority." : step.choiceReason,
       `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
-    return { text: out.join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+    return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
   }
   const steps = recommendSteps(advice).filter(step => step.kind !== "zone").slice(0, 3).map(step => {
     const point = step.where && step.kind !== "turnin" ? ` · ${step.where.mapName || "Map " + step.where.mapId} ${pct(step.where.x)}, ${pct(step.where.y)}` : "";

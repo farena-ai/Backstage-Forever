@@ -4,6 +4,7 @@
 const SKYBORNE = "https://news.blizzard.com/en-us/article/24302071/wow-forever-meet-the-new-skyborne";
 const FOREVER = "https://news.blizzard.com/en-gb/article/24315820/world-of-warcraft-forever-now-live";
 const CLASSIC = "https://us.media.blizzard.com/manuals/wow/wow-classic-manual-enUS.pdf";
+const HOTFIXES = "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-november-25-2026";
 const TOPICS = [
   { aliases: ["skyborne", "windshaper", "windshapers", "high order skyborne", "zephras isle", "shen'dorei"], title: "The Skyborne", url: SKYBORNE,
     scope: "Forever race introduction", text: "The Skyborne descend from Highborne exiles who made a pact with wind elementals and built a civilization in Skywall. On Zephras Isle, their elemental patrons have disappeared. Windshaper Skyborne join the Horde and seek to restore the spirits. High Order Skyborne join the Alliance and seek the arcane legacy of Eldre'Thalas." },
@@ -54,4 +55,21 @@ function loreAnswer(question) {
   return { text, topic: "lore" };
 }
 
-module.exports = { loreAnswer };
+function fieldNoteAnswer(question, { npcFallback = false } = {}) {
+  const q = normalize(question).replace(/ in (?:world of warcraft|wow) forever$/, "");
+  let title, text, date;
+  const forgeLead = npcFallback && /^where (?:is|can i find) toron rockhoof$/.test(q);
+  if (/^(?:where (?:is|can i find) |can i use )(?:toron rockhoofs? forge(?: and anvil)?|the forge (?:at|in) summit of eternity)$/.test(q.replaceAll("'", "")) ||
+      forgeLead) {
+    title = "Toron Rockhoof’s forge";
+    text = `${forgeLead ? "His current position is unverified. " : ""}Blizzard places Toron Rockhoof’s forge and anvil in Summit of Eternity and reports repairs for blacksmithing and smelting.`;
+    date = "November 20";
+  } else if (/^(?:what changed (?:in|for)|was there a hotfix for|is there a hotfix for) (?:the quest )?dunston checks out$/.test(q)) {
+    title = "Dunston Checks Out";
+    text = "This escort takes place in the Riverglades. Blizzard’s latest note about it says Dunston Willis runs near the end of the escort.";
+    date = "November 23";
+  } else return null;
+  return { text: `**${title}**\n\n${text}\n\nSource: Blizzard Entertainment · Forever hotfix, ${date}, 2026\n${HOTFIXES}`, topic: "forever-field-note" };
+}
+
+module.exports = { loreAnswer, fieldNoteAnswer };

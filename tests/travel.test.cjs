@@ -100,9 +100,9 @@ test("missing build or a missing direction cannot supply a second option", () =>
   assert.deepEqual(roadOnly.options.map((o) => o.mode), ["road"]);
   assert.deepEqual(roadOnly.sources.map((s) => s.id), ["E2", "E3"]);
   assert.match(roadOnly.text, /matching build/);
-  const flightOnly = trip("compare travel options from tb to org");
-  assert.deepEqual(flightOnly.options.map((o) => o.mode), ["flight"]);
-  for (const result of [roadOnly, flightOnly]) {
+  const singleRoad = trip("compare travel options from stonetalon mountains to the barrens");
+  assert.deepEqual(singleRoad.options.map((o) => o.mode), ["road"]);
+  for (const result of [roadOnly, singleRoad]) {
     assert.doesNotMatch(result.text, /Compare two documented options/);
     assert.match(result.text, /No second eligible option is verified for this direction/);
   }

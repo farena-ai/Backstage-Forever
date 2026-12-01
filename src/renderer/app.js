@@ -572,6 +572,7 @@ let companionGuidanceRead = null;
 let companionCueContext = null;
 let companionCueHistory = null;
 let companionCueAnnounced = null;
+let companionWatch = null;
 
 function companionLiveTransition(history, advice) {
   const log = advice?.log;
@@ -593,6 +594,8 @@ function resetCompanionLiveCue() {
   companionCueContext = null;
   companionCueHistory = null;
   companionCueAnnounced = null;
+  companionWatch = null;
+  paintCompanionWatches();
   paintCompanionLiveCue();
 }
 
@@ -653,6 +656,15 @@ function paintCompanionLiveCue() {
   };
 }
 
+function paintCompanionWatches() {
+  const live = window.LiveLink?.status();
+  window.FieldWatch?.paint(root.querySelector("[data-companion-watches]"), {
+    profileId: state?.activeProfileId, advice: companionWatch?.advice, zone: companionWatch?.zone,
+    opportunities: true, pending: characterSelectionPending(), liveSignal: live?.signal,
+    liveProfileId: live?.liveProfileId ?? null, liveMapId: live?.frame?.position?.mapId ?? null,
+  });
+}
+
 function refreshCompanionGuidance() {
   const preview = root.querySelector("[data-companion-quest-preview]");
   const id = state?.activeProfileId;
@@ -673,13 +685,24 @@ function refreshCompanionGuidance() {
     companionCueHistory.notice = null;
   }
   paintCompanionLiveCue();
+  paintCompanionWatches();
   const questSignature = context && Array.isArray(frame.questLog) ? JSON.stringify([frame.questLog, frame.turnedIn]) : null;
   if (companionGuidanceRead?.preview === preview && companionGuidanceRead.questSignature === questSignature &&
       Date.now() - companionGuidanceRead.at < 3000) return;
   const request = companionGuidanceRead = { preview, at: Date.now(), questSignature };
-  api.levelingAdvice().then(receipt => {
-    if (companionGuidanceRead !== request || !preview.isConnected || page !== "assistant" ||
-        characterSelectionPending() || state.activeProfileId !== id || receipt?.profileId !== id) return;
+  const adviceRead = api.levelingAdvice();
+  const zoneRead = window.FieldWatch?.needsZone(id) && api.zoneBriefing ? api.zoneBriefing().catch(() => null) : null;
+  const ownsRead = () => companionGuidanceRead === request && preview.isConnected && page === "assistant" &&
+    !characterSelectionPending() && state.activeProfileId === id;
+  adviceRead.then(receipt => {
+    if (!ownsRead() || receipt?.profileId !== id) return;
+    companionWatch = { advice: receipt, zone: zoneRead ? companionWatch?.zone : null };
+    paintCompanionWatches();
+    if (zoneRead) void zoneRead.then(zone => {
+      if (!ownsRead()) return;
+      companionWatch = { advice: receipt, zone };
+      paintCompanionWatches();
+    });
     const freshFrame = companionCueFrame();
     // WoW can publish a new quest-log hash before every page of that log arrives.
     // Keep the recent baseline through that short gap, but wait for a complete log to announce a change.
@@ -691,17 +714,23 @@ function refreshCompanionGuidance() {
     }
     paintCompanionLiveCue();
     const card = preview.parentElement.querySelector("[data-companion-expedition]");
-    const stop = receipt.expedition?.next;
-    if (!stop || receipt.nextAction?.key !== stop.key) { card?.remove(); return; }
+    const expedition = receipt.expedition;
+    const pinned = expedition?.status === "pinned";
+    const stop = pinned ? receipt.nextAction : expedition?.next;
+    if ((!stop && !expedition?.progress) || expedition?.status === "paused") { card?.remove(); return; }
     const display = card || document.createElement("section");
-    const label = stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Forever reference";
-    const signature = JSON.stringify([stop.key, stop.title, label, stop.where]);
+    const label = stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
+    const progress = !CommandCenter.discoveryEnabled(id) ? expedition.progress : null;
+    const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
+    const signature = JSON.stringify([stop, label, progress, why]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";
     display.dataset.expeditionSignature = signature;
     display.className = "companion-expedition";
-    display.innerHTML = `<h3>Expedition next stop</h3><p><strong>${esc(stop.title)}</strong> · ${label}</p><button type="button">Show next stop</button>`;
-    display.querySelector("button").onclick = () => {
+    const completed = progress ? `<p class="expedition-progress"><strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : "";
+    display.innerHTML = `<h3>Expedition next stop</h3>${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button">Show next stop</button>' : ""}` : "<p>No further mapped stop in this expedition.</p>"}`;
+    const button = display.querySelector("button");
+    if (button) button.onclick = () => {
       if (state.activeProfileId !== id || characterSelectionPending() || !display.isConnected) return;
       if (WorldMapView.focusNextAction(stop, id)) root.querySelector('[data-nav="world-map"]')?.click();
     };
@@ -709,6 +738,8 @@ function refreshCompanionGuidance() {
   }).catch(() => {
     if (companionGuidanceRead === request) {
       companionCueHistory = null;
+      companionWatch = null;
+      paintCompanionWatches();
       paintCompanionLiveCue();
     }
   });
@@ -1130,7 +1161,7 @@ function characters() {
 function assistant() {
   const p = profile();
   const provider = metadata.find((item) => item.id === state.provider.id);
-  return `${PageHero.render({ art: "companion", eyebrow: "Companion", title: "Ask about WoW Forever", subtitle: "Local Forever references answer travel, quest, item and trainer questions. Your selected AI can help with broader advice." })}<div class="grid companion-grid"><section class="panel companion-conversation"><p class="corner-note" data-conversation-notice role="status">${esc(conversationNotice)}</p><div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden><span class="companion-quest-source">Live quest update</span><strong></strong><div class="button-row"><button type="button" data-companion-cue-map hidden>Show hand-in on map</button><button type="button" class="subtle" data-companion-cue-dismiss>Dismiss</button></div></section></div><div class="chatlog" id="chatlog" role="log" aria-label="Conversation" aria-live="polite">${messages.length ? messages.map((m, index) => `<div class="message ${m.role}"><div class="companion-message-heading"><span class="eyebrow">${m.role === "user" ? (m.inGame ? "You · from the game" : "You") : m.kind === "travel" ? "Forever travel reference · local" : m.kind === "npc" ? "Forever NPC reference · local" : m.kind === "intent" ? "Forever game reference · local" : m.kind === "quick" ? "Companion · offline answer" : m.lookups?.length ? "Companion · AI with local reference lookups" : "Companion · AI suggestion"}</span>${m.role === "assistant" && m.characterContext ? `<small class="companion-character-context">${esc(CharacterFreshness.answer(m.characterContext))}</small>` : ""}</div><div class="message-text ${m.role === "assistant" ? "companion-reply" : ""}">${m.kind === "travel" && m.travel ? CompanionTravel.render(m.travel,index,m.text) : m.kind === "npc" ? CompanionReply.renderNpc(m.text,m.npc,body => PlayerNavigation.disclosure("npc-source-"+index,"Source & evidence",body)) : m.role === "assistant" ? CompanionReply.render(m.text) : esc(m.text)}</div>${m.role === "assistant" && m.lookups?.length ? `<small class="lookup-trail" data-lookup-trail>Checked: ${m.lookups.map(esc).join(" · ")}</small>` : ""}</div>`).join("") : ""}</div>${!state.provider.model ? '<div class="ai-setup-hint"><span>Local NPC locations and travel need no model. Other questions need an AI connection.</span><button type="button" data-nav="connections">Configure AI connection</button></div>' : ""}<p class="companion-cost" data-companion-cost>Local NPC locations and travel send nothing to a provider. ${esc(provider?.name || state.provider.id)} · ${state.provider.id === "ollama" ? "Your local Ollama service" : state.provider.authMode === "subscription" ? "Your subscription and its plan limits" : "Cloud API · charges may apply"}. Nothing is sent until you ask.</p><form id="chat-form" class="chat-form"><label>Your question<textarea name="prompt" maxlength="12000" required placeholder="Help me prepare for my next adventure…" ${sending ? "disabled" : ""}></textarea></label><label class="check-label"><input type="checkbox" id="share-profile" ${shareCharacter ? "checked" : ""} ${sending ? "disabled" : ""}>Use my active character</label>${QuestGuide.contextMarkup()}<small data-memory-selection-summary>${Memory.summary()}</small><div class="button-row"><button class="primary" type="submit" ${sending ? "disabled" : ""}>${sending ? "Thinking…" : "Send question"}</button>${sending ? '<button type="button" data-command="stop-response">Stop response</button>' : ""}<button type="button" data-command="clear-chat">Clear conversation</button></div><div class="suggestions"><button type="button" data-prompt="What should I do next?">What should I do next?</button><button type="button" data-prompt="What is the fastest way from Orgrimmar to Thunder Bluff?">Plan a trip · local reference</button><button type="button" data-prompt="Dungeon prep for The Deadmines?">Dungeon preparation · offline</button><button type="button" data-prompt="Help me plan a relaxed 45-minute game session around a goal I will describe next.">Plan a short session</button></div>${PlayerNavigation.disclosure("voice", "Voice · optional dictation and reading", Voice.markup())}</form>${questionRecovery ? `<div class="callout" data-question-recovery role="status"><p>${esc(questionRecovery.message)}</p><button type="button" data-command="edit-question">Edit question</button></div>` : ""}${PlayerNavigation.disclosure("memory", Memory.summary(), Memory.markup())}</section><aside class="panel companion-intel">${window.FreeAI ? FreeAI.card(state.provider.id) : ""}<img class="hero-medallion" src="${portrait(p?.className)}" alt=""><h2>${esc(p?.name || "Choose your character")}</h2><p>${p ? `Level ${p.level} ${esc(p.className)} · ${esc(p.race || "Race not yet received")} · ${esc(p.faction || "Faction not yet received")}` : "Your character snapshot will bring this page to life."}</p><p data-companion-character-location></p><div class="callout brass">${esc(snapshotLabel(p))}<br>${esc(briefProfileId === p?.id ? adventureBrief?.freshness?.message : "Desktop saved data arrives after the game saves on logout.")}</div><section class="companion-quest-preview" data-companion-quest-preview></section><h3>Experience</h3><p>${esc(briefProfileId === p?.id ? adventureBrief?.progress?.message : "Experience data unavailable.")}</p>${briefProfileId === p?.id && adventureBrief?.progress?.percent != null ? `<p>${adventureBrief.progress.percent}% of this level</p>` : ""}${p?.source?.kind !== "wow-addon" || !p?.race || !p?.faction ? '<div class="callout"><p>Connect your game to receive your character’s race, faction, quests and progress. Missing details are never guessed.</p><button data-command="setup-open">Set up my companion</button></div>' : ""}<hr class="rule"><p class="corner-note">${esc(provider?.name || "Choose a provider")} · ${esc(state.provider.model || "No model selected")}<br>${state.provider.id === "ollama" ? "Uses your local Ollama service." : state.provider.authMode === "subscription" ? "Uses your subscription and its plan limits." : "Cloud API questions may cost money."} Nothing is sent until you press Send; private notes and goals stay here.</p><button data-nav="connections">Configure provider</button></aside></div>`;
+  return `${PageHero.render({ art: "companion", eyebrow: "Companion", title: "Ask about WoW Forever", subtitle: "Local Forever references answer travel, quest, item and trainer questions. Your selected AI can help with broader advice." })}<div class="grid companion-grid"><section class="panel companion-conversation"><p class="corner-note" data-conversation-notice role="status">${esc(conversationNotice)}</p><div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden><span class="companion-quest-source">Live quest update</span><strong></strong><div class="button-row"><button type="button" data-companion-cue-map hidden>Show hand-in on map</button><button type="button" class="subtle" data-companion-cue-dismiss>Dismiss</button></div></section></div><div class="chatlog" id="chatlog" role="log" aria-label="Conversation" aria-live="polite">${messages.length ? messages.map((m, index) => `<div class="message ${m.role}"><div class="companion-message-heading"><span class="eyebrow">${m.role === "user" ? (m.inGame ? "You · from the game" : "You") : m.kind === "travel" ? "Forever travel reference · local" : m.kind === "npc" ? "Forever NPC reference · local" : m.kind === "intent" ? "Forever game reference · local" : m.kind === "quick" ? "Companion · offline answer" : m.lookups?.length ? "Companion · AI with local reference lookups" : "Companion · AI suggestion"}</span>${m.role === "assistant" && m.characterContext ? `<small class="companion-character-context">${esc(CharacterFreshness.answer(m.characterContext))}</small>` : ""}</div><div class="message-text ${m.role === "assistant" ? "companion-reply" : ""}">${m.kind === "travel" && m.travel ? CompanionTravel.render(m.travel,index,m.text) : m.kind === "npc" ? CompanionReply.renderNpc(m.text,m.npc,body => PlayerNavigation.disclosure("npc-source-"+index,"Source & evidence",body)) : m.role === "assistant" ? CompanionReply.render(m.text) : esc(m.text)}</div>${m.role === "assistant" && m.lookups?.length ? `<small class="lookup-trail" data-lookup-trail>Checked: ${m.lookups.map(esc).join(" · ")}</small>` : ""}</div>`).join("") : ""}</div>${!state.provider.model ? '<div class="ai-setup-hint"><span>Local NPC locations and travel need no model. Other questions need an AI connection.</span><button type="button" data-nav="connections">Configure AI connection</button></div>' : ""}<p class="companion-cost" data-companion-cost>Local NPC locations and travel send nothing to a provider. ${esc(provider?.name || state.provider.id)} · ${state.provider.id === "ollama" ? "Your local Ollama service" : state.provider.authMode === "subscription" ? "Your subscription and its plan limits" : "Cloud API · charges may apply"}. Nothing is sent until you ask.</p><form id="chat-form" class="chat-form"><label>Your question<textarea name="prompt" maxlength="12000" required placeholder="Help me prepare for my next adventure…" ${sending ? "disabled" : ""}></textarea></label><label class="check-label"><input type="checkbox" id="share-profile" ${shareCharacter ? "checked" : ""} ${sending ? "disabled" : ""}>Use my active character</label>${QuestGuide.contextMarkup()}<small data-memory-selection-summary>${Memory.summary()}</small><div class="button-row"><button class="primary" type="submit" ${sending ? "disabled" : ""}>${sending ? "Thinking…" : "Send question"}</button>${sending ? '<button type="button" data-command="stop-response">Stop response</button>' : ""}<button type="button" data-command="clear-chat">Clear conversation</button></div><div class="suggestions"><button type="button" data-prompt="What should I do next?">What should I do next?</button><button type="button" data-prompt="What is the fastest way from Orgrimmar to Thunder Bluff?">Plan a trip · local reference</button><button type="button" data-prompt="Dungeon prep for The Deadmines?">Dungeon preparation · offline</button><button type="button" data-prompt="Help me plan a relaxed 45-minute game session around a goal I will describe next.">Plan a short session</button></div>${PlayerNavigation.disclosure("voice", "Voice · optional dictation and reading", Voice.markup())}</form>${questionRecovery ? `<div class="callout" data-question-recovery role="status"><p>${esc(questionRecovery.message)}</p><button type="button" data-command="edit-question">Edit question</button></div>` : ""}${PlayerNavigation.disclosure("memory", Memory.summary(), Memory.markup())}</section><aside class="panel companion-intel">${window.FreeAI ? FreeAI.card(state.provider.id) : ""}<img class="hero-medallion" src="${portrait(p?.className)}" alt=""><h2>${esc(p?.name || "Choose your character")}</h2><p>${p ? `Level ${p.level} ${esc(p.className)} · ${esc(p.race || "Race not yet received")} · ${esc(p.faction || "Faction not yet received")}` : "Your character snapshot will bring this page to life."}</p><p data-companion-character-location></p><div class="callout brass">${esc(snapshotLabel(p))}<br>${esc(briefProfileId === p?.id ? adventureBrief?.freshness?.message : "Desktop saved data arrives after the game saves on logout.")}</div><section class="companion-quest-preview" data-companion-quest-preview></section><div data-companion-watches></div><h3>Experience</h3><p>${esc(briefProfileId === p?.id ? adventureBrief?.progress?.message : "Experience data unavailable.")}</p>${briefProfileId === p?.id && adventureBrief?.progress?.percent != null ? `<p>${adventureBrief.progress.percent}% of this level</p>` : ""}${p?.source?.kind !== "wow-addon" || !p?.race || !p?.faction ? '<div class="callout"><p>Connect your game to receive your character’s race, faction, quests and progress. Missing details are never guessed.</p><button data-command="setup-open">Set up my companion</button></div>' : ""}<hr class="rule"><p class="corner-note">${esc(provider?.name || "Choose a provider")} · ${esc(state.provider.model || "No model selected")}<br>${state.provider.id === "ollama" ? "Uses your local Ollama service." : state.provider.authMode === "subscription" ? "Uses your subscription and its plan limits." : "Cloud API questions may cost money."} Nothing is sent until you press Send; private notes and goals stay here.</p><button data-nav="connections">Configure provider</button></aside></div>`;
 }
 const providerNotes = {
   ollama:

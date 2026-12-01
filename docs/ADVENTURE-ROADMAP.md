@@ -1,6 +1,6 @@
 # Backstage Forever next release roadmap
 
-The live expedition and five follow-on workflows shipped in 1.29.13. The next build focuses on Companion guidance that arrives as the player makes progress.
+The live expedition and five follow-on workflows shipped in 1.29.13. The 1.29.14 candidate adds Companion guidance that arrives as the player makes progress.
 
 ## Proactive Companion
 
@@ -10,6 +10,8 @@ The live expedition and five follow-on workflows shipped in 1.29.13. The next bu
 4. **Broaden Forever evidence.** Build on real questions and repeated gaps in quest hand-ins, NPC locations, and walking routes. Verify new facts against applicable Forever builds and keep source notes available on demand.
 
 For the first milestone, feed the Companion’s existing refresh with the shared leveling advice. Test live progress, initial and reconnect baselines, character switching, unknown destinations, dismissal, and typing through a live cue. Verify the cue and map action with the existing isolated Windows game-bridge fixture.
+
+The candidate includes the turn-in explanation and per-character Nearby Watches. The first evidence expansion adds two directed road itineraries, named Blizzard hotfix answers, and clearer quest hand-in wording for Exploring the Horde. Native WoW checks and wider source coverage continue after this candidate.
 
 ## Core release scope
 

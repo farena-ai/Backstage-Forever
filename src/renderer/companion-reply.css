@@ -27,3 +27,9 @@
 }
 .companion-live-cue .companion-quest-source { color: #3b6332; }
 .companion-live-cue .button-row { margin: 0; }
+.nearby-watches { margin-block: 14px; padding: 12px; border: 1px solid #aa9364; border-radius: 6px; }
+.nearby-watches summary { color: #49331d; }
+.nearby-watches ul { padding-inline-start: 18px; }
+.nearby-watches li + li { margin-block-start: 8px; }
+.expedition-progress { color: #365736; }
+.expedition-progress small { display: block; }

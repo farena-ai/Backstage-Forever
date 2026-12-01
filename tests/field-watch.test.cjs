@@ -23,6 +23,22 @@ const source = { kind: "gathered-object-loot", qualification: "qualified-histori
   referenceName: "A herb", observedOn: "2026-03-02", positions: [{ mapId: 14, x: 0.23, y: 0.45 }] };
 const material = { itemId: 991, name: "Watched material", acquisition: { sources: [source] } };
 
+test("Nearby Watches ranks eligible, dated gathering observations, and requires an opt-in", () => {
+  const contextWithResources = { ...context, opportunities: true, zone: { ...zone, gathering: [
+    { id: "ore", label: "Copper Vein", lastSeen: "2026-10-01", build: referenceBuild, eligible: false, rank: 1, needed: 25, x: .5, y: .4 },
+    { id: "herb", label: "Peacebloom", lastSeen: "2026-10-02", build: referenceBuild, eligible: true, rank: 20, needed: 1, x: .5, y: .5 },
+    { id: "unknown", label: "Undated", eligible: true, x: .4, y: .4 },
+  ] } };
+  const s = store();
+  assert.deepEqual(watch.evaluate(s.read(id), contextWithResources), []);
+  assert.equal(s.setCategory(id, "gathering", true), true);
+  const rows = watch.evaluate(s.read(id), contextWithResources);
+  assert.deepEqual(rows.map(row => row.title), ["Peacebloom", "Copper Vein"]);
+  assert.equal(rows[0].observedAt, "2026-10-02");
+  assert.equal(rows[0].map, undefined);
+  assert.deepEqual(watch.evaluate(s.read(id), { ...contextWithResources, zone: { ...contextWithResources.zone, mapId: 9 } }), []);
+});
+
 function store() {
   const storage = new Map();
   return watch.createStore({
@@ -39,7 +55,7 @@ test("Field Watch is opt-in and settings belong to the chosen character", () => 
   assert.deepEqual(watch.evaluate(s.read(id), context), []);
   assert.equal(s.setCategory(id, "quests", true), true);
   assert.deepEqual(watch.evaluate(s.read(id), context).map(row => row.key), ["quest:27"]);
-  assert.deepEqual(s.read("character-b"), { quests: false, trainers: false, materials: [] });
+  assert.deepEqual(s.read("character-b"), { quests: false, trainers: false, gathering: false, materials: [] });
   assert.equal(s.setCategory(id, "quests", false), true);
   assert.deepEqual(watch.evaluate(s.read(id), context), []);
 });

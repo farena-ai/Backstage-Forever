@@ -29,6 +29,9 @@ test("a live objective advances to its exact hand-in and then to the next quest"
   assert.deepEqual(turn.completed.map(stop => stop.key), ["quest:1"]);
   const next = update(session, journal({ active: [active(2)], liveCompleted: [1] }));
   assert.equal(next.next.key, "quest:2");
+  assert.equal(next.progress.questId, 1);
+  assert.equal(next.progress.source, "live");
+  assert.equal(next.next.choice, "same-zone");
   assert.deepEqual(next.completed.map(stop => stop.key), ["quest:1", "hand-in:1"]);
   assert.equal(isNextQuestion("What is my next stop?"), true);
   assert.equal(isNextQuestion("What’s my next expedition stop?"), true);
@@ -36,6 +39,19 @@ test("a live objective advances to its exact hand-in and then to the next quest"
   const reply = quickAnswer("What is my next stop?", { advise: () => ({ ...initial, nextAction: next.next }) });
   assert.match(reply.text, /Quest 2/);
   assert.match(reply.text, /expedition/i);
+  assert.equal(isNextQuestion("Why did my expedition change?"), true);
+  const explained = quickAnswer("Why did my expedition change?", { advise: () => ({ ...initial, nextAction: next.next, expedition: next }) });
+  assert.match(explained.text, /Turn-in confirmed.*Quest 1.*Live turn-in.*Quest 2.*zone used for your route/s);
+});
+
+test("a saved turn-in explains a replan, and staying on course or pinning has its own reason", () => {
+  const initial = journal({ live: false, active: [active(2)], ready: [ready(1)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  assert.equal(update(session, initial).next.key, "hand-in:1");
+  const updated = journal({ live: false, active: [active(2)], completed: [1], save: started + 100 });
+  assert.equal(update(session, updated).progress.source, "saved");
+  assert.equal(update(session, updated).next.choice, "same-zone");
+  assert.equal(update(session, updated, { pinnedQuest: 2 }).next.choice, "pinned");
 });
 
 test("saved fallback and missing quests cannot award completion, and a live zone change reranks", () => {
@@ -109,4 +125,19 @@ test("the shared planner retires a confirmed trainer stop even when the advisor 
   assert.equal(completed.expedition.status, "complete");
   assert.equal(completed.nextAction, null);
   assert.equal(completed.recommendations.length, 0);
+});
+
+test("an explicit unmapped pin stays visible even when the expedition has no mapped stop", () => {
+  const advice = journal({ active: [] });
+  const session = startExpedition(advice, { minutes: 15 });
+  const pin = { key: "quest:4", kind: "objective", questId: 4, where: null };
+  const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
+  const host = { stepOptions: () => ({ pinnedQuest: 4 }), currentLoop: () => null, loopOwner: () => "fixture",
+    expeditions: new Map([["Alpha", { owner: "fixture", session }]]),
+    planNextAction: () => ({ recommendations: [pin], nextAction: pin }), updateExpedition };
+  vm.runInNewContext(source.slice(source.indexOf("  function adviceWithNextAction("), source.indexOf("  function suggestedStep(")), host);
+  const result = host.adviceWithNextAction("Alpha", advice);
+  assert.equal(result.expedition.status, "pinned");
+  assert.equal(result.expedition.next, null);
+  assert.equal(result.nextAction, pin);
 });
