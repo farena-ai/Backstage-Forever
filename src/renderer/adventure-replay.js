@@ -88,7 +88,13 @@ window.AdventureReplay = (() => {
       const selected = button.dataset.replayAction;
       if (selected === "map") {
         const row = rows[session.index];
-        if (row.point && WorldMapView.focus({ ...row.point, label: ZoneArt.nameFor(row.mapId) || "Recorded stop", goal: { title: "Your recorded stop", steps: ["This point came from your saved trail."] } })) {
+        if (row.point && WorldMapView.focus({
+          ...row.point,
+          kind: "recorded-trail",
+          label: ZoneArt.nameFor(row.mapId) || "Recorded stop",
+          source: "Your saved trail",
+          goal: { title: "Your recorded stop" },
+        })) {
           stop();
           document.querySelector('[data-nav="world-map"]')?.click();
         }

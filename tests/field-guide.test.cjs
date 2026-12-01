@@ -22,6 +22,15 @@ test("field guide qualifies the saved hand-in and leaves unknown requests local"
   assert.equal(fieldGuideAnswer("write code for me", { advice }).kind, "unavailable");
 });
 
+test("field guide uses the tracked quest rather than an unrelated ready hand-in", () => {
+  const tracked = { ...advice, log: { ...advice.log, active: [{ id: 845, title: "Other Quest" }], trackedQuestId: 845 } };
+  const question = "Who do I turn my tracked quest in to?";
+  const answer = fieldGuideAnswer(question, { advice: tracked });
+  assert.equal(answer.questId, 845);
+  assert.match(answer.text, /Other Quest still has objectives/);
+  assert.equal(fieldGuideAnswer(question, { advice: { ...tracked, log: { ...tracked.log, trackedQuestId: null } } }).kind, "unavailable");
+});
+
 test("a documented walking itinerary offers the destination zone without inventing a coordinate", () => {
   const travelReference = require("../data/forever-travel/pack.json");
   const answer = fieldGuideAnswer("From Thunder Bluff to Stonetalon Mountains on foot", { travelReference, profile: { faction: "Horde" } });

@@ -280,6 +280,7 @@ window.WorldMapView = (() => {
     if (k === "rare") { fillShape(g, poly(g, x, y, r * 1.15, 8, Math.PI / 8), COLORS.rare, x, y, r); skull(g, x, y + r * 0.05, r * 0.95); return; }
     if (k === "chest") { chest(g, x, y, r * 0.8); return; }
     if (k === "mailbox") { letter(g, x, y, r * 0.8); return; }
+    if (k === "recorded-trail") { star(g, x, y, r * 0.85); return; }
     if (k === "town") return;
     if (k === "objective-area") { const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.2); gr.addColorStop(0, "rgba(242,210,27,0.85)"); gr.addColorStop(1, "rgba(242,210,27,0.1)"); g.beginPath(); g.arc(x, y, r * 1.2, 0, 7); g.fillStyle = gr; g.fill(); g.setLineDash([3, 2]); g.strokeStyle = "#6b4a10"; g.lineWidth = 1.3; g.stroke(); g.setLineDash([]); return; }
     if (k === "instance") { const gr = g.createRadialGradient(x, y, 2, x, y, r * 1.7); gr.addColorStop(0, "#f3d9ff"); gr.addColorStop(0.5, "#8a3fd1"); gr.addColorStop(1, "rgba(60,10,90,0)"); g.beginPath(); g.arc(x, y, r * 1.7, 0, 7); g.fillStyle = gr; g.fill(); g.strokeStyle = "#2a0d3d"; g.lineWidth = 2; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x, y, r * 0.4 + i * r * 0.38, i, i + 4.2); g.stroke(); } return; }

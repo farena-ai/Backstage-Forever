@@ -459,6 +459,9 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await replay.getByRole("button", { name: "Open saved stop on World Map" }).click();
     await page.locator("[data-world-map]").waitFor();
     await page.waitForFunction(() => WorldMapView._state().focused?.pin?.x === .54);
+    const replayPin = await page.evaluate(() => WorldMapView._state().focused.pin);
+    assert.equal(replayPin.kind, "recorded-trail");
+    assert.equal(replayPin.source, "Your saved trail");
     console.log("Roadmap surfaces passed Legacy assignment, field guide owner guard, resource source labels and replay resume");
     await navigate(page, "now");
 

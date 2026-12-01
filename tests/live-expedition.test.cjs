@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const { recommendSteps } = require("../src/core/next-step.cjs");
 const { quickAnswer, isNextQuestion } = require("../src/core/quick-answers.cjs");
 const { startExpedition, updateExpedition, repairStop } = require("../src/core/live-expedition.cjs");
@@ -89,4 +91,22 @@ test("repair visits use a same-map historical nonhostile record and explicit con
   const marked = update(session, initial, { repair, confirm: repair.key });
   assert.equal(marked.next, null);
   assert.equal(marked.completed.length, 1);
+});
+
+test("the shared planner retires a confirmed trainer stop even when the advisor still recommends it", () => {
+  const advice = journal({ active: [] });
+  const session = startExpedition(advice, { minutes: 15 });
+  const training = { key: "training:12", kind: "training", title: "Visit the trainer", where: point(1413) };
+  const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
+  const host = {
+    stepOptions: () => ({}), currentLoop: () => null, loopOwner: () => "fixture",
+    expeditions: new Map([["Alpha", { owner: "fixture", session }]]),
+    planNextAction: () => ({ recommendations: [training], nextAction: training }), updateExpedition,
+  };
+  vm.runInNewContext(source.slice(source.indexOf("  function adviceWithNextAction("), source.indexOf("  function suggestedStep(")), host);
+  assert.equal(host.adviceWithNextAction("Alpha", advice).nextAction.key, training.key);
+  const completed = host.adviceWithNextAction("Alpha", advice, training.key);
+  assert.equal(completed.expedition.status, "complete");
+  assert.equal(completed.nextAction, null);
+  assert.equal(completed.recommendations.length, 0);
 });

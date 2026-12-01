@@ -18,8 +18,14 @@ function fieldGuideAnswer(question, { advice, profile, travelReference } = {}) {
   if (isQuestProgressQuestion(question)) {
     const { log } = advice || {};
     const ready = log?.ready || [], active = log?.active || [];
-    const matches = [...ready, ...active].filter(q => normalize(q.title) && ` ${text} `.includes(` ${normalize(q.title)} `));
-    const quest = matches.length === 1 ? matches[0] : !matches.length && /\b(?:my|this|current|tracked) quest\b/.test(text) && ready.length === 1 ? ready[0] : null;
+    const entries = [...ready, ...active];
+    const matches = entries.filter(q => normalize(q.title) && ` ${text} `.includes(` ${normalize(q.title)} `));
+    let quest = matches.length === 1 ? matches[0] : null;
+    if (!matches.length && /\b(?:my|this|current|tracked) quest\b/.test(text)) {
+      const tracked = log.live && log.trackedQuestId;
+      if (tracked) quest = entries.find(q => q.id === tracked);
+      else if (entries.length === 1 && !/\btracked quest\b/.test(text)) quest = ready[0];
+    }
     if (!quest) return absent("Say the quest's full name as it appears in your log.");
     const point = quest.turnIn;
     const qualified = point && ["verified-turn-in", "game-waypoint"].includes(point.evidence);
