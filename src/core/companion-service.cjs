@@ -6,7 +6,7 @@ const {ConversationSession}=require('./companion-conversation.cjs');
 const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
 const {createCompanionTools}=require('./companion-tools.cjs');
-const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer}=require('./quick-answers.cjs');
+const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
 const {isBoardingQuestion}=require('./travel.cjs');
 const {loreAnswer,fieldNoteAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
@@ -105,6 +105,8 @@ class CompanionService {
       if(!talentFirst && !needsSynthesis.test(input.prompt)){
         const lore=fieldNoteAnswer(input.prompt)||loreAnswer(input.prompt);
         if(lore)return finishQuick(lore,{kind:'none'});
+        const pickup=questStartAnswer(input.prompt,{index:options.knowledge||this.knowledge.bundled,profile:input.shareProfile?profile:undefined});
+        if(pickup)return finishPrivateQuick(pickup.text,pickup.topic,prepared.meta);
         if(isQuestProgressQuestion(input.prompt)){
           const answer=questAnswer(input.prompt,{tools:toolsFor(liveFrame),live:liveFrame});
           if(answer)return finishQuick(answer,localEvidence(answer.usedLive));

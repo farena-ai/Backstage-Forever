@@ -27,6 +27,11 @@ const SKYBORNE_CLASSES = new RegExp(`^(?:what|which) classes can (?:the )?${SKYB
 const SKYBORNE_CLASS = new RegExp(`^can (?:a |an |the )?${SKYBORNE_RACE} (?:be|become|play) (?:a |an )?${CLASS}$`);
 const SHARED_CLASSES = ["Druid", "Hunter", "Rogue", "Warrior"];
 const SKYBORNE_SCOPE = "Forever race introduction";
+const RIDING_QUESTS = [
+  { title: "Justice and Retribution", who: "Forsaken Paladins", recovery: "Speak to Danitha Morr at Bandarion Keep" },
+  { title: "Judgment and Redemption", who: "Human and Dwarf Paladins", recovery: "Speak to Lord Grayson Shadowbreaker in the Stormwind Cathedral" },
+  { title: "Dreadsteed of Xoroth", who: "Warlocks", recovery: "Horde Warlocks can speak to Zevrost at the Cleft of Shadow in Orgrimmar. Alliance Warlocks can speak to Ursula Deline at the Slaughtered Lamb in Stormwind" },
+];
 
 function skyborneClasses(question) {
   const match = SKYBORNE_CLASSES.exec(question) || SKYBORNE_CLASS.exec(question);
@@ -68,7 +73,15 @@ function fieldNoteAnswer(question, { npcFallback = false } = {}) {
     title = "Dunston Checks Out";
     text = "This escort takes place in the Riverglades. Blizzard’s latest note about it says Dunston Willis runs near the end of the escort.";
     date = "November 23";
-  } else return null;
+  } else {
+    if (!/\b(?:journeyman riding|riding skill|riding training)\b/.test(q)) return null;
+    const quests = RIDING_QUESTS.filter(quest => ` ${q} `.includes(` ${normalize(quest.title)} `));
+    if (quests.length !== 1) return null;
+    const quest = quests[0];
+    title = quest.title;
+    text = `${quest.who} should learn Journeyman Riding when they complete this quest. If you already completed it and are missing the skill, use the free dialogue option. ${quest.recovery}.`;
+    date = "November 25";
+  }
   return { text: `**${title}**\n\n${text}\n\nSource: Blizzard Entertainment · Forever hotfix, ${date}, 2026\n${HOTFIXES}`, topic: "forever-field-note" };
 }
 

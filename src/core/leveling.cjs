@@ -201,19 +201,26 @@ class LevelingAdvisor {
   log(p) {
     const pack = this.knowledge?.bundled?.pack || null;
     const compatible = require("./build-compat.cjs").usable(pack?.build, p.clientBuild);
-    const spot = (ref) => { const n = ref && pack?.npcs?.[`${ref.kind}:${ref.id}`]; const pos = n?.positions?.[0]; return n ? { name: n.name, npcId: n.id, mapId: pos?.mapId ?? null, mapName: pos ? mapName(pos.mapId) : null, x: pos?.x ?? null, y: pos?.y ?? null } : null; };
+    const spot = (ref) => {
+      const npc = ref && pack?.npcs?.[`${ref.kind}:${ref.id}`];
+      if (!npc) return null;
+      const first = npc.positions?.[0];
+      const clustered = first && npc.positions.every(point => point.mapId === first.mapId && Math.hypot(point.x - first.x, point.y - first.y) <= .02);
+      return { name: npc.name, npcId: npc.id, mapId: clustered ? first.mapId : null, mapName: clustered ? mapName(first.mapId) : null,
+        x: clustered ? first.x : null, y: clustered ? first.y : null };
+    };
     const ready = [], active = [];
     for (const q of p.quests || []) {
       const rec = pack?.quests?.[q.id] || null;
       const waypoint = q.destination && this.knowledge?.bundled?.resolveWaypoint?.(p, q.id, q.complete ? "t" : "o");
       const game = waypoint?.source === "game" && waypoint.destination;
       const recorded = rec?.turnIns?.length === 1 ? spot(rec.turnIns[0]) : null;
-      const receiver = recorded && { ...recorded, evidence: compatible ? "verified-turn-in" : "reference" };
+      const receiver = recorded && { ...recorded, evidence: compatible && recorded.mapId !== null ? "verified-turn-in" : "reference" };
       // Without a recorded hand-in NPC, quests usually go back to whoever gave them.
       if (q.complete) {
         const g = !rec?.turnIns?.length && (rec?.givers || []).map(spot).find((target) => Number.isFinite(target?.x));
-        const differentMap = game && recorded?.mapId != null && recorded.mapId !== game.mapId;
-        const gameReceiver = differentMap ? { referenceReceiver: recorded.name, referenceZone: recorded.mapName } : recorded;
+        const uncertainReceiver = game && recorded && recorded.mapId !== game.mapId;
+        const gameReceiver = uncertainReceiver ? { referenceReceiver: recorded.name, referenceZone: recorded.mapName } : recorded;
         const turnIn = game ? { ...gameReceiver, ...game, mapName: mapName(game.mapId), evidence: "game-waypoint" } : receiver || (g ? { ...g, guess: true, evidence: "likely-quest-giver" } : null);
         ready.push({ id: q.id, title: q.title, level: rec?.level ?? null, turnIn });
       }

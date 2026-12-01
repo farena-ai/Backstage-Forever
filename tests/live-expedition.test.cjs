@@ -116,10 +116,10 @@ test("the shared planner retires a confirmed trainer stop even when the advisor 
   const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
   const host = {
     stepOptions: () => ({}), currentLoop: () => null, loopOwner: () => "fixture",
-    expeditions: new Map([["Alpha", { owner: "fixture", session }]]),
-    planNextAction: () => ({ recommendations: [training], nextAction: training }), updateExpedition,
+    expeditions: Object.assign(new Map([["Alpha", { owner: "fixture", session }]]), { checkpoint() {} }),
+    planNextAction: () => ({ recommendations: [training], nextAction: training }), updateExpedition, structuredClone,
   };
-  vm.runInNewContext(source.slice(source.indexOf("  function adviceWithNextAction("), source.indexOf("  function suggestedStep(")), host);
+  vm.runInNewContext(source.slice(source.indexOf("  function planExpedition("), source.indexOf("  function suggestedStep(")), host);
   assert.equal(host.adviceWithNextAction("Alpha", advice).nextAction.key, training.key);
   const completed = host.adviceWithNextAction("Alpha", advice, training.key);
   assert.equal(completed.expedition.status, "complete");
@@ -133,9 +133,9 @@ test("an explicit unmapped pin stays visible even when the expedition has no map
   const pin = { key: "quest:4", kind: "objective", questId: 4, where: null };
   const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
   const host = { stepOptions: () => ({ pinnedQuest: 4 }), currentLoop: () => null, loopOwner: () => "fixture",
-    expeditions: new Map([["Alpha", { owner: "fixture", session }]]),
+    expeditions: Object.assign(new Map([["Alpha", { owner: "fixture", session }]]), { checkpoint() {} }),
     planNextAction: () => ({ recommendations: [pin], nextAction: pin }), updateExpedition };
-  vm.runInNewContext(source.slice(source.indexOf("  function adviceWithNextAction("), source.indexOf("  function suggestedStep(")), host);
+  vm.runInNewContext(source.slice(source.indexOf("  function planExpedition("), source.indexOf("  function suggestedStep(")), host);
   const result = host.adviceWithNextAction("Alpha", advice);
   assert.equal(result.expedition.status, "pinned");
   assert.equal(result.expedition.next, null);

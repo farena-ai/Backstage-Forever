@@ -33,6 +33,52 @@ function questQuery(text) {
 }
 function lines(title, items) { return items.length ? `${title}\n${items.map((t) => `• ${t}`).join("\n")}` : ""; }
 
+const QUEST_START = /^(?:where (?:do|can|should) i (?:pick up|start|accept)|who (?:gives|starts|offers)|(?:where|who) is the quest giver for) (.+)$/i;
+
+function questStartAnswer(question, { index, profile = {} }) {
+  const prompt = question.trim().replace(/[?!.]+$/, "").replace(/ in (?:world of warcraft|wow) forever$/i, "");
+  const match = QUEST_START.exec(prompt);
+  if (!match) return null;
+  const rawTitle = match[1];
+  const explicit = /quest giver for/i.test(prompt.slice(0, -rawTitle.length)) || /^(?:(?:the )?quest\b|#\d)/i.test(rawTitle);
+  const title = rawTitle.replace(/^(?:the )?quest\s+(?=\S)/i, "").replace(/^["“](.+)["”]$/, "$1").trim();
+  const idMatch = /^#?(\d{1,10})$/.exec(title);
+  const query = idMatch ? String(Number(idMatch[1])) : title;
+  const reply = (text, topic = "quest-start") => ({ text, topic });
+  if (/^(?:this|my|the|a) quest$/i.test(rawTitle))
+    return reply("Which quest are you looking for? Tell me its title or quest ID.", "quest-clarify");
+  if (!index?.pack || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query))
+    return explicit ? reply("The local quest reference cannot check that request. Try the quest title or numeric quest ID.") : null;
+  const { pack } = index;
+  const covered = !profile.clientBuild || profile.clientBuild === pack.build || pack.builds?.some(b => b.build === profile.clientBuild);
+  const rows = index.search(query, { ...profile, clientBuild: undefined }, { includeReferenceOnly: true, exactTitle: true })
+    .filter(row => !idMatch || row.id === Number(query));
+  if (!rows.length) return explicit ? reply(`I found no quest matching “${title}” in the local Forever reference. Check the title or quest ID in your quest log.`) : null;
+  if (!covered) return reply(`I don't have quest-giver observations for your Forever build ${profile.clientBuild}.`);
+  if (rows.length > 1)
+    return reply(`${lines("I found several quests with that title.", rows.slice(0, 5).map(row => `#${row.id} · ${row.title}${row.level ? ` (level ${row.level})` : ""}`))}\nTell me the quest ID to check its giver.`, "quest-choices");
+  const d = index.details(profile, rows[0].id);
+  if (!d.record) return reply(`The Forever reference has no quest-giver record for #${rows[0].id}.`);
+  if (d.status === "conflict") return reply(`The saved quest title for #${rows[0].id} differs from the English Forever reference. Check the quest title in game before using the reference.`);
+  const heading = `**${d.record.title}** (#${d.record.id})`;
+  const faction = profile.faction;
+  const sources = d.provenance;
+  const merged = pack.builds?.length > 1;
+  const source = `Source: Efficient Games, CC BY 4.0 · ${merged ? `Forever observations across ${pack.builds.length} builds, compiled` : `Forever build ${sources.build}, observed`} through ${sources.observedThrough}\n${merged ? sources.url.slice(0, sources.url.lastIndexOf("/")) : sources.url}`;
+  if (faction && d.record.sides?.length === 1 && d.record.sides[0].toLowerCase() !== faction.toLowerCase())
+    return reply(`${heading}\n\nThe recorded quest is for ${d.record.sides[0]}. Pickup for your ${faction} character is unverified.\n\n${source}`);
+  const { placeLabel } = require("./companion-intents.cjs");
+  const describe = ({ name, kind, id, lastSeen, positions = [] }) => {
+    const locations = positions.filter((point, i) => positions.findIndex(p => p.mapId === point.mapId) === i).slice(0, 2)
+      .map(p => `${placeLabel(p) || `map #${p.mapId}`} around ${pct(p.x)}, ${pct(p.y)}`);
+    return `${name || `${kind === "object" ? "Object" : "NPC"} #${id}`} · ${locations.join(" or ") || "location unknown"}${lastSeen ? ` · last recorded ${lastSeen}` : ""}`;
+  };
+  const givers = d.givers.filter(giver => !faction || !giver.side || giver.side.toLowerCase() === faction.toLowerCase());
+  const where = givers.length ? lines("Recorded quest giver", givers.slice(0, 3).map(describe))
+    : "The recorded giver is unknown for this quest.";
+  return reply(`${heading}\n\n${where}\n\n${source}`);
+}
+
 function turnInLocation(receiver) {
   if (!receiver) return "The turn-in NPC is missing from the Forever reference.";
   const location = receiver.locations?.[0];
@@ -237,4 +283,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isQuestProgressQuestion, questAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

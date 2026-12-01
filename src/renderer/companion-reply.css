@@ -27,6 +27,9 @@
 }
 .companion-live-cue .companion-quest-source { color: #3b6332; }
 .companion-live-cue .button-row { margin: 0; }
+.companion-live-cue [data-companion-cue-destination]:empty { display: none; }
+.companion-live-cue [data-companion-cue-errands] ol { padding-inline-start: 22px; margin-block: 8px 0; }
+.companion-live-cue [data-companion-cue-errands] small { display: block; margin-block: 3px 8px; }
 .nearby-watches { margin-block: 14px; padding: 12px; border: 1px solid #aa9364; border-radius: 6px; }
 .nearby-watches summary { color: #49331d; }
 .nearby-watches ul { padding-inline-start: 18px; }

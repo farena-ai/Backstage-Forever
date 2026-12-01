@@ -72,6 +72,18 @@ test("a game hand-in waypoint in another zone does not claim the reference NPC i
   assert.equal(step.turnIn, "The Forever reference lists Muln Earthfury in Mulgore.");
 });
 
+test("distant observations of the same receiver cannot produce an exact hand-in pin", () => {
+  const { nextStep } = require("../src/core/next-step.cjs");
+  const q = pack.quests[97540];
+  const profile = { level: 55, clientBuild: pack.build, faction: "Horde", location: { mapId: 1446, x: .28, y: .64 },
+    quests: [{ id: q.id, title: q.title, complete: true, objectives: [] }] };
+  const log = advisor(profile).advise();
+  const step = nextStep(log);
+  assert.equal(step.destination, "Tooga");
+  assert.equal(step.where, null);
+  assert.match(step.detail, /location not recorded/);
+});
+
 test("recorded objectives require a matching objective and game waypoints stay in their quest phase", () => {
   const { KnowledgeIndex } = require("../src/core/knowledge.cjs");
   const profile = { id: "A", level: 6, faction: "Alliance", captureVersion: "1.29.3", clientBuild: pack.build,

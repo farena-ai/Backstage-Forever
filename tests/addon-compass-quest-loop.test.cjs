@@ -65,6 +65,41 @@ flush();assert(has('1 remaining'));click('TrackedWaypoint')();assert(#marks==1 a
 old=click('TrackedWaypoint');map=1428;event('ZONE_CHANGED_NEW_AREA');map=1429;event('ZONE_CHANGED_NEW_AREA');old();assert(#marks==1)
 remaining=0;event('QUEST_LOG_UPDATE');flush();assert(has('Ready to hand in') and not has('2 remaining'))
 `));
+test('compact Compass opens bounded live objective details without a waypoint',()=>replay(String.raw`
+BackstageForeverHUDSettings={collapsed=true}
+C_QuestLog.GetNextWaypoint=function() return nil end
+C_QuestLog.GetQuestObjectives=function(id)
+ if id~=1 then return {} end
+ return {
+  {text='Already done',finished=true},
+  {text='Pelts',numRequired=3,numFulfilled=3-remaining,finished=false},
+  {text='Speak to a guard',finished=false},
+  {text='Find the ledger',finished=false},
+  {text='Find the chest',finished=false},
+ }
+end
+event('PLAYER_LOGIN')
+assert(has('2 remaining') and not has('Speak to a guard') and not frames.BackstageForeverCompassTrackedWaypoint.visible)
+click('TrackedDetails')()
+assert(has('Speak to a guard') and has('Find the ledger') and has('1 more objective') and not has('Already done'))
+assert(has('A destination on this map is not verified.') and #marks==0)
+remaining=1;event('QUEST_LOG_UPDATE');flush()
+assert(has('1 remaining') and has('Find the ledger'))
+click('TrackedDetails')()
+assert(has('1 remaining') and not has('Find the ledger'))
+`));
+test('tracked details stay scoped to the displayed quest and retire across combat and watch changes',()=>replay(String.raw`
+event('PLAYER_LOGIN');local old=click('TrackedDetails')
+combat=true;event('PLAYER_REGEN_DISABLED');old();assert(not frames.BackstageForeverCompassTrackedDetails.visible)
+combat=false;event('PLAYER_REGEN_ENABLED');old();assert(not has('A destination on this map is not verified.'))
+C_QuestLog.GetNextWaypoint=function()return nil end
+event('QUEST_LOG_UPDATE');flush();click('TrackedDetails')()
+assert(has('A destination on this map is not verified.'))
+old=click('TrackedDetails');watch=2;event('QUEST_WATCH_LIST_CHANGED')
+old();assert(has('Hand in here') and not has('A destination on this map is not verified.'))
+watch=1;event('QUEST_WATCH_LIST_CHANGED')
+assert(has('Gather pelts') and not has('A destination on this map is not verified.'))
+`));
 test('blocker explanation and review are independent of tracker and detour gates',()=>replay(String.raw`
 gates.questTracker=false;gates.questDetours=false;event('PLAYER_LOGIN')
 assert(watchReads==0 and readyReads==0 and not has('2 remaining'))
@@ -104,6 +139,7 @@ assert(has('Tracked quest: Gather pelts') and not has('Tracked quest: Hand in he
 test('objectives complete without explicit readiness cannot qualify a hand-in',()=>replay(String.raw`
 watch=2;ready=nil;event('PLAYER_LOGIN');BackstageForeverRouteCommand('route guide')
 assert(has('readiness is not verified') and not frames.BackstageForeverCompassTrackedWaypoint.visible and not frames.BackstageForeverCompassTakeDetour.visible)
+assert(not frames.BackstageForeverCompassTrackedDetails.visible)
 slash('compass review');assert(not has('Before you leave:'))
 ready=true;event('QUEST_LOG_UPDATE');flush();local take=click('TakeDetour');ready=false;take();assert(not has('Detour:') and #marks==0)
 `));
@@ -174,6 +210,7 @@ old();assert(#marks==0);click('TakeDetour')();click('Waypoint')();assert(#marks=
 
 test('verified dense finished and truly empty objectives both allow a hand-in',()=>replay(String.raw`
 watch=2;event('PLAYER_LOGIN');assert(has('Ready to hand in'))
+click('TrackedDetails')();assert(has('Destination verified on this map.') and #marks==0)
 click('TrackedWaypoint')();assert(#marks==1 and marks[1].x==.35)
 local original=C_QuestLog.GetQuestObjectives
 C_QuestLog.GetQuestObjectives=function(id)

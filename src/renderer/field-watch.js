@@ -279,5 +279,6 @@
   }
 
   root.FieldWatch = { slot, paint, materialControl, bindWorkshop, remove: store.remove,
+    watchesGathering: id => store.read(id).gathering,
     needsZone: id => { const settings = store.read(id); return settings.trainers || settings.gathering || settings.materials.length > 0; } };
 })(globalThis);

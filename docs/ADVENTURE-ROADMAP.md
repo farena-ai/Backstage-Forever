@@ -13,6 +13,16 @@ For the first milestone, feed the Companion’s existing refresh with the shared
 
 The candidate includes the turn-in explanation and per-character Nearby Watches. The first evidence expansion adds two directed road itineraries, named Blizzard hotfix answers, and clearer quest hand-in wording for Exploring the Horde. Native WoW checks and wider source coverage continue after this candidate.
 
+### Automatic guidance release plan
+
+| Milestone | Behavior and verification |
+| --- | --- |
+| Timely suggestion | One shared next step on Now, World Map and Companion. A newly ready quest or a newly nearby verified hand-in can raise the cue. Verify quiet login, multipart logs, combat, character switching, dismissals and the exact map target. |
+| Session recovery | Restore an unfinished expedition for its recorded character within its original session. Rebuild directions from current evidence and honor explicit pins. Exercise restart, outdated saves, expiration and profile deletion. |
+| Nearby errands | Group other confirmed turn-ins, a relevant trainer and opted-in historical material leads near the shared stop. Keep the group in one zone, cap its length and state evidence and availability. Test mismatched zones and skill limits. |
+| Compass in WoW | Use existing supported addon APIs to highlight a current quest action and reveal its evidence or details. Verify combat, visibility, explicit control and unknown destinations in Lua. |
+| Forever evidence | Use reviewed Forever records and observed player questions to improve hand-ins, NPC locations and travel. Exercise ambiguity, different builds and gaps in the offline fixtures. |
+
 ## Core release scope
 
 | Track | Deliverables and acceptance |
