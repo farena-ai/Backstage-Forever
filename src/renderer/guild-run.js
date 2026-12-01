@@ -11,7 +11,7 @@ window.GuildRun = (() => {
   };
   const outcomes = {
     imported: "New run. Adding it starts a private, unchecked prep list.",
-    updated: "Newer revision. Only checks for unchanged prep actions carry forward.",
+    updated: "Newer revision. Checks for unchanged prep actions carry forward. Confirm readiness again after reviewing the changes.",
     duplicate: "This revision is already saved.",
     stale: "A newer revision is already saved. This copy cannot replace it.",
     conflict: "This copy conflicts with the saved run. Nothing will be replaced.",
@@ -119,10 +119,30 @@ window.GuildRun = (() => {
       ${hasFacts ? `<div class="guild-run-grid">${Object.entries(debriefFields).map(([name, [label]]) => facts[name].length ? `<section><h4>${label}</h4><ul>${facts[name].map(line => `<li>${e(line)}</li>`).join("")}</ul></section>` : "").join("")}</div>` : "<p>No confirmed facts recorded.</p>"}
       ${facts.privateNote ? `<h4>Private officer note</h4><p class="guild-run-private-note">${e(facts.privateNote)}</p>` : ""}`;
   }
+  function expedition({ pack, participation }) {
+    const role = participation?.role;
+    const duties = pack.duties.filter(duty => duty.role === "all" || duty.role === role);
+    return `<fieldset ${busy ? "disabled" : ""}><legend>Your expedition prep</legend>
+      <p>Your role and readiness stay on this installation. Update the organizer yourself if you want to share them.</p>
+      <label for="guild-expedition-role">Your expedition role</label>
+      <select id="guild-expedition-role" ${control("participation-role")} data-expedition-role>
+        <option value="">No role</option>${Object.entries(boardRoles).map(([value, label]) =>
+          `<option value="${value}"${role === value ? " selected" : ""}>${label}</option>`).join("")}
+      </select>
+      <p>${role ? participation.ready ? "Ready for this revision" : "Readiness not confirmed" : "No role selected"}</p>
+      <button type="button" ${control("participationReady")} data-guild-action="participationReady" ${role ? "" : "disabled"}>${participation?.ready ? "Clear ready status" : "Mark ready"}</button>
+      <section aria-labelledby="guild-expedition-duties"><h4 id="guild-expedition-duties">Your role duties</h4>
+        ${duties.length ? `<ul>${duties.map(duty => `<li>${e(duty.text)}</li>`).join("")}</ul>` : "<p>No duties listed for this choice.</p>"}
+      </section>
+    </fieldset>`;
+  }
   function member(value) {
     const { pack, completedPrepIds } = value;
-    return `${heading("Received run on this installation")}${textPreview(value)}
+    return `${heading("Received run on this installation")}
+      <p>${e(pack.title)} · Revision ${pack.revision}</p>
+      ${pack.status === "scheduled" ? expedition(value) : ""}
       ${pack.status === "scheduled" && pack.prep.length ? `<fieldset><legend>Private prep checklist</legend><p>Checks stay on this installation. They are not shared or sent to the organizer.</p>${pack.prep.map(p => `<label class="guild-run-check"><input type="checkbox" ${control("check-" + e(p.id))} data-guild-check="${e(p.id)}" ${completedPrepIds.includes(p.id) ? "checked" : ""} ${busy ? "disabled" : ""}><span>${e(p.text)}</span></label>`).join("")}</fieldset>` : ""}
+      ${textPreview(value)}
       ${actions(button("close", "Close run panel"))}`;
   }
   const blankDecision = (corrects = null) => ({ corrects, by: "", decision: "", reason: "" });
@@ -368,6 +388,22 @@ window.GuildRun = (() => {
           focus = null;
           break;
         }
+        case "participationRole": case "participationReady": {
+          if (panel?.kind !== "member") break;
+          const { pack, participation } = panel.value;
+          const changingRole = op === "participationRole";
+          const role = changingRole ? arg || null : participation?.role;
+          if (!changingRole && !role) break;
+          const ready = changingRole ? role === participation?.role && participation.ready : !participation.ready;
+          const value = await call("participation", { ...key(pack), role, ready });
+          if (current()) {
+            set("member", value);
+            notice = changingRole ? role ? "Your role was saved locally." : "Your role and ready status were cleared." :
+              ready ? "Ready status saved locally." : "Ready status cleared.";
+          }
+          focus = changingRole ? "participation-role" : "participationReady";
+          break;
+        }
       }
     } catch (err) {
       if (current()) {
@@ -423,8 +459,9 @@ window.GuildRun = (() => {
       operate("preview", null, event.target);
     });
     host.root.addEventListener("change", ({ target }) => {
-      if (!target.hasAttribute("data-guild-check") || target.disabled) return;
-      operate("check", { actionId: target.dataset.guildCheck, done: target.checked }, target);
+      if (target.disabled) return;
+      if (target.hasAttribute("data-guild-check")) operate("check", { actionId: target.dataset.guildCheck, done: target.checked }, target);
+      if (target.hasAttribute("data-expedition-role")) operate("participationRole", target.value, target);
     });
   }
   function openTemplate() {

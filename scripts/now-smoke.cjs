@@ -51,6 +51,23 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.equal(a.character.name, "Alpha");
     assert.ok(a.log.ready.some((q) => q.title === "Call of Water"), "finished quest is offered as a hand-in");
     assert.ok(a.next && a.zones.length >= 1, "a zone to level in");
+    await page.evaluate(() => {
+      const profile = state.profiles.find(row => row.id === state.activeProfileId);
+      const pin = {
+        id: "smoke-hotfix-pin", profileId: profile.id, sourceId: profile.source.id, build: profile.clientBuild,
+        baselineAt: "2026-11-15T00:00:00.000Z", kind: "quest", questId: 5863, title: "The Dunemaul Compound",
+      };
+      ObjectiveView.init(() => ({ ...state, objectives: [pin] }));
+      NowView.repaint();
+    });
+    const hotfix = page.locator(".objective-hotfix");
+    await hotfix.getByText("Something changed", { exact: true }).waitFor();
+    assert.match(await hotfix.innerText(), /Gor’marok respawns sooner/);
+    await hotfix.getByRole("button", { name: "Mark as read" }).click();
+    await hotfix.waitFor({ state: "detached" });
+    await page.evaluate(() => NowView.repaint());
+    assert.equal(await hotfix.count(), 0, "the matching pin stays marked as read after repaint");
+    await page.evaluate(() => { ObjectiveView.init(() => state); NowView.repaint(); });
     const paintedZone = page.locator(".now-zones li[data-zone-art] button:not(:disabled)").first();
     const paint = () => paintedZone.evaluate((button) => {
       const style = getComputedStyle(button);

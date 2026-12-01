@@ -45,3 +45,23 @@ test("switching characters starts a new session; empty input is ignored", () => 
   s.observe(frame({ characterHash: 8, level: 30 }));
   assert.equal(s.summary().startLevel, 30);
 });
+
+test("trails mark the first movement after a gap or zone change as a new segment", () => {
+  let t = 0;
+  const s = new PlaySession({ now: () => t });
+  const walk = (x, mapId = 1411, elapsed = 1000) => {
+    t += elapsed;
+    s.observe(frame({ position: { mapId, x, y: 0.5 } }));
+  };
+  walk(0.50);
+  walk(0.51);
+  walk(0.52, 1411, GAP_MS + 1);
+  walk(0.53);
+  walk(0.80, 1454);
+  walk(0.54);
+  s.observe(null);
+  walk(0.55);
+  walk(0.56);
+  assert.deepEqual(s.trail(1411).points.map(point => point[3] === true), [false, false, true, false, true, true, false]);
+  assert.deepEqual(s.trail(1454).points.map(point => point[3] === true), [false]);
+});

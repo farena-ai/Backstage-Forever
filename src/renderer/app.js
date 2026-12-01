@@ -39,8 +39,9 @@ let adventureBrief = null,
   briefProfileId = null,
   briefEpoch = 0;
 let guidance = null, guidanceProfileId = null, guidanceSignature = "", guidanceContextSignature = "", guidanceEpoch = 0;
-function paintGuidance() {
-  if (Director.deferPaint(paintGuidance)) return;
+function paintGuidance(directorOnly = false) {
+  if (Director.deferPaint(() => paintGuidance(directorOnly))) return;
+  if (directorOnly) { Director.paint(); return; }
   const region = root.querySelector('[aria-label="Your next steps"]');
   if (page !== "adventure" || !region) return;
   const focusedOption = document.activeElement?.dataset.planOption;
@@ -55,7 +56,7 @@ function syncGuidance() {
   const brief = briefProfileId === selectedId ? adventureBrief : null;
   const selectedProfile = profile();
   const context = JSON.stringify([selectedId, selected, selectedProfile?.source?.kind, selectedProfile?.source?.id, selectedProfile?.clientBuild]);
-  const signature = JSON.stringify([context, brief?.guidance]);
+  const signature = JSON.stringify([context, brief?.guidance, page === "adventure" ? brief?.director : null]);
   if (signature === guidanceSignature) return;
   guidanceSignature = signature;
   const epoch = ++guidanceEpoch;
@@ -71,8 +72,9 @@ function syncGuidance() {
   if (!api.guidancePlan) return;
   api.guidancePlan(selectedId, selected).then(result => {
     if (epoch !== guidanceEpoch || selectedId !== state?.activeProfileId) return;
+    const directorOnly = briefChrome(guidance) === briefChrome(result);
     guidance = result;
-    paintGuidance();
+    paintGuidance(directorOnly);
   }).catch(() => {
     if (epoch !== guidanceEpoch || selectedId !== state?.activeProfileId) return;
     guidance = { status: "unavailable", headline: "Quest guidance could not be opened.", steps: [], counts: {}, limitations: ["Try refreshing the saved snapshot in Game Connection."] };
@@ -417,6 +419,7 @@ async function mutateStateCall(fn) {
 }
 let pendingCharacterSelection = null;
 let fieldbookTrip = null;
+let runRehearsal = null;
 function characterSelectionPending() { return pendingCharacterSelection !== null; }
 function invalidateCharacterSelection() {
   questNavigationRequest++; questStatusRequest++;
@@ -427,7 +430,10 @@ function invalidateCharacterSelection() {
   // Talents belong to one character: without this the page kept showing the previous one.
   globalThis.TalentsView?.invalidate();
   fieldbookTrip = null;
+  runRehearsal = null;
   if (page === "practice-lab") root.querySelector("#fieldbook-return")?.setAttribute("hidden", "");
+  if (page === "practice-lab") root.querySelector("#rehearsal-return")?.setAttribute("hidden", "");
+  root.querySelector("[data-field-watch]")?.replaceChildren();
   root.querySelector("[data-academy-dps]")?.remove();
   root.querySelector(".cov-patch")?.setAttribute("hidden", "");
   root.querySelector("[data-activity-packing]")?.remove();
@@ -623,6 +629,7 @@ function render() {
   if (Voice.deferRender(render) || Memory.deferRender(render)) return;
   if (AdventureCoach.deferRender(render) || CharacterGuidance.deferRender(render) || QuestGuide.deferRender(render) || Company.deferRender(render) || Director.deferRender(render) || Preparation.deferRender(render) || Party.deferRender(render)) return;
   if (fieldbookTrip && !fieldbookTripCurrent(fieldbookTrip)) fieldbookTrip = null;
+  if (runRehearsal && !runRehearsalCurrent(runRehearsal)) runRehearsal = null;
   DesktopViewPresets.sync(page === "game" && !setupOpen ? profile()?.id ?? null : null);
   // Snapshot the executed paint, after native interaction guards have released.
   // Disclosure choices belong only to this screen, character and setup lifecycle.
@@ -686,8 +693,11 @@ function render() {
     SupplyDesk.mount({ root, page, previous: previousSupplyDesk, focus: supplyFocus, api, esc });
   if (page === "practice-lab") {
     const trip = fieldbookTrip;
+    const rehearsal = runRehearsal;
     PracticeLabView.mount(root.querySelector("[data-practice-lab-host]"), {
       previous: previousPracticeLab,
+      rehearsal: rehearsal?.plan,
+      returnToRehearsal: rehearsal ? () => returnToRunAtlas(rehearsal) : null,
       fieldbook: trip && {
         drillId: trip.action.drillId,
         returnToPlan: (instanceId, drillId) => returnToFieldbook(trip, instanceId, drillId),
@@ -739,7 +749,7 @@ function render() {
   GuildView.mounted();
   AttunementsView.mounted();
   SheetView.mounted(characterSelectionPending() ? null : profile());
-  DungeonAtlas.mounted(openAtlasQuestion, { open: openFieldbookPractice, returning: restoreFieldbookPlan }, ownsDungeonProgression);
+  DungeonAtlas.mounted(openAtlasQuestion, { open: openFieldbookPractice, returning: restoreFieldbookPlan, rehearse: openRunRehearsal }, ownsDungeonProgression);
   Preparation.mounted();
   Party.mounted();
   Director.mounted();
@@ -1261,6 +1271,9 @@ Recovery.init({ api, root, esc, active: () => Boolean(state?.onboarded) && !setu
     const next = await mutateStateCall(() => api.restoreCheckpoint(input));
     if (next) {
       JourneyView.invalidate();
+      window.FieldWatch?.remove();
+      window.LivingAtlas?.remove();
+      window.ObjectiveView?.clearNotices();
       retireCompanion(false); Support.invalidate();
       Company.invalidate(true); Director.invalidate(); QuestGuide.invalidate(true);
       CharacterGuidance.invalidate(true); Preparation.invalidate(); Preparation.remove(); LedgerView.invalidate(); globalThis.TravelPlannerView?.invalidate(); DesktopViewPresets.remove(); Party.invalidate(); Party.remove();
@@ -1346,6 +1359,26 @@ Director.init({
     toast(result.created ? "Quest session saved. Tracking starts from this saved capture." : "Opened your existing quest session. No duplicate plan was created.");
   },
 });
+function runRehearsalCurrent(rehearsal) {
+  return runRehearsal === rehearsal && page === "practice-lab" && state?.onboarded && !setupOpen &&
+    !characterSelectionPending() && rehearsal.profileId === (profile()?.id ?? null) && rehearsal.generation === autosaveGeneration;
+}
+function openRunRehearsal(plan) {
+  if (page !== "dungeons" || setupOpen || characterSelectionPending() || !plan?.instanceId) return;
+  questNavigationRequest++;
+  fieldbookTrip = null;
+  page = "practice-lab";
+  runRehearsal = { plan, profileId: profile()?.id ?? null, generation: autosaveGeneration };
+  render();
+}
+function returnToRunAtlas(rehearsal) {
+  if (!runRehearsalCurrent(rehearsal)) return;
+  questNavigationRequest++;
+  runRehearsal = null;
+  page = "dungeons";
+  DungeonAtlas.focusRehearsal(rehearsal.plan.instanceId);
+  render();
+}
 function fieldbookTripCurrent(trip) {
   return fieldbookTrip === trip && page === trip.page && state.onboarded && !setupOpen && !characterSelectionPending() &&
     trip.generation === autosaveGeneration &&
@@ -1433,6 +1466,7 @@ CharacterGuidance.init({
   open: result => { CharacterGuidance.invalidate(); Company.showJourney(result.journeyId); page="company"; render(); toast("Character checklist saved. Every step is a manual check."); }
 });
 DesktopViewPresets.init({ root, esc, activeId: () => page === "game" && !setupOpen ? profile()?.id : null });
+window.FieldWatch?.bindWorkshop(root, () => page === "preparation" && !setupOpen && !characterSelectionPending() ? profile()?.id : null);
 Preparation.init({
   api, root, esc, portrait,
   openDraft: openQuestionDraft,
@@ -1535,6 +1569,13 @@ root.addEventListener("click", (event) => {
     (open ? prompt.querySelector("[data-objective-cancel]") : toggle).focus();
     return;
   }
+  if (button.dataset.objectiveNotice) {
+    if (page === "now" && !characterSelectionPending() && ObjectiveView.markNotice(button.dataset.objectiveNotice)) {
+      NowView.repaint();
+      root.querySelector("[data-objective-heading]")?.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (button.dataset.objectiveChange) {
     const choice = JSON.parse(button.dataset.objectiveChange), from = page, request = questNavigationRequest, generation = autosaveGeneration;
     button.disabled = true;
@@ -1601,6 +1642,10 @@ root.addEventListener("click", (event) => {
   if (button.dataset.nav && fieldbookTrip) {
     fieldbookTrip = null;
     root.querySelector("#fieldbook-return")?.setAttribute("hidden", "");
+  }
+  if (button.dataset.nav && runRehearsal) {
+    runRehearsal = null;
+    root.querySelector("#rehearsal-return")?.setAttribute("hidden", "");
   }
   if (button.dataset.nav || button.dataset.character || ["reset", "import", "new-character", "delete-character"].includes(button.dataset.command) || button.dataset.command?.startsWith("setup-")) { questNavigationRequest++;questStatusRequest++;CharacterGuidance.invalidate(); QuestGuide.invalidate(); Company.invalidate(); Director.invalidate(); Preparation.invalidate(); Party.invalidate(); }
   if (button.dataset.nav || button.dataset.character || button.dataset.provider || ["clear-chat", "reset", "import", "new-character", "delete-character", "delete-key", "subscription-login", "subscription-logout", "explain-plan"].includes(button.dataset.command) || button.dataset.command?.startsWith("setup-")) retireCompanion();
@@ -1930,6 +1975,9 @@ root.addEventListener("click", (event) => {
           CommandCenter.remove(target);
           Preparation.remove(target); LedgerView.invalidate();
           Party.remove(target);
+          window.FieldWatch?.remove(target);
+          window.LivingAtlas?.remove(target);
+          window.ObjectiveView?.clearNotices(target);
           DesktopViewPresets.remove(target);
           await refreshBrief();
           render();
@@ -1960,6 +2008,9 @@ root.addEventListener("click", (event) => {
           Preparation.invalidate();
           Preparation.remove(); LedgerView.invalidate(); DesktopViewPresets.remove();
           Party.invalidate(); Party.remove();
+          window.FieldWatch?.remove();
+          window.LivingAtlas?.remove();
+          window.ObjectiveView?.clearNotices();
           chatGeneration++;
           autosaveGeneration++;
           formDrafts.clear();
@@ -1991,6 +2042,9 @@ root.addEventListener("click", (event) => {
           Preparation.invalidate();
           Preparation.remove(); LedgerView.invalidate(); DesktopViewPresets.remove();
           Party.invalidate(); Party.remove();
+          window.FieldWatch?.remove();
+          window.LivingAtlas?.remove();
+          window.ObjectiveView?.clearNotices();
           CommandCenter.remove();
           GuidedRouteView.removeSkips();
           NowView.removeDismissals();
@@ -2326,6 +2380,11 @@ setInterval(() => {
 let snapshotPolling = false,
   snapshotRenderPending = false,
   pendingSnapshot = null;
+function briefChrome(brief) {
+  if (!brief) return null;
+  const { director, ...stable } = brief;
+  return JSON.stringify(stable);
+}
 async function refreshGameSnapshot() {
   if (!state || !api.gameSnapshot || snapshotPolling || stateMutationBusy)
     return;
@@ -2420,10 +2479,11 @@ async function refreshGameSnapshot() {
       return;
     }
     pendingSnapshot = null;
+    const priorDirector = page === "adventure" ? guidance?.director : null;
     const changed =
       JSON.stringify(result.state) !== JSON.stringify(state) ||
       LivingSetup.signature(result.gameStatus) !== LivingSetup.signature(gameStatus) ||
-      JSON.stringify(result.brief) !== JSON.stringify(adventureBrief) ||
+      briefChrome(result.brief) !== briefChrome(adventureBrief) ||
       result.briefProfileId !== briefProfileId ||
       JSON.stringify(result.knowledgeStatus) !== JSON.stringify(knowledgeStatus);
     state = result.state;
@@ -2436,6 +2496,8 @@ async function refreshGameSnapshot() {
     if (snapshotRenderPending && !editing && !sending) {
       render();
       snapshotRenderPending = false;
+    } else if (page === "adventure" && JSON.stringify(priorDirector) !== JSON.stringify(guidance?.director)) {
+      Director.paint();
     }
   } catch {
   } finally {

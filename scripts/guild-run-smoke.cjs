@@ -119,7 +119,8 @@ const { parseGuildRunPack } = require("../src/core/guild-run-pack.cjs");
     await button("Create run").click();
     for (const [label, value] of Object.entries({ "Run title": "Weekend Deadmines", "Destination": "Deadmines",
       "Meeting point": "Entrance", "Organizer date and time": "2026-11-01T01:30", "Named time zone": "America/New_York",
-      "UTC offset at start": "-05:00", "Healer duties": "Bring water", "Prep actions": "Repair gear\nBring water" })) {
+      "UTC offset at start": "-05:00", "Everyone duties": "Meet at the entrance", "Tank duties": "Mark the first target",
+      "Healer duties": "Call for a mana break", "Prep actions": "Repair gear\nBring water" })) {
       await run().getByLabel(label, { exact: true }).fill(value);
     }
     await buttonPress("Preview run");
@@ -287,6 +288,17 @@ const { parseGuildRunPack } = require("../src/core/guild-run-pack.cjs");
     assert.doesNotMatch(await run().locator("pre").innerText(), /America\/Los_Angeles/);
     assert.deepEqual((await ipc("list")).received, []);
     await button("Add received run").click();
+    const role = () => run().getByLabel("Your expedition role", { exact: true });
+    assert.equal(await role().inputValue(), "");
+    assert.equal(await button("Mark ready").isEnabled(), false);
+    await role().selectOption("healer");
+    const duties = run().getByRole("region", { name: "Your role duties" });
+    await duties.getByText("Call for a mana break", { exact: true }).waitFor();
+    await duties.getByText("Meet at the entrance", { exact: true }).waitFor();
+    assert.equal(await duties.getByText("Mark the first target", { exact: true }).count(), 0);
+    await buttonPress("Mark ready");
+    await run().getByText("Ready for this revision", { exact: true }).waitFor();
+    await wait(() => document.activeElement?.textContent === "Clear ready status");
     await run().getByRole("checkbox", { name: "Repair gear" }).check();
     assert.equal(await button("Open organizer board").count(), 0);
     assert.equal(await button("Open private officer log").count(), 0);
@@ -315,6 +327,11 @@ const { parseGuildRunPack } = require("../src/core/guild-run-pack.cjs");
     await run().getByRole("checkbox", { name: "Bring a potion" }).waitFor();
     assert.equal(await run().getByRole("checkbox", { name: "Repair gear" }).isChecked(), true);
     assert.equal(await run().getByRole("checkbox", { name: "Bring a potion" }).isChecked(), false);
+    assert.equal(await role().inputValue(), "healer");
+    await run().getByText("Readiness not confirmed", { exact: true }).waitFor();
+    await role().selectOption("");
+    await run().getByText("No role selected", { exact: true }).waitFor();
+    assert.equal((await ipc("received", pack.eventId)).participation, null);
 
     await open("Leader", "America/New_York");
     await button("Saved runs").click();
@@ -376,6 +393,7 @@ const { parseGuildRunPack } = require("../src/core/guild-run-pack.cjs");
     await run().getByText("Received run on this installation", { exact: true }).waitFor();
     assert.match(await run().locator("pre").innerText(), /CANCELLED/);
     assert.equal(await run().getByRole("checkbox").count(), 0);
+    assert.equal(await role().count(), 0);
     assert.deepEqual((await ipc("received", pack.eventId)).completedPrepIds, []);
 
     const orphan = `${storeFile}.b6a14782-91f9-4fe3-83e2-19fcd39f48fd.tmp`, neighbor = `${orphan}.bak`;

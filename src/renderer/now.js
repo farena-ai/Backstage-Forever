@@ -74,6 +74,7 @@ window.NowView = (() => {
     return `<section class="now-page" data-now>
       ${hero(null)}
       <div class="now-body" data-now-body><p class="now-card" role="status">Working out your next move…</p></div>
+      ${window.FieldWatch?.slot() || ""}
     </section>`;
   }
 
@@ -325,8 +326,16 @@ window.NowView = (() => {
     const ago = Number.isFinite(mins) ? (mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 2880 ? `${Math.floor(mins / 60)} hr ago` : `${Math.floor(mins / 1440)} days ago`) : "";
     n.innerHTML = `Level ${c.level}${c.className ? ` ${esc(c.className)}` : ""}${c.faction ? ` · ${esc(c.faction)}` : ""} · ${c.live ? `<span class="on">● Live</span> in ${esc(c.zone || "")}` : c.zone ? `Last saved in ${esc(c.zone)}` : "Position unknown"}${ago ? ` <span class="now-saved-at">· save from ${esc(ago)}</span>` : ""}${c.live ? "" : paused()}`;
   }
+  function paintFieldWatch(live = window.LiveLink?.status?.() || setup?.live) {
+    window.FieldWatch?.paint(document.querySelector("[data-field-watch]"), {
+      profileId: activeId(), advice, zone, pending: window.characterSelectionPending?.(),
+      liveSignal: live?.signal, liveProfileId: live ? live.liveProfileId ?? null : undefined,
+      liveMapId: live ? live.frame?.position?.mapId ?? null : undefined,
+    });
+  }
   function paint() {
     const b = document.querySelector("[data-now-body]"); if (!b) return;
+    paintFieldWatch();
     const followupsOpen = b.querySelector?.(".now-followups")?.open;
     const focused = document.activeElement;
     const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open"];
@@ -413,6 +422,7 @@ window.NowView = (() => {
       Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;
     lastKey = key;
+    paintFieldWatch(status);
     clearTimeout(timer);
     timer = setTimeout(load, Math.max(0, 4000 - (Date.now() - lastFetch)));
   }
@@ -580,5 +590,5 @@ window.NowView = (() => {
     if (e?.kind === "level" && Number.isInteger(e.level)) celebrate(e.level);
     if (document.querySelector("[data-now]")) { clearTimeout(timer); timer = setTimeout(load, 300); }
   });
-  return { _arrive: (z) => arrive(z), page, mounted, invalidate, removeDismissals, syncDismissals, celebrate, _state: () => ({ advice, session, zone }) };
+  return { _arrive: (z) => arrive(z), page, mounted, invalidate, removeDismissals, syncDismissals, celebrate, repaint: paint, _state: () => ({ advice, session, zone }) };
 })();

@@ -24,6 +24,7 @@ test("preload forwards Director arguments including extras for main rejection",a
 });
 test("guidance IPC attaches Director while preserving old response fields",()=>{
   const main=path.resolve(__dirname,"../src/main.cjs"),source=fs.readFileSync(main,"utf8");let handler;
-  vm.runInNewContext(source.slice(source.indexOf('  handle("guidancePlan"'),source.indexOf('  handle("gameStatus"')),{handle:(_n,fn)=>handler=fn,v:require("../src/core/validation.cjs"),store:{state:seed()},knowledge:{index:()=>undefined},require:require("node:module").createRequire(main)});
+  const selector = source.slice(source.indexOf("  function currentDirector("), source.indexOf("  const enrichedBrief"));
+  vm.runInNewContext(selector + source.slice(source.indexOf('  handle("guidancePlan"'),source.indexOf('  handle("gameStatus"')),{handle:(_n,fn)=>handler=fn,v:require("../src/core/validation.cjs"),store:{state:seed()},knowledge:{index:()=>undefined},liveBridge:null,matchingLiveFrame:require("../src/core/character-freshness.cjs").matchingLiveFrame,require:require("node:module").createRequire(main)});
   const result=handler("p",{minutes:15});assert.equal(result.status,"ready");assert.equal(result.steps[0].questId,1);assert.equal(result.director.primary.questId,1);assert.doesNotMatch(JSON.stringify(result.steps),/PRIVATE_/);
 });

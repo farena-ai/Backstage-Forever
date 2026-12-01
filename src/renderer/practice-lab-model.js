@@ -41,6 +41,37 @@
   ]);
 
   const lessons = Object.freeze({ [tank.drill.id]: tank.lesson, [healer.drill.id]: healer.lesson });
+  const roles = Object.freeze([
+    Object.freeze({ id: 'tank', label: 'Tank', drillId: tank.drill.id }),
+    Object.freeze({ id: 'healer', label: 'Healer', drillId: healer.drill.id }),
+    Object.freeze({ id: 'damage', label: 'Damage', drillId: 'opener' }),
+  ]);
+
+  // Limited Classic reference cues corroborated in docs/DUNGEON-FIELDBOOK.md.
+  const deadminesCues = new Map([
+    ['Mr. Smite', 'Expect a group stun as Smite changes weapons. Deal with the guards first.'],
+    ['Captain Greenskin', 'Plan how to control the guards before pulling the captain.'],
+    ['Edwin VanCleef', 'Agree who will pick up or control the hidden guards before the pull.'],
+  ]);
+
+  function reviewedCue(instanceId, bossName) {
+    return (instanceId === 'dm' ? deadminesCues.get(bossName) : null) ?? null;
+  }
+
+  function createRehearsal(entry, roleId) {
+    const role = roles.find(entry => entry.id === roleId);
+    if (!role || entry?.kind !== 'dungeon' || !entry.id || !entry.name) return null;
+    const encounters = new Map();
+    for (const [bosses, fromReference] of [[entry.bosses, true], [entry.observedOnly, false]]) {
+      for (const { name } of bosses || []) {
+        if (!name || encounters.has(name)) continue;
+        const cue = fromReference ? reviewedCue(entry.id, name) : null;
+        encounters.set(name, Object.freeze({ name, evidence: cue ? 'classic-reference' : 'unsupported', cue }));
+      }
+    }
+    return Object.freeze({ instanceId: entry.id, instanceName: entry.name, role: role.id, roleLabel: role.label,
+      drillId: role.drillId, encounters: Object.freeze([...encounters.values()]) });
+  }
 
   function createAttempt(drillId) {
     const scenario = drills.find(entry => entry.id === drillId);
@@ -61,5 +92,5 @@
     return createAttempt(attempt?.drill.id);
   }
 
-  return Object.freeze({ drills, lessons, createAttempt, choose, retry });
+  return Object.freeze({ drills, lessons, createAttempt, choose, retry, roles, reviewedCue, createRehearsal });
 });

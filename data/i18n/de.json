@@ -5,6 +5,13 @@
  "machineTranslated": true,
  "note": "German, machine-translated with the local model qwen3.8:27b and spot-checked; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Field Watch": "Feldwache",
+  "Living Atlas": "Lebendiger Atlas",
+  "Keep my trail": "Meine Spur speichern",
+  "Something changed": "Eine Änderung betrifft dein Ziel",
+  "Mark as read": "Als gelesen markieren",
+  "Rehearse this run": "Diesen Lauf üben",
+  "Your expedition role": "Deine Expeditionsrolle",
   "Historical material observation": "Historische Materialbeobachtung",
   "Approximate historical observation. Check current availability in game.": "Ungefähre historische Beobachtung. Prüfe die aktuelle Verfügbarkeit im Spiel.",
   "Open Party planning": "Gruppenplanung öffnen",

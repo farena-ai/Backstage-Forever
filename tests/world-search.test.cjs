@@ -161,7 +161,7 @@ test("each kind links to the right screen at the right thing", () => {
   const view = read("src/renderer/world-search.js");
   for (const key of ["t.quest", "t.map", "t.zone", "t.dungeon", "t.talent", "t.recipe", "t.command", "t.nav"]) assert.ok(view.includes(key), `the overlay opens ${key}`);
   for (const helper of ["DungeonAtlas?.focus", "TalentsView?.focus", "RecipeBookView?.focusRecipe", "CommandsView?.focus", "questOpen", "mapFocus", "mapZone"]) assert.ok(view.includes(helper), helper);
-  assert.match(read("src/renderer/dungeon-atlas.js"), /return \{ page, mounted, awaitPracticeReturn, focus \}/);
+  assert.match(read("src/renderer/dungeon-atlas.js"), /return \{[^}]*\bfocus\b[^}]*\}/);
   assert.match(read("src/renderer/talents.js"), /return \{ page, academy, mounted, focus,/);
   assert.match(read("src/renderer/recipe-book.js"), /show, focusRecipe, view:/);
   assert.match(read("src/renderer/commands.js"), /window\.CommandsView = \{ page, mounted, focus,/);

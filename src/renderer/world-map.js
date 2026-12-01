@@ -28,9 +28,11 @@ window.WorldMapView = (() => {
   let layers = Object.fromEntries(Object.values(LAYER_GROUPS).flat().map(([k]) => [k, !OFF_BY_DEFAULT.has(k)]));
   let journey = null, journeyAt = 0; // this session's path on the shown map (from the app, memory only)
   let replay = null; // 0.46 (3.3): { i, timer } while the path is being replayed
-  const EXPLORED = "bf-world-map-explored-v1:";
-  const explored = (id) => { try { return JSON.parse(localStorage.getItem(EXPLORED + id) || "[]"); } catch { return []; } };
-  const remember = (id, p) => { try { const a = explored(id); const last = a[a.length - 1]; if (last && Math.hypot(last[0] - p.x, last[1] - p.y) < 0.004) return; a.push([+p.x.toFixed(4), +p.y.toFixed(4)]); if (a.length > 4000) a.splice(0, a.length - 4000); localStorage.setItem(EXPLORED + id, JSON.stringify(a)); } catch {} };
+  const atlas = window.LivingAtlas;
+  const atlasProfile = () => {
+    const p = profile();
+    return !characterSelectionPending() && p?.source?.kind === "wow-addon" && p.id === model?.profileId ? p.id : null;
+  };
   let canvas, ctx, parchment, results = null, loading = false, lastLive = null, dragging = null, mountedFor = null, error = "";
   let characterEpoch = 0;
   // 1.5 (J19): the route to a dialed-in target flows toward it and the target pulses; footprints
@@ -151,6 +153,7 @@ window.WorldMapView = (() => {
           <section class="wm-quest-loop" data-wm-quest-loop aria-label="Next action and nearby quest loop" hidden></section>
           <section class="wm-results" data-wm-results tabindex="-1" aria-label="Map search results" hidden></section>
           <div class="wm-legend" data-wm-legend>${layerControls()}</div>
+          ${atlas ? '<details class="wm-card" data-wm-living-atlas hidden><summary>Living Atlas</summary><p>Save places this character visits while World Map is open and Live Link is connected. These trails stay on this computer.</p><label class="check-label"><input type="checkbox" data-wm-atlas-record> Keep my trail</label><label class="wm-zone" data-wm-atlas-picker hidden>Visited zones<select data-wm-atlas-visit></select></label><p data-wm-atlas-summary></p><div class="wm-card-actions"><button type="button" data-wm-act="replay-atlas">Replay saved trail</button><button type="button" data-wm-act="clear-atlas">Clear saved trails</button></div></details>' : ""}
           <section class="wm-community" data-wm-community hidden></section>
           <section class="wm-fill" data-wm-fill hidden></section>
           ${window.WorldFinders?.panels() || ""}
@@ -409,8 +412,19 @@ window.WorldMapView = (() => {
     for (const p of model?.pins || []) { const [sx, sy] = toScreen(p.x, p.y); const r = 26 * Math.max(1, view.zoom * 0.7); const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, "rgba(120,90,50,0.10)"); g.addColorStop(1, "rgba(120,90,50,0)"); ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
     ctx.restore();
     // Places you have travelled with the live link on: your own roads.
-    const ex2 = explored(model?.mapId);
-    if (ex2.length) { ctx.save(); ctx.strokeStyle = "rgba(110,72,28,0.45)"; ctx.lineWidth = Math.max(2, 3 * view.zoom ** 0.5); ctx.lineCap = "round"; ctx.setLineDash([2, 5]); ctx.beginPath(); ex2.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); const prev = ex2[i - 1]; if (i && prev && Math.hypot(prev[0] - x, prev[1] - y) < 0.03) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
+    const savedHistory = atlas?.points(atlasProfile(), model?.mapId) || [];
+    const history = replay?.kind === "atlas" ? replay.points.slice(0, replay.i) : savedHistory;
+    if (layers.journey !== false && history.length) {
+      ctx.save(); ctx.strokeStyle = art ? "#f6cd84" : "rgba(110,72,28,0.65)"; ctx.lineWidth = Math.max(2, 3 * view.zoom ** 0.5);
+      ctx.lineCap = "round"; ctx.setLineDash([2, 5]); ctx.beginPath();
+      history.forEach(([x, y, , startsSegment], i) => {
+        const [sx, sy] = toScreen(x, y);
+        const previous = history[i - 1];
+        if (previous && !startsSegment && Math.hypot(previous[0] - x, previous[1] - y) < 0.03) ctx.lineTo(sx, sy);
+        else ctx.moveTo(sx, sy);
+      });
+      ctx.stroke(); ctx.restore();
+    }
     // Grid with coordinates.
     ctx.strokeStyle = art ? "rgba(60,40,18,0.10)" : "rgba(80,55,25,0.18)"; ctx.lineWidth = 1; ctx.fillStyle = "rgba(60,40,18,0.7)"; ctx.font = "11px 'Source Sans 3', sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
     for (let i = 0; i <= 10; i++) { const [gx] = toScreen(i / 10, 0), [, gy] = toScreen(0, i / 10); ctx.beginPath(); ctx.moveTo(gx, oy); ctx.lineTo(gx, ey); ctx.moveTo(ox, gy); ctx.lineTo(ex, gy); ctx.stroke(); if (i < 10) { ctx.fillText(String(i * 10), gx + 3, Math.max(oy, 0) + 3); ctx.fillText(String(i * 10), Math.max(ox, 0) + 3, gy + 3); } }
@@ -564,14 +578,15 @@ window.WorldMapView = (() => {
   }
   // Your path this session: a glowing line, with a cross where you died and a star where you levelled.
   function drawJourney(j) {
-    const all = j.points || [], pts = replay ? all.slice(0, replay.i) : all;
-    const until = replay && pts.length && Number.isFinite(pts[pts.length - 1][2]) ? pts[pts.length - 1][2] : Infinity;
+    const all = j.points || [], isReplay = replay?.kind === "session";
+    const pts = isReplay ? replay.points.slice(0, replay.i) : all;
+    const until = isReplay && pts.length && Number.isFinite(pts.at(-1)[2]) ? pts.at(-1)[2] : Infinity;
     j = { ...j, deaths: (j.deaths || []).filter((d) => !(d.at > until)), levelUps: (j.levelUps || []).filter((u) => !(u.at > until)) };
     if (pts.length > 1) {
       ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
       for (const [width, style] of [[9, "rgba(80,200,255,0.18)"], [4, "rgba(80,200,255,0.55)"], [1.8, "rgba(235,250,255,0.95)"]]) {
         ctx.lineWidth = width; ctx.strokeStyle = style; ctx.beginPath();
-        pts.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); const prev = pts[i - 1]; if (i && Math.hypot(prev[0] - x, prev[1] - y) < 0.05) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+        pts.forEach(([x, y, , startsSegment], i) => { const [sx, sy] = toScreen(x, y); const prev = pts[i - 1]; if (i && !startsSegment && Math.hypot(prev[0] - x, prev[1] - y) < 0.05) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
         ctx.stroke();
       }
       ctx.restore();
@@ -590,12 +605,21 @@ window.WorldMapView = (() => {
     }
   }
   // Journey replay (0.46, 3.3): the path draws itself again, deaths and level-ups appearing as they happened.
-  function startReplay() {
+  function stopReplay() {
     clearInterval(replay?.timer); replay = null;
-    const n = journey?.mapId === model?.mapId ? journey.points?.length || 0 : 0;
-    if (n < 2) { window.toast?.("Walk around with the live link on, and your path this session can be replayed here."); return; }
+  }
+  function startReplay(kind, points) {
+    stopReplay();
+    const n = points?.length || 0;
+    if (n < 2) { window.toast?.("Walk around with the live link on to collect enough points to replay."); return; }
+    if (layers.journey === false) {
+      layers.journey = true;
+      savePref();
+      legend();
+    }
+    if (still()) { draw(); return; }
     const step = Math.max(1, Math.ceil(n / 150));
-    replay = { i: 1, timer: setInterval(() => { if (!replay) return; replay.i += step; if (replay.i >= n) { clearInterval(replay.timer); replay = null; } draw(); }, 40) };
+    replay = { kind, points, i: 1, timer: setInterval(() => { if (!replay) return; replay.i += step; if (replay.i >= n) stopReplay(); draw(); }, 40) };
     draw();
   }
   // Share card (0.46, 3.3): your own path on a sepia copy of the zone, saved as a PNG where you choose.
@@ -620,7 +644,7 @@ window.WorldMapView = (() => {
     g.lineCap = "round"; g.lineJoin = "round";
     for (const [w, col, off] of [[7, "rgba(90,50,15,0.25)", 1.5], [3, "#5a2e0c", 0]]) {
       g.lineWidth = w; g.strokeStyle = col; g.beginPath();
-      pts.forEach(([x, y], i) => { const [sx, sy] = at(x, y); const prev = pts[i - 1]; if (i && Math.hypot(prev[0] - x, prev[1] - y) < 0.05) g.lineTo(sx + off, sy + off); else g.moveTo(sx + off, sy + off); });
+      pts.forEach(([x, y, , startsSegment], i) => { const [sx, sy] = at(x, y); const prev = pts[i - 1]; if (i && !startsSegment && Math.hypot(prev[0] - x, prev[1] - y) < 0.05) g.lineTo(sx + off, sy + off); else g.moveTo(sx + off, sy + off); });
       g.stroke();
     }
     const [hx, hy] = at(pts[0][0], pts[0][1]); g.beginPath(); g.arc(hx, hy, 8, 0, 7); g.fillStyle = "#efe0bb"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#5a2e0c"; g.stroke();
@@ -646,6 +670,30 @@ window.WorldMapView = (() => {
       const next = await api.playTrail(ownedModel.mapId);
       if (model === ownedModel) { journey = next; draw(); legend(); }
     } catch {}
+  }
+  function paintAtlas() {
+    const panel = document.querySelector("[data-wm-living-atlas]");
+    if (!panel) return;
+    const id = atlasProfile();
+    panel.hidden = !id;
+    if (!id) return;
+    panel.querySelector("[data-wm-atlas-record]").checked = atlas.enabled(id);
+    const points = atlas.points(id, model?.mapId);
+    const visits = atlas.visits(id);
+    panel.querySelector("[data-wm-atlas-picker]").hidden = visits.length === 0;
+    const select = panel.querySelector("[data-wm-atlas-visit]");
+    const options = '<option value="">Choose a zone</option>' + visits.map(mapId => {
+      const name = model.maps.find(map => map.mapId === mapId)?.name || `Map ${mapId}`;
+      return `<option value="${mapId}">${esc(name)}</option>`;
+    }).join("");
+    if (select._options !== options) { select.innerHTML = options; select._options = options; }
+    select.value = visits.includes(model.mapId) ? String(model.mapId) : "";
+    panel.querySelector('[data-wm-act="replay-atlas"]').disabled = points.length < 2;
+    panel.querySelector('[data-wm-act="clear-atlas"]').disabled = visits.length === 0;
+    const visited = points.length && new Date(points.at(-1)[2]).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    panel.querySelector("[data-wm-atlas-summary]").textContent = points.length
+      ? `${points.length} observed points in this zone · latest ${visited}`
+      : "No saved trail for this zone yet.";
   }
   function compassRose(x, y, r) {
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 0.8;
@@ -935,7 +983,7 @@ window.WorldMapView = (() => {
     box._near = near.map((n) => n.p);
     paintIcons(box);
   }
-  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); legend(); communityCard(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); draw(); }
+  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); legend(); communityCard(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
   // What the gathering loop and rare panels (world-finders.js) may ask of this page.
   const finderHooks = {
     mapId: () => model?.mapId ?? null, redraw: () => draw(),
@@ -1037,7 +1085,7 @@ window.WorldMapView = (() => {
         return;
       }
       if (pendingFocus && wanted !== pendingFocus) return;
-      if (m.mapId !== model?.mapId || m.profileId !== model?.profileId) { selected = null; focused = null; }
+      if (m.mapId !== model?.mapId || m.profileId !== model?.profileId) { selected = null; focused = null; stopReplay(); }
       if (m.mapId !== model?.mapId) view = { zoom: 1, cx: 0.5, cy: 0.5 };
       model = m; mapId = m.mapId; error = "";
       if (pendingFocus && pendingFocus.mapId === m.mapId) {
@@ -1105,13 +1153,16 @@ window.WorldMapView = (() => {
       }
     }
   }
-  function pushTrail(id, p) { remember(id, p); const last = trail[trail.length - 1]; if (!last || last.mapId !== id || Math.hypot(last.x - p.x, last.y - p.y) > 0.002) { trail.push({ mapId: id, x: p.x, y: p.y }); if (trail.length > 60) trail.shift(); } }
+  function pushTrail(id, p) { const last = trail[trail.length - 1]; if (!last || last.mapId !== id || Math.hypot(last.x - p.x, last.y - p.y) > 0.002) { trail.push({ mapId: id, x: p.x, y: p.y }); if (trail.length > 60) trail.shift(); } }
   let foreignKey = null;
   function onLive(status) {
     const f = status?.frame;
     if (!document.querySelector("[data-world-map]") || !model || characterSelectionPending()) return;
     if (!f?.position || status.liveProfileId !== model.profileId) {
-      if (model.player.live) { model.player.live = null; draw(); }
+      atlas?.breakTrail();
+      lastLive = null;
+      if (model.player.live) { model.player.live = null; nearList(); draw(); }
+      model.player.liveElsewhere = null;
       // Refresh the explanation once per foreign identity without placing its marker.
       if (f?.position && f.characterHash && f.characterHash !== foreignKey) {
         foreignKey = f.characterHash;
@@ -1122,13 +1173,22 @@ window.WorldMapView = (() => {
     }
     foreignKey = null;
     lastLive = f;
+    if (f.dead || f.combat) atlas?.breakTrail();
+    else if (atlas?.record(atlasProfile(), f.position.mapId, f.position)) paintAtlas();
     if (follow && f.position.mapId !== mapId) { mapId = f.position.mapId; load(mapId); return; }
     if (model && f.position.mapId === model.mapId) {
       model.player.live = { x: f.position.x, y: f.position.y, facing: f.position.facing, mounted: f.mounted, combat: f.combat };
+      model.player.liveElsewhere = null;
       pushTrail(model.mapId, f.position);
       loadJourney(false);
       if (follow && view.zoom > 1) { view.cx = f.position.x; view.cy = f.position.y; }
       liveLine(); nearList(); draw();
+    } else {
+      const wasHere = Boolean(model.player.live);
+      model.player.live = null;
+      model.player.liveElsewhere = { mapName: model.maps.find(map => map.mapId === f.position.mapId)?.name || `Map ${f.position.mapId}` };
+      liveLine();
+      if (wasHere) { nearList(); draw(); }
     }
   }
 
@@ -1198,6 +1258,17 @@ window.WorldMapView = (() => {
     });
     root.addEventListener("change", (e) => {
       if (window.WorldFinders?.onChange(e, finderHooks)) return;
+      if (e.target.matches("[data-wm-atlas-visit]")) {
+        const map = Number(e.target.value);
+        if (atlas.visits(atlasProfile()).includes(map)) focusZone(map);
+        return;
+      }
+      if (e.target.matches("[data-wm-atlas-record]")) {
+        const id = atlasProfile();
+        if (id && !atlas.enable(id, e.target.checked)) window.toast?.("Trail preference could not be saved on this device.");
+        paintAtlas();
+        return;
+      }
       if (e.target.matches("[data-wm-layer]")) { layers[e.target.dataset.wmLayer] = e.target.checked; if (!e.target.checked && (selected?.kind === e.target.dataset.wmLayer || selected?.layer === e.target.dataset.wmLayer)) { selected = null; card(); } savePref(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); draw(); }
       if (e.target.matches("[data-wm-seen-within]")) { const d = Number(e.target.value); seenWithin = SEEN_WITHIN.includes(d) ? d : 0; if (selected && tooOld(selected)) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-seen-within]")?.focus({ preventScroll: true }); }
       if (e.target.matches("[data-wm-gatherable]")) { onlyGatherable = e.target.checked; if (onlyGatherable && selected?.community && selected.gatherable === false) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-gatherable]")?.focus({ preventScroll: true }); }
@@ -1255,6 +1326,19 @@ window.WorldMapView = (() => {
         return;
       }
       if (act === "fit-quest-loop") { fitQuestLoop(); return; }
+      if (act === "clear-atlas") {
+        const id = atlasProfile();
+        if (id && window.confirm("Clear all saved trails for this character?") && atlasProfile() === id) {
+          stopReplay();
+          if (!atlas.clear(id)) window.toast?.("Saved trails could not be cleared on this device.");
+          paintAtlas(); draw();
+        }
+        return;
+      }
+      if (act === "replay-atlas") {
+        startReplay("atlas", atlas?.points(atlasProfile(), model?.mapId));
+        return;
+      }
       if (act === "report-missing-location" && !characterSelectionPending() && focused?.goal?.evidence === "missing-location") {
         window.DeskView?.reportMissingLocation?.({ questId: focused.goal.questId, zone: model?.mapName, build: profile()?.clientBuild });
         return;
@@ -1266,7 +1350,7 @@ window.WorldMapView = (() => {
       if (act === "me") { const me = model?.player?.live || model?.player?.saved; if (me) { view = { zoom: Math.max(view.zoom, 2.5), cx: me.x, cy: me.y }; draw(); } }
       if (act === "clear") { results = null; resultsList(); root.querySelector("[data-wm-search] input").focus(); }
       if (act === "radar") { try { await api.openRadar(); } catch {} }
-      if (act === "replay") { await loadJourney(true); if (ownsMap()) startReplay(); }
+      if (act === "replay") { await loadJourney(true); if (ownsMap()) startReplay("session", journey?.mapId === model?.mapId ? journey.points : null); }
       if (act === "share") { await loadJourney(true); if (ownsMap()) await sharePicture(); }
       if (selected?.workshopMaterial && (act === "track" || act === "way")) return;
       if (act === "track" && selected) { try { await api.setRadarTarget({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label, sub: selected.sub || null, kind: selected.kind }); await api.openRadar(); e.target.textContent = "Tracking on radar"; } catch (err) { e.target.textContent = err.message; } }
@@ -1279,6 +1363,8 @@ window.WorldMapView = (() => {
     if ((selected?.scopedQuest && (!root || !routeOwner(selected))) ||
         model?.pins.some((p) => p.routeBuild && (!root || !routeOwner(p)))) clearRoutePin();
     if (!root) {
+      atlas?.breakTrail();
+      stopReplay();
       if (pendingFocus?.goal?.reference === "workshop-material") pendingFocus = null;
       if (selected?.workshopMaterial) { selected = null; focused = null; }
       mountedFor = null;
@@ -1306,10 +1392,11 @@ window.WorldMapView = (() => {
   }
   function retireRouteFocus() {
     characterEpoch++;
+    atlas?.breakTrail();
     questLoop = null; nextAdvice = null; loopRequest = null; pendingLoopFit = null;
     model = null; selected = null; focused = null; pendingFocus = null;
     lastLive = null; foreignKey = null; trail = []; journey = null; journeyAt = 0; results = null;
-    if (replay) { clearInterval(replay.timer); replay = null; }
+    stopReplay();
     mapId = null; view = { zoom: 1, cx: 0.5, cy: 0.5 };
   }
   function clearAdvisorPin() {

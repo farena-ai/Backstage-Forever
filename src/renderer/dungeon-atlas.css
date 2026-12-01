@@ -90,6 +90,10 @@
 .atlas-fieldbook-cues p { margin: 4px 0 0; }
 .atlas-fieldbook [data-fieldbook-stage="after"] .atlas-recap-note { margin-bottom: 8px; }
 .atlas-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-rehearsal { border-top: 1px solid #9a763d; margin: 10px 0; padding-block-start: 10px; }
+.atlas-rehearsal label { display: block; margin-bottom: 4px; font-weight: 700; }
+.atlas-rehearsal select { color-scheme: light; color: #3a200b; background: #fff8e1; border-color: #9a763d; }
+.atlas-preflight .atlas-rehearsal select:focus-visible { outline-color: #57340e !important; }
 .atlas-src, .atlas-caution { font-size: 11px; color: #6a5030; }
 .atlas-caution { color: #bfa878; }
 /* In-game style difficulty colours. */

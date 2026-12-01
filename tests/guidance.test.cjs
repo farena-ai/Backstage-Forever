@@ -165,6 +165,7 @@ test("guidance IPC validates actual handler and preload forwards bounded options
       v: require("../src/core/validation.cjs"),
       store: { state: { profiles: [{ ...profile, id: "p" }] } },
       knowledge: { index: () => undefined },
+      currentDirector: (_profile, _options, saved) => saved,
       require: createRequire(main),
     },
   );

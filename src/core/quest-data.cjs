@@ -20,9 +20,10 @@ function num(v, min = 0, max = 2147483647) {
   if (!Number.isSafeInteger(v) || v < min || v > max) fail();
   return v;
 }
-function validateQuestData(value) {
+function validateQuestData(value, { liveQuestLog = false } = {}) {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length > 25) fail();
+  // The live quest pages can report 60 IDs. Saved capture and backup readers keep their existing cap.
+  if (!Array.isArray(value) || value.length > (liveQuestLog ? 60 : 25)) fail();
   const ids = new Set();
   return value.map((q) => {
     obj(q, [

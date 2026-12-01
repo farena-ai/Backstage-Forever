@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { drills, createAttempt, choose, retry } = require('../src/renderer/practice-lab-model.js');
+const { drills, createAttempt, choose, retry, createRehearsal } = require('../src/renderer/practice-lab-model.js');
 
 test('the lab preserves the original drills and appends the two simulated role exercises', () => {
   assert.deepEqual(drills.map(({ id }) => id), ['opener', 'resource', 'defensive', 'triage', 'tank-first-pull', 'healer-mana-triage']);
@@ -53,4 +53,33 @@ test('unknown drill or option cannot produce feedback', () => {
   const attempt = createAttempt('opener');
   assert.equal(choose(attempt, 'constructor'), attempt);
   assert.equal(choose(null, 'hold'), null);
+});
+
+const deadmines = {
+  id: 'dm', name: 'The Deadmines', kind: 'dungeon',
+  bosses: [{ name: 'Mr. Smite', observedInForever: true }, { name: 'Sneed' }],
+  observedOnly: [{ name: 'A Forever encounter', tip: 'Unreviewed tip' }],
+};
+
+test('a Deadmines rehearsal pairs the selected role drill with reviewed Classic evidence', () => {
+  const rehearsal = createRehearsal(deadmines, 'healer');
+  assert.equal(rehearsal.instanceName, 'The Deadmines');
+  assert.equal(rehearsal.roleLabel, 'Healer');
+  assert.equal(createAttempt(rehearsal.drillId).drill.evidence, 'simulated');
+  assert.deepEqual(rehearsal.encounters, [
+    { name: 'Mr. Smite', evidence: 'classic-reference', cue: 'Expect a group stun as Smite changes weapons. Deal with the guards first.' },
+    { name: 'Sneed', evidence: 'unsupported', cue: null },
+    { name: 'A Forever encounter', evidence: 'unsupported', cue: null },
+  ]);
+  assert.equal(createRehearsal(deadmines, 'tank').drillId, 'tank-first-pull');
+  assert.equal(createRehearsal(deadmines, 'damage').drillId, 'opener');
+});
+
+test('a rehearsal refuses to transfer evidence across instances or promote a community observation', () => {
+  const otherDungeon = { ...deadmines, id: 'wc' };
+  assert.ok(createRehearsal(otherDungeon, 'tank').encounters.every(row => row.evidence === 'unsupported' && row.cue === null));
+  const communityOnly = { ...deadmines, bosses: [], observedOnly: [{ name: 'Mr. Smite' }] };
+  assert.deepEqual(createRehearsal(communityOnly, 'damage').encounters, [{ name: 'Mr. Smite', evidence: 'unsupported', cue: null }]);
+  assert.equal(createRehearsal(deadmines, 'constructor'), null);
+  assert.equal(createRehearsal({ ...deadmines, kind: 'raid' }, 'damage'), null);
 });

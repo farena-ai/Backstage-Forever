@@ -319,6 +319,9 @@
 .now-objective.now-next { margin-block: 0; }
 .now-objective .objective-title { margin-block: 6px; font-size: 1.12rem; }
 .now-objective .now-actions { flex-wrap: wrap; }
+.objective-hotfix { margin-block: 12px; padding: 10px 12px; border-inline-start: 2px solid currentColor; }
+.objective-hotfix p { margin-block: 4px; }
+.now-page [data-field-watch-panel] > summary { cursor: pointer; }
 .objective-pin { margin-top: 8px; }
 .objective-confirm [data-objective-confirmation]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .now-loop-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; }

@@ -1,0 +1,91 @@
+"use strict";
+(() => {
+  const KEY = "bf-living-atlas-v1";
+  const MAX_PROFILES = 20, MAX_MAPS = 16, MAX_POINTS = 300;
+  const GAP_MS = 60000, MIN_MOVEMENT = 0.004;
+  const validId = id => typeof id === "string" && id.length > 0 && id.length <= 100;
+  const validMap = id => Number.isSafeInteger(id) && id > 0;
+  const validCoordinate = n => Number.isFinite(n) && n >= 0 && n <= 1;
+  const validTime = n => Number.isSafeInteger(n) && n >= 0 && n <= 1e14;
+  const validPoint = p => Array.isArray(p) && validCoordinate(p[0]) && validCoordinate(p[1]) &&
+    validTime(p[2]) && typeof p[3] === "boolean";
+  const rounded = n => Math.round(n * 10000) / 10000;
+
+  function create(storage) {
+    let profiles = [];
+    let previous = null;
+    try {
+      const saved = JSON.parse(storage.getItem(KEY));
+      if (Array.isArray(saved)) profiles = saved.slice(-MAX_PROFILES)
+        .filter(row => validId(row?.id) && Array.isArray(row.maps))
+        .map(row => ({
+          id: row.id,
+          enabled: row.enabled === true,
+          maps: row.maps.slice(-MAX_MAPS)
+            .filter(map => validMap(map?.id) && Array.isArray(map.points))
+            .map(map => ({ id: map.id, points: map.points.slice(-MAX_POINTS).filter(validPoint) })),
+        }));
+    } catch {}
+    const profile = id => profiles.find(row => row.id === id);
+    const enabled = id => profile(id)?.enabled === true;
+    function save(next) {
+      try {
+        if (next.length) storage.setItem(KEY, JSON.stringify(next));
+        else storage.removeItem(KEY);
+        profiles = next;
+        return true;
+      } catch { return false; }
+    }
+    function enable(id, value) {
+      if (!validId(id)) return false;
+      const existing = profile(id);
+      if (!existing && profiles.length >= MAX_PROFILES) return false;
+      const row = existing || { id, maps: [] };
+      previous = null;
+      return save([...profiles.filter(entry => entry.id !== id), { ...row, enabled: value === true }]);
+    }
+    function clear(id) {
+      previous = null;
+      return save(id === undefined ? [] : profiles.map(row => row.id === id ? { ...row, maps: [] } : row));
+    }
+    function remove(id) {
+      if (id === undefined) {
+        try {
+          for (let i = storage.length - 1; i >= 0; i--) {
+            const key = storage.key(i);
+            if (key?.startsWith("bf-world-map-explored-v1:")) storage.removeItem(key);
+          }
+        } catch {}
+        return clear();
+      }
+      previous = null;
+      return save(profiles.filter(row => row.id !== id));
+    }
+    const points = (id, mapId) => profile(id)?.maps.find(map => map.id === mapId)?.points || [];
+    function record(id, mapId, position, at = Date.now()) {
+      if (!enabled(id) || !validMap(mapId) || !validCoordinate(position?.x) || !validCoordinate(position?.y) || !validTime(at)) {
+        previous = null;
+        return false;
+      }
+      const startsSegment = previous?.id !== id || previous.mapId !== mapId || at < previous.at || at - previous.at > GAP_MS;
+      previous = { id, mapId, at };
+      const row = profile(id);
+      const map = row.maps.find(entry => entry.id === mapId) || { id: mapId, points: [] };
+      const last = map.points.at(-1);
+      if (!startsSegment && last && Math.hypot(last[0] - position.x, last[1] - position.y) < MIN_MOVEMENT) return false;
+      const point = [rounded(position.x), rounded(position.y), at, startsSegment];
+      const maps = [...row.maps.filter(entry => entry.id !== mapId),
+        { id: mapId, points: [...map.points, point].slice(-MAX_POINTS) }].slice(-MAX_MAPS);
+      return save(profiles.map(entry => entry === row ? { ...row, maps } : entry));
+    }
+    const visits = id => (profile(id)?.maps || []).filter(map => map.points.length).slice().reverse().map(map => map.id);
+    return { enabled, enable, clear, remove, record, points, visits, breakTrail: () => { previous = null; } };
+  }
+
+  if (typeof module === "object" && module.exports) module.exports = { create };
+  else {
+    let storage;
+    try { storage = window.localStorage; } catch {}
+    window.LivingAtlas = create(storage);
+  }
+})();

@@ -39,11 +39,11 @@ function snapshotFreshness(profile, now = Date.now()) {
 }
 function buildGuidance(
   profile,
-  { now = Date.now(), minutes = 30, focus = "balanced", knowledge } = {},
+  { now = Date.now(), minutes = 30, focus = "balanced", knowledge, liveQuestLog = false } = {},
 ) {
   validateGuidanceOptions({ minutes, focus });
   if (!Number.isFinite(Number(now))) throw Error("Invalid guidance time.");
-  const quests = validateQuestData(profile?.quests);
+  const quests = validateQuestData(profile?.quests, { liveQuestLog });
   const freshness = snapshotFreshness(profile, now);
   const known = quests !== undefined && freshness.updatedAt !== null;
   const ready = known ? quests.filter((q) => q.complete).length : null;
@@ -63,7 +63,7 @@ function buildGuidance(
           q.complete ||
           (focus !== "turn-ins" &&
             (focus !== "nearby" || local(q)) &&
-            q.objectives.some((o) => !o.done)),
+            (liveQuestLog || q.objectives.some((o) => !o.done))),
       )
     : [];
   candidates.sort(
@@ -73,7 +73,7 @@ function buildGuidance(
       levelDistance(a) - levelDistance(b) ||
       a.id - b.id,
   );
-  // Enrich once before either consumer caps its presentation. Quest logs are <=25.
+  // Enrich once before either consumer caps its presentation.
   const candidateSteps = candidates.map((q) => ({
       questId: q.id,
       title: q.title,

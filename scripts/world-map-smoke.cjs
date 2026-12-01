@@ -457,6 +457,45 @@ const { defaultState } = require("../src/core/validation.cjs");
     await page.evaluate(() => WorldMapView.focusZone(1411));
     await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
     await stops.waitFor({ state: "hidden" });
+    const atlasPanel = page.locator("[data-wm-living-atlas]");
+    await atlasPanel.locator("summary").click();
+    const recording = atlasPanel.getByRole("checkbox", { name: "Keep my trail" });
+    assert.equal(await recording.isChecked(), false);
+    await recording.check();
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.enabled = true;
+      bridge.signal = "live";
+      bridge.frame = { ...bridge.frame, seq: 3, receivedAt: Date.now(), questLog: [{ id: 96, complete: true }], position: { mapId: 1411, x: 0.4, y: 0.42, facing: 0 } };
+      bridge.emit();
+    });
+    await atlasPanel.getByText(/1 observed point/).waitFor();
+    await page.evaluate(async () => {
+      await refreshGameSnapshot();
+      window.beforeAtlasMovement = document.querySelector("[data-wm-living-atlas]");
+    });
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.signal = "minimized";
+      bridge.emit();
+    });
+    await page.waitForFunction(() => window.LiveLink.status().signal === "minimized" && !WorldMapView._state().model.player.live);
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.signal = "live";
+      bridge.frame = { ...bridge.frame, seq: 4, receivedAt: Date.now(), position: { mapId: 1411, x: 0.41, y: 0.42, facing: 0 } };
+      bridge.emit();
+    });
+    await atlasPanel.getByText(/2 observed points/).waitFor();
+    await page.evaluate(() => refreshGameSnapshot());
+    assert.equal(await atlasPanel.evaluate(panel => panel === window.beforeAtlasMovement && panel.open), true,
+      "Director position changes do not replace an open Atlas panel");
+    assert.deepEqual(await page.evaluate(() => LivingAtlas.points("Alpha", 1411).map(point => point[3])), [true, true]);
+    await atlasPanel.getByRole("button", { name: "Replay saved trail" }).click();
+    await atlasPanel.getByRole("combobox", { name: "Visited zones" }).getByRole("option", { name: "Durotar" }).waitFor({ state: "attached" });
+    await page.evaluate(() => { window.confirm = () => true; });
+    await atlasPanel.getByRole("button", { name: "Clear saved trails" }).click();
+    await atlasPanel.getByText("No saved trail for this zone yet.").waitFor();
     assert.deepEqual(pageErrors, [], "no uncaught errors in the main renderer");
     console.log("World map smoke passed");
   } finally {
