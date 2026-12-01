@@ -261,6 +261,24 @@ function validateEventsQuery(params) {
 }
 
 function validateExpedition(body) {
+  if (body && (Object.hasOwn(body, "rally") || Object.hasOwn(body, "arrived"))) {
+    const revision = matching(body.revision, "revision", /^[a-f0-9]{64}$/);
+    if (Object.hasOwn(body, "rally")) {
+      const keys = ["schema", "revision", "rallyRevision", "rally"];
+      plainObject(body, "", keys, ["schema", "revision", "rally"]);
+      schema1(body);
+      const rallyRevision = body.rallyRevision == null ? null : matching(body.rallyRevision, "rallyRevision", /^[a-f0-9]{64}$/);
+      if (body.rally === null) return { revision, rallyRevision, rally: null };
+      const rally = plainObject(body.rally, "rally", ["place", "supplies"], ["place", "supplies"]);
+      return { revision, rallyRevision, rally: { place: plainLine(rally.place, "rally.place", 1, 80), supplies: plainLine(rally.supplies, "rally.supplies", 0, 120) } };
+    }
+    const keys = ["schema", "revision", "rallyRevision", "signupVersion", "signupRole", "arrived"];
+    plainObject(body, "", keys, keys);
+    schema1(body);
+    if (typeof body.arrived !== "boolean") fail("arrived", "must be a boolean");
+    return { revision, rallyRevision: matching(body.rallyRevision, "rallyRevision", /^[a-f0-9]{64}$/), arrived: body.arrived,
+      signupVersion: intRange(body.signupVersion, "signupVersion", 1, LIVE_LIMITS.version), signupRole: oneOf(body.signupRole, "signupRole", ROLES) };
+  }
   const keys = ["schema", "revision", "signupVersion", "signupRole", "ready"];
   plainObject(body, "", keys, keys);
   schema1(body);

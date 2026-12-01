@@ -1,6 +1,6 @@
 # Backstage Forever next release roadmap
 
-The next release combines the existing product roadmap with eight new adventure features. Reuse the current views and character store. Every feature should have a clear first action and work without an AI provider wherever its data and rules permit.
+The next release builds on the eight adventure features in v1.29.12 and adds live expeditions and five follow-on workflows. Each uses the current views and character store and provides an offline path wherever its evidence permits.
 
 ## Core release scope
 
@@ -54,4 +54,21 @@ The candidate uses public game APIs and player-controlled game actions. Record p
 | Rehearse this run | Instance Atlas opens an offline role drill. Practice Lab labels reviewed Classic cues and cites dated Blizzard hotfixes for Sneed, Princess Theradras and Shade of the Archmage. Encounter references accompany the simulated drill. | Expand coverage using exact encounter matches and verify applicability in the client. |
 | Something changed | Notices match the pinned quest, profession or reputation ID, character, supported patch and date. Travel shows a dated note only on the affected Camp Taurajo to Thunder Bluff flight leg. These records come from Blizzard's [November Forever hotfix notes](https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-november-25-2026). | Add more reviewed changes when exact subjects are known and verify affected workflows on supported game builds. |
 
-The core-track release gates remain open for wider verified quest, NPC, travel and lore coverage, native WoW acceptance, guild sharing, visual/accessibility review and installation/update validation. There is no release tag for this checkpoint.
+[v1.29.12](https://github.com/farena-ai/Backstage-Forever/releases/tag/v1.29.12) shipped the earlier adventure features. This branch adds the workflows below. Wider verified quest, NPC, travel and lore coverage and hands-on Forever checks remain active work.
+
+## Live expedition and follow-on features
+
+| Feature | Player experience | Qualification |
+| --- | --- | --- |
+| Live expedition planner | Start a short route on Now. Follow the same mapped next stop from Now, World Map, and Companion. Quest evidence advances the route as you play. | Match the active character. Label saved fallback and historical repair guidance. Verify objective completion, turn-in, zoning, link loss and recovery, and character switching in Forever. |
+| Legacy planner across the roster | Open **Characters → Legacy roster planner**. BF ranks class and crafting candidates from saved evidence and lists all 65 published launch challenges. Assign candidates, confirm unlocks against the game, and compare the published perks per character. | Account-wide earned points and per-character spending are separate local entries. Verify assignment and confirmation in the desktop and check rules against the in-game panel before using spending guidance. |
+| Guild rally points and camps | Open a linked guild event’s **Expedition readiness**. Officers can share a meeting point and supplies. Signed-up members can share or clear their own arrival. Saved camp recipe materials appear locally when captured. | Requires the schema 6 guild service. Verify permission, event and rally revisions, two independently installed members and unlinking. Game placement and arrival use player actions. |
+| Living resource atlas | Open **World Map → Living resource atlas**. Find historical gathering by saved rank or choose a saved recipe to see known material observations in the zone. | Approximate positions show date and build when the observation supplies them. Unknown eligibility and current availability stay visible. |
+| Hands-free field guide | Open **Companion → Voice** and hold **Hold for field guide**. Ask about the shared next stop, a quest hand-in, or a supported route. Open the map from the response. | Requires a supported local Windows recognizer to dictate and a local reading voice for spoken output. The receipt and map action stay in the desktop. |
+| Cinematic adventure replay | Open **Characters → Journey → Adventure replay**. Step through recorded trail segments, recent turn-ins, group encounter wins and other milestones. Open an exact saved trail stop on World Map. | Playback preserves observation gaps and uses manual stepping with reduced motion. It reads existing local history. |
+
+## Candidate verification
+
+- The isolated Windows desktop exercised one shared expedition stop and its turn-in transition, a Legacy roster assignment, the historical material labels, the field guide owner check, and reopening a replay’s exact saved point. The community HTTP fixture exercised two linked members, an outsider, an accepted sign-up replacement, a changed rally, an unlink and migration from existing data.
+- The unpacked Windows candidate passed outside-checkout startup, restart, offline quest lookup, packaging integrity and addon installation and repair. The hosted guild service and a signed public installer are separate release gates.
+- A read-only Windows capture matched an actual saved character and returned a live Silverpine Forest location with 11 quest entries while its saved location still reported Undercity. The isolated desktop compared the shared stop from saved data after the native signal dropped. Native in-game replanning, two installed guild clients on the deployed service, and the signed preceding-version upgrade remain acceptance work.

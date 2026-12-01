@@ -621,9 +621,28 @@ class GuildService extends EventEmitter {
   async expedition(guildId, eventId, intent = null, recap = null) {
     const g = this.guild(guildId);
     if (memberId(g) !== guildId || (eventId === null ? Boolean(intent || recap) : typeof eventId !== "string" || !EVENT_ID_RE.test(eventId))) throw new GuildError("invalid");
-    const { revision, signupVersion, signupRole, ready } = intent || {};
-    if (intent && (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) ||
-      !int(signupVersion, 1, 1000000) || !ROLES.includes(signupRole) || typeof ready !== "boolean")) throw new GuildError("invalid");
+    const isRevision = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+    let action;
+    const rallyDetails = input => {
+      if (!input || Object.keys(input).sort().join(",") !== "place,supplies") return null;
+      const place = line(input.place, 80, { empty: false }), supplies = line(input.supplies, 120);
+      return place && supplies !== null ? { place, supplies } : null;
+    };
+    if (intent) {
+      const { revision, signupVersion, signupRole, ready, arrived, rallyRevision } = intent;
+      if (!isRevision(revision)) throw new GuildError("invalid");
+      const keys = Object.keys(intent).sort().join(",");
+      if (keys === "rally,rallyRevision,revision" && (rallyRevision === null || isRevision(rallyRevision))) {
+        const rally = rallyDetails(intent.rally);
+        if (!rally && intent.rally !== null) throw new GuildError("invalid");
+        action = { schema: 1, revision, rallyRevision, rally };
+      } else if (int(signupVersion, 1, 1000000) && ROLES.includes(signupRole)) {
+        const base = { schema: 1, revision, signupVersion, signupRole };
+        if (!Object.hasOwn(intent, "rally") && !Object.hasOwn(intent, "arrived") && typeof ready === "boolean") action = { ...base, ready };
+        if (keys === "arrived,rallyRevision,revision,signupRole,signupVersion" && isRevision(rallyRevision) && typeof arrived === "boolean") action = { ...base, rallyRevision, arrived };
+      }
+      if (!action) throw new GuildError("invalid");
+    }
     const counts = recapCounts(recap), at = time(recap?.at);
     if (recap && (intent || !counts || !at || typeof recap.place !== "string" || !PLACE_RE.test(recap.place))) throw new GuildError("invalid");
     const member = g.member;
@@ -632,7 +651,7 @@ class GuildService extends EventEmitter {
     if (recap && (this.guild(guildId).member !== member || before?.status !== "finished" ||
         typeof before.revision !== "string" || !/^[a-f0-9]{64}$/.test(before.revision))) throw new GuildError("event_changed", "This event changed. Check the shared recap before trying again.");
     const result = await this.guildCall(g, recap ? "POST" : intent ? "PUT" : "GET", recap ? route + "/recap" : route,
-      recap ? { schema: 1, revision: before.revision, at, place: recap.place, ...counts } : intent ? { schema: 1, revision, signupVersion, signupRole, ready } : undefined);
+      recap ? { schema: 1, revision: before.revision, at, place: recap.place, ...counts } : action);
     if (this.guild(guildId).member !== member) throw new GuildError("gone");
     if (eventId === null) {
       if (!Array.isArray(result?.recaps)) throw new GuildError("invalid");
@@ -646,10 +665,15 @@ class GuildService extends EventEmitter {
         !/^[a-f0-9]{64}$/.test(result.revision) || !Array.isArray(result.ready)) throw new GuildError("invalid");
     const mine = result.status === "open" && ROLES.includes(result.mine?.role) && int(result.mine.version, 1, 1000000)
       ? { role: result.mine.role, version: result.mine.version, ready: result.mine.ready === true } : null;
-    const rows = result.status === "open" ? result.ready.slice(0, LIMITS.signups)
+    const members = rows => rows.slice(0, LIMITS.signups)
       .filter(row => typeof row?.name === "string" && NAME_RE.test(row.name) && ROLES.includes(row.role))
-      .map(({ name, role }) => ({ name, role })) : [];
+      .map(({ name, role }) => ({ name, role }));
+    const rows = result.status === "open" ? members(result.ready) : [];
+    const campAvailable = Object.hasOwn(result, "rally") && Array.isArray(result.arrivals);
+    const rallyRevision = isRevision(result.rallyRevision) ? result.rallyRevision : null;
+    const rally = campAvailable && result.status === "open" && rallyRevision ? rallyDetails(result.rally) : null;
     return { status: result.status, revision: result.revision, mine, ready: rows,
+      ...(campAvailable ? { rally, rallyRevision: rally ? rallyRevision : null, arrived: Boolean(rally && mine && result.arrived === true), arrivals: rally ? members(result.arrivals) : [] } : {}),
       recap: result.status === "finished" ? recapCounts(result.recap) : null };
   }
 

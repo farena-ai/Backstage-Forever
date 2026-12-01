@@ -217,8 +217,17 @@ function registerLiveGuildHandlers({ handle, hub, service, group, openExternal =
       return shown.context?.profileId === a.profileId ? shown.guildId : null;
     };
     need(owner() === a.guildId);
-    if (a.intent !== undefined) need(only(a.intent, ["revision", "signupVersion", "signupRole", "ready"]) &&
-      str(a.intent.revision, 64) && Number.isSafeInteger(a.intent.signupVersion) && ROLES.includes(a.intent.signupRole) && typeof a.intent.ready === "boolean");
+    if (a.intent !== undefined) {
+      const i = a.intent;
+      const freshness = i && str(i.revision, 64);
+      const signup = () => Number.isSafeInteger(i.signupVersion) && ROLES.includes(i.signupRole);
+      const ready = () => only(i, ["revision", "signupVersion", "signupRole", "ready"]) && signup() && typeof i.ready === "boolean";
+      const arrive = () => only(i, ["revision", "rallyRevision", "signupVersion", "signupRole", "arrived"]) &&
+        str(i.rallyRevision, 64) && signup() && typeof i.arrived === "boolean";
+      const rally = () => only(i, ["revision", "rallyRevision", "rally"]) && (i.rallyRevision === null || str(i.rallyRevision, 64)) &&
+        (i.rally === null || (only(i.rally, ["place", "supplies"]) && str(i.rally.place, 80) && typeof i.rally.supplies === "string" && i.rally.supplies.length <= 120));
+      need(freshness && (ready() || arrive() || rally()));
+    }
     if (a.recap !== undefined) need(a.intent === undefined && only(a.recap, ["at", "place", "attended", "bosses", "durationSec"]) &&
       str(a.recap.at, 40) && str(a.recap.place, 8) && [a.recap.attended, a.recap.bosses, a.recap.durationSec].every(Number.isSafeInteger));
     const result = await service.expedition(a.guildId, a.eventId, a.intent, a.recap);

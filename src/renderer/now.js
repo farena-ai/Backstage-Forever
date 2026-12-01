@@ -5,6 +5,7 @@ window.NowView = (() => {
   const api = window.backstage;
   let weekly = null, history = null, loadedFor = null;
   let advice = null, zone = null, lastZoneId = null, session = null, setup = null, error = "", request = null, setting = "", mountedFor = null, lastKey = "", lastFetch = 0, timer = null;
+  let expeditionDraft = null, expeditionRequest = null, expeditionDeadline = null;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const pct = (v) => (v * 100).toFixed(1);
   const at = (w) => (w && Number.isFinite(w.x) ? `${esc(w.mapName || "")} ${pct(w.x)}, ${pct(w.y)}` : "");
@@ -112,7 +113,7 @@ window.NowView = (() => {
     const current = a.loopStep || (next && !hidden.includes(next.key) && (pinnedQuest == null || next.questId !== pinnedQuest) ? next : null);
     const ordered = current ? [current, ...list.filter(step => step.key !== current.key)] : list;
     return ordered.slice(0, 4).map(step => {
-      const kind = ({ turnin: "hand-in", objective: "quest", pickup: "zone", dead: "death", training: "train" })[step.kind] || step.kind;
+      const kind = ({ turnin: "hand-in", objective: "quest", pickup: "zone", dead: "death", training: "train", repair: "train" })[step.kind] || step.kind;
       const target = mapTarget(step);
       const map = target ? mapBtn(target, target.label, target.sub, target.npcId, target.goal, step === a.nextAction) : "";
       const quest = Number.isSafeInteger(step.questId) ? `<button type="button" data-quest-open="${step.questId}">Open quest</button>` : "";
@@ -132,7 +133,26 @@ window.NowView = (() => {
     }
     return a.canPlanLoop ? `<div class="now-loop-controls"><button type="button" data-now-loop-action="start">Plan nearby stops</button></div>` : "";
   }
-  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
+  function expeditionCard(a) {
+    if (!api.changeExpedition) return "";
+    const id = activeId(), e = a.expedition;
+    if (expeditionDraft?.id !== id) expeditionDraft = { id, minutes: 30, repairs: false };
+    const status = {
+      waiting: "Waiting for a mapped quest or service stop.",
+      complete: "No more verified stops in the current plan.",
+      paused: "Expedition paused.",
+      pinned: "Your pinned quest comes first.",
+      expired: "Session time is up.",
+    };
+    const controls = e ? `<p data-expedition-status role="status">${esc(status[e.status] || (a.character.live ? "Following your live character" : "Following your last save"))} · ${e.completed.length} completed</p>
+      ${e.stops.length && ["active"].includes(e.status) ? `<ol class="now-expedition-trail">${e.stops.map((stop, index) => `<li${index === 0 ? ' aria-current="step"' : ""}><strong>${esc(stop.title)}</strong><small>${esc(stop.where.mapName || `Map ${stop.where.mapId}`)} · ${stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Reference"}</small></li>`).join("")}</ol>` : ""}
+      <div class="now-actions">${e.next ? '<button type="button" class="primary" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}<button type="button" data-now-expedition="end">End expedition</button></div>`
+      : `<div class="now-expedition-controls"><label>Session length<select aria-label="Expedition session length" data-expedition-field="minutes">${[15,30,60].map(minutes => `<option value="${minutes}"${minutes === expeditionDraft.minutes ? " selected" : ""}>${minutes} minutes</option>`).join("")}</select></label>
+        <label class="check-label"><input type="checkbox" data-expedition-field="repairs"${expeditionDraft.repairs ? " checked" : ""}> Include repairs</label>
+        <button type="button" class="primary" data-now-expedition="start">Start expedition</button></div>`;
+    return `<article class="now-expedition" data-now-expedition-card><header><img src="art/icons/adventure-compass.png" alt="" width="50" height="50"><div><h2 tabindex="-1" data-expedition-heading>Live expedition</h2><p>${e ? `${e.minutes} minute session` : "Group nearby quests and useful stops."}</p></div></header>${controls}</article>`;
+  }
+  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
   // Classic rule: at or below this quest/mob level you get no experience.
   const greyAt = (lvl) => (lvl <= 5 ? 0 : lvl <= 39 ? lvl - 5 - Math.floor(lvl / 10) : lvl - 1 - Math.floor(lvl / 5));
@@ -294,6 +314,7 @@ window.NowView = (() => {
       ${priorityPin || `<article class="now-card now-next">${nextHeading}
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
       </article>`}
+      ${expeditionCard(a)}
       ${loopAction(a)}
       ${showPinAlongsideNext ? objective : ""}
       ${alternatives.length ? `<details class="now-card now-followups"><summary>More suggestions</summary><ol class="now-steps">${alternatives.map(s => stepRow(s)).join("")}</ol></details>` : ""}
@@ -341,6 +362,8 @@ window.NowView = (() => {
     const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open"];
     const focusAttr = focused?.closest(".now-next, .now-objective") && focusAttrs.find(attr => focused.hasAttribute(attr));
     const focusValue = focusAttr && focused.getAttribute(focusAttr);
+    const expeditionFocus = focused?.closest("[data-now-expedition-card]") &&
+      [focused.dataset.expeditionField, focused.dataset.nowExpedition];
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     b.innerHTML = body();
@@ -352,6 +375,16 @@ window.NowView = (() => {
       (match || b.querySelector?.("[data-now-next-heading]"))?.focus({ preventScroll: true });
     } else if (followupsOpen !== undefined && focused?.matches(".now-followups > summary")) {
       followups?.querySelector("summary").focus({ preventScroll: true });
+    }
+    if (expeditionFocus) {
+      const controls = [...b.querySelectorAll("[data-expedition-field], [data-now-expedition]")];
+      const same = controls.find(node => (expeditionFocus[0] && node.dataset.expeditionField === expeditionFocus[0]) ||
+        (expeditionFocus[1] && node.dataset.nowExpedition === expeditionFocus[1]));
+      (same || b.querySelector("[data-expedition-heading]"))?.focus({ preventScroll: true });
+    }
+    clearTimeout(expeditionDeadline);
+    if (advice?.expedition?.endsAt > Date.now()) {
+      expeditionDeadline = setTimeout(load, advice.expedition.endsAt - Date.now() + 30);
     }
     window.ZoneArt?.paint(b);
     for (const el of b.querySelectorAll(".now-xp [data-w]")) { el.style.width = `${Number(el.dataset.w)}%`; if (el.dataset.l) el.style.left = `${Number(el.dataset.l)}%`; }
@@ -442,6 +475,12 @@ window.NowView = (() => {
     await load();
   }
   function bind(root) {
+    root.addEventListener("change", event => {
+      const field = event.target.dataset.expeditionField;
+      if (expeditionDraft?.id !== activeId()) return;
+      if (field === "minutes") expeditionDraft.minutes = Number(event.target.value);
+      if (field === "repairs") expeditionDraft.repairs = event.target.checked;
+    });
     root.addEventListener("click", (e) => {
       if (e.target.closest("[data-objective-resume]") &&
           (window.characterSelectionPending?.() || root !== mountedFor || !window.ObjectiveView?.recommendation(activeId()))) {
@@ -465,6 +504,8 @@ window.NowView = (() => {
       }
       const loopButton = e.target.closest("[data-now-loop-action]");
       if (loopButton) { void changeLoop(loopButton, root); return; }
+      const expeditionButton = e.target.closest("[data-now-expedition]");
+      if (expeditionButton) { void changeExpedition(expeditionButton, root); return; }
       const report = e.target.closest("[data-now-report-quest]");
       if (report) {
         if (root === mountedFor && !window.characterSelectionPending?.() && loadedFor === activeId()) {
@@ -488,6 +529,30 @@ window.NowView = (() => {
       if (e.target.closest('[data-now-act="setup"]')) oneClickSetup();
     });
   }
+  async function changeExpedition(button, root) {
+    const id = activeId(), action = button.dataset.nowExpedition, next = advice?.expedition?.next;
+    if (!id || loadedFor !== id || root !== mountedFor || window.characterSelectionPending?.() || expeditionRequest?.id === id) return;
+    if (action === "map") {
+      if (window.WorldMapView?.focusNextAction(next, id)) document.querySelector('[data-nav="world-map"]')?.click();
+      return;
+    }
+    const current = expeditionRequest = { id };
+    button.disabled = true;
+    try {
+      const args = action === "start" ? [{ minutes: expeditionDraft.minutes, repairs: expeditionDraft.repairs }]
+        : action === "mark" ? [next?.key] : [];
+      await api.changeExpedition(id, action, ...args);
+      if (root === mountedFor && activeId() === id && expeditionRequest === current) {
+        request = null;
+        await load();
+      }
+    } catch (error) {
+      if (root === mountedFor && activeId() === id) window.DeskView?.caught?.(error, "now");
+    } finally {
+      button.disabled = false;
+      if (expeditionRequest === current) expeditionRequest = null;
+    }
+  }
   async function changeLoop(button, owner) {
     const id = activeId(), action = button.dataset.nowLoopAction;
     if (!id || owner !== mountedFor || window.characterSelectionPending?.() || button.disabled || !advice) return;
@@ -506,7 +571,7 @@ window.NowView = (() => {
   }
   function mounted() {
     const root = document.querySelector("[data-now]");
-    if (!root) { mountedFor = null; request = null; clearTimeout(timer); return; }
+    if (!root) { mountedFor = null; request = null; clearTimeout(timer); clearTimeout(expeditionDeadline); return; }
     if (mountedFor === root) return;
     mountedFor = root; bind(root);
     if (loadedFor !== activeId()) { advice = null; history = null; session = null; zone = null; error = ""; lastZoneId = null; lastKey = ""; }

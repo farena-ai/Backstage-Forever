@@ -224,6 +224,7 @@ ${esc(draft?.improvement)}</textarea>
       ${window.JourneyExtras ? JourneyExtras.tabs(view) : ""}
       ${view !== "overview" && window.JourneyExtras ? `<div data-journey-extra="${esc(view)}">${selected() ? JourneyExtras.render(view) : `<p class="jr-empty">Choose a character in Characters.</p>`}</div></section>` : `<section class="jr-card" aria-labelledby="journey-newcomer-title"><h2 id="journey-newcomer-title">Newcomer dungeon run</h2><p>Plan a relaxed first run with a volunteer mentor. The template opens in Party and does not copy your journal.</p><button type="button" data-journey-newcomer>Use newcomer/mentor template</button></section>
       ${atlasCard()}
+      ${!selectionPending() ? window.AdventureReplay?.markup(selected()) || "" : ""}
       <div data-journey-body>${body()}</div></section>`}`;
   }
   function sizes(root) {
@@ -289,6 +290,8 @@ ${esc(draft?.improvement)}</textarea>
     const root = document.querySelector("[data-journey]");
     if (!root || mountedFor === root) return;
     mountedFor = root; sizes(root);
+    const owner = scopeOf(selected());
+    window.AdventureReplay?.mount(root, selected(), () => !selectionPending() && owner === scopeOf(selected()));
     const redraw = () => { const live = document.querySelector("[data-journey]"); if (!live) return; live.outerHTML = page(); mounted(); };
     root.querySelector(".jx-views")?.addEventListener("click", (ev) => {
       const next = ev.target.closest("[data-journey-view]")?.dataset.journeyView;
@@ -305,6 +308,7 @@ ${esc(draft?.improvement)}</textarea>
     check: () => api.journey?.().then(d => { if (d?.id === selected()?.id) announce(d); }).catch(() => {}),
     invalidate: () => {
       scope = data = week = request = manual = saving = null; resetDebrief(); error = ""; window.JourneyExtras?.invalidate();
-      document.querySelectorAll("[data-private-weekly], [data-private-after-action], [data-journey-atlas]").forEach(panel => panel.remove());
+      window.AdventureReplay?.stop();
+      document.querySelectorAll("[data-private-weekly], [data-private-after-action], [data-journey-atlas], [data-adventure-replay]").forEach(panel => panel.remove());
     }, _state: () => ({ data, view }), _show: show, openView: (next) => { if (window.JourneyExtras?.VIEWS.some(([id]) => id === next)) view = next; } };
 })();

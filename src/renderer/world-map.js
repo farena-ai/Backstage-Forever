@@ -18,6 +18,7 @@ window.WorldMapView = (() => {
   const QUEST_LAYERS = new Set(LAYER_GROUPS.Questing.map(([kind]) => kind));
   // Community spots your character's skill cannot gather yet are hidden when this is on.
   let onlyGatherable = false;
+  let resourceGoal = null;
   // "Seen in the last N days": 0 shows every community spot. Spots whose pack row carries no day always show.
   const SEEN_WITHIN = [0, 7, 30, 90];
   let seenWithin = 0;
@@ -100,17 +101,18 @@ window.WorldMapView = (() => {
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
   const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination, step.evidence, step.detail]) : null;
-  function nextActionMarkup(step, hideQuestDetails = false) {
+  function nextActionMarkup(step, hideQuestDetails = false, expedition = null) {
     if (!step) return "";
     const where = step.where;
     const freshness = step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
     const button = where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : "";
+    const heading = expedition?.next?.key === step.key ? "Expedition next stop" : "Do this next";
     if (hideQuestDetails && questTarget(step)) {
-      return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p>${where ? button : goalEvidence(step.evidence === "missing-location" ? step.evidence : null)}</div>`;
+      return `<div class="wm-guide"><h3>${heading}</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p>${where ? button : goalEvidence(step.evidence === "missing-location" ? step.evidence : null)}</div>`;
     }
     const place = where && esc(where.mapName || `Map ${where.mapId}`);
     const point = where && step.kind !== "turnin" ? `${pct(where.x)}, ${pct(where.y)}` : null;
-    return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
+    return `<div class="wm-guide"><h3>${heading}</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
   }
 
   function paintQuestLoop() {
@@ -118,7 +120,7 @@ window.WorldMapView = (() => {
     if (!box) return;
     const loop = shownQuestLoop();
     const hidden = questDetailsHidden();
-    const markup = nextActionMarkup(shownNextAction(), hidden) + (loop && !hidden ? questLoopMarkup(loop) : "");
+    const markup = nextActionMarkup(shownNextAction(), hidden, nextAdvice?.expedition) + (loop && !hidden ? questLoopMarkup(loop) : "");
     box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
     const active = box.contains(document.activeElement) && document.activeElement;
@@ -170,6 +172,7 @@ window.WorldMapView = (() => {
           <div class="wm-legend" data-wm-legend>${layerControls()}</div>
           ${atlas ? '<details class="wm-card" data-wm-living-atlas hidden><summary>Living Atlas</summary><p>Save places this character visits while World Map is open and Live Link is connected. These trails stay on this computer.</p><label class="check-label"><input type="checkbox" data-wm-atlas-record> Keep my trail</label><label class="wm-zone" data-wm-atlas-picker hidden>Visited zones<select data-wm-atlas-visit></select></label><p data-wm-atlas-summary></p><div class="wm-card-actions"><button type="button" data-wm-act="replay-atlas">Replay saved trail</button><button type="button" data-wm-act="clear-atlas">Clear saved trails</button></div></details>' : ""}
           <section class="wm-community" data-wm-community hidden></section>
+          <details class="wm-card wm-resources" data-wm-resource-atlas hidden><summary>Living resource atlas</summary><div data-wm-resource-body></div></details>
           <section class="wm-fill" data-wm-fill hidden></section>
           ${window.WorldFinders?.panels() || ""}
           <div class="wm-near" data-wm-near hidden></div>
@@ -798,6 +801,26 @@ window.WorldMapView = (() => {
     paintIcons(box);
     window.I18n?.apply(box);
   }
+  function resourceAtlas() {
+    const box = document.querySelector("[data-wm-resource-atlas]");
+    const p = profile();
+    if (!box) return;
+    box.hidden = !window.ResourceAtlas || !model || !p?.id || p.id !== model.profileId;
+    if (box.hidden) return;
+    const recipes = (p.readiness?.workshop?.recipes?.items || []).filter(r => r.reagentsKnown && r.reagents.length)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const recipe = resourceGoal?.id === p.id ? recipes.find(r => r.id === resourceGoal.recipeId) : null;
+    const itemIds = recipe?.reagents.map(r => r.itemId) || [];
+    const here = model.player?.live || model.player?.saved;
+    const rows = ResourceAtlas.rankResources(model.pins, { ...model.resourceContext, mapId: model.mapId, here, itemIds });
+    const row = r => {
+      const skill = r.eligible === true ? `Saved skill ${r.rank} meets ${r.needed}` : r.rank === -1 ? "Profession not learned" : r.eligible === false ? `Needs ${r.needed} · your saved skill ${r.rank}` : "Skill eligibility unknown";
+      const source = [r.lastSeen ? `Seen ${r.lastSeen}` : "Observation date unavailable", r.build ? `Build ${r.build}` : "Build not recorded"].join(" · ");
+      const materials = recipe?.reagents.filter(m => r.matches.includes(m.itemId)).map(m => m.name || `Item #${m.itemId}`).join(", ");
+      return `<li><button type="button" data-wm-act="resource-spot" data-wm-resource-pin="${esc(r.id)}">${esc(r.label)}</button><small>${esc(skill)} · ${esc(source)}</small><small>${(r.x * 100).toFixed(1)}, ${(r.y * 100).toFixed(1)}${materials ? ` · ${esc(materials)}` : ""}</small></li>`;
+    };
+    box.querySelector("[data-wm-resource-body]").innerHTML = `<p>Historical gathering and material observations in ${esc(model.mapName)}. Coordinates are approximate. Current availability is unknown.</p>${recipes.length ? `<label>Gather for a recipe<select data-wm-resource-goal><option value="">My gathering professions</option>${recipes.map(r => `<option value="${r.id}"${recipe === r ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : ""}${rows.length ? `<ol>${rows.map(row).join("")}</ol>` : "<p>No matching observations for this zone.</p>"}`;
+  }
   // "Help fill this zone": only where the bundled reference is really thin for your faction.
   function fillMarkup(gap) {
     if (!gap?.missing?.length) return "";
@@ -1022,7 +1045,7 @@ window.WorldMapView = (() => {
       control.querySelector("button").setAttribute("aria-pressed", String(!questDetailsHidden()));
     }
   }
-  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
+  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); resourceAtlas(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
   // What the gathering loop and rare panels (world-finders.js) may ask of this page.
   const finderHooks = {
     mapId: () => model?.mapId ?? null, redraw: () => draw(),
@@ -1087,7 +1110,13 @@ window.WorldMapView = (() => {
       const prior = shownQuestLoop();
       questLoop = usable ? receipt : null;
       nextAdvice = receipt?.profileId === profileId ? receipt : null;
-      if (focused?.advisorKey && focused.advisorKey !== actionSignature(shownNextAction())) clearAdvisorPin();
+      const next = shownNextAction();
+      if (focused?.advisorKey && focused.advisorKey !== actionSignature(next)) {
+        const advance = focused.expedition && nextAdvice?.expedition?.next?.key === next?.key &&
+          next?.expeditionEndsAt === focused.expedition && next?.where?.mapId === model.mapId && !questDetailsHidden();
+        if (advance) focusNextAction(next, profileId);
+        else clearAdvisorPin();
+      }
       const currentLoop = shownQuestLoop();
       const currentStop = currentLoop?.stops[currentLoop.currentIndex];
       const priorStop = prior?.stops[prior.currentIndex];
@@ -1158,7 +1187,7 @@ window.WorldMapView = (() => {
           ...(f.goal?.reference === "workshop-material" ? { workshopMaterial: true } : {}) };
         if (!real && !pin.workshopMaterial) model.pins.push(pin);
         selected = pin; pendingFocus = null;
-        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
+        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, expedition: f.expedition || null, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
         revealRoute = Boolean(f.routeBuild);
         revealGoal = Boolean(f.revealGoal && f.goal);
         // Frame you and the target together when you're on this map, else zoom in on the target.
@@ -1315,6 +1344,7 @@ window.WorldMapView = (() => {
       }
       if (e.target.matches("[data-wm-layer]")) { layers[e.target.dataset.wmLayer] = e.target.checked; if (!e.target.checked && (selected?.kind === e.target.dataset.wmLayer || selected?.layer === e.target.dataset.wmLayer)) { selected = null; card(); } savePref(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); draw(); }
       if (e.target.matches("[data-wm-seen-within]")) { const d = Number(e.target.value); seenWithin = SEEN_WITHIN.includes(d) ? d : 0; if (selected && tooOld(selected)) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-seen-within]")?.focus({ preventScroll: true }); }
+      if (e.target.matches("[data-wm-resource-goal]")) { resourceGoal = { id: model?.profileId, recipeId: Number(e.target.value) }; resourceAtlas(); root.querySelector("[data-wm-resource-goal]")?.focus({ preventScroll: true }); }
       if (e.target.matches("[data-wm-gatherable]")) { onlyGatherable = e.target.checked; if (onlyGatherable && selected?.community && selected.gatherable === false) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-gatherable]")?.focus({ preventScroll: true }); }
       if (e.target.matches("[data-wm-zone]")) { follow = false; const f = root.querySelector("[data-wm-follow]"); if (f) f.checked = false; savePref(); load(Number(e.target.value)); }
       if (e.target.matches("[data-wm-follow]")) { follow = e.target.checked; savePref(); if (follow && lastLive) load(lastLive.position.mapId); }
@@ -1365,6 +1395,12 @@ window.WorldMapView = (() => {
         return;
       }
       const act = e.target.closest("[data-wm-act]")?.dataset.wmAct; if (!act) return;
+      if (act === "resource-spot") {
+        if (characterSelectionPending() || model?.profileId !== profile()?.id) return;
+        const pin = model.pins.find(p => p.id === e.target.closest("[data-wm-resource-pin]").dataset.wmResourcePin);
+        if (pin) focus({ ...pin, label: pin.label, goal: { reference: "workshop-material", title: pin.label, steps: ["Past gathering observation. Current availability is unknown."] } });
+        return;
+      }
       if (act === "quest-spoilers") {
         const profileId = profile()?.id;
         if (!discoveryEnabled() || characterSelectionPending() || !profileId || model?.profileId !== profileId) return;
@@ -1481,7 +1517,7 @@ window.WorldMapView = (() => {
     clearAdvisorPin();
     return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId,
       kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,
-      advisorProfile: profileId, advisorKey: actionSignature(step),
+      advisorProfile: profileId, advisorKey: actionSignature(step), expedition: step.expeditionEndsAt,
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
   }
   function focus(f, { revealGoal = false, fitLoop = false } = {}) {

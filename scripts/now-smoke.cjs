@@ -380,6 +380,88 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 12, questLogHash: 0, questLog: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
 
+    // The expedition shares exactly one live decision across all three views.
+    await frame({ seq: 19, questLog: ready, turnedIn: [] });
+    await page.waitForFunction(() => NowView._state().advice?.log?.ready?.some(q => q.id === 844));
+    await page.getByLabel("Expedition session length").selectOption("15");
+    await page.getByRole("button", { name: "Start expedition", exact: true }).click();
+    const expeditionCard = page.locator("[data-now-expedition-card]");
+    const currentStop = expeditionCard.locator('[aria-current="step"]');
+    await currentStop.waitFor();
+    assert.match(await expeditionCard.innerText(), /15 minute session/);
+    const expeditionStart = await page.evaluate(async () => (await backstage.levelingAdvice()).expedition);
+    assert.equal(expeditionStart.next.kind, "turnin");
+    assert.equal(expeditionStart.next.source, "live");
+    assert.ok((await currentStop.innerText()).includes(expeditionStart.next.title));
+    await expeditionCard.screenshot({ path: path.join(capture, "live-expedition.png") });
+    await expeditionCard.getByRole("button", { name: "Show next stop" }).click();
+    const mapStop = page.locator(".wm-guide").filter({ hasText: "Expedition next stop" });
+    await mapStop.getByText(expeditionStart.next.title, { exact: true }).waitFor();
+    const stillReady = ready.filter(q => q.id !== expeditionStart.next.questId);
+    await frame({ seq: 20, questLog: stillReady, turnedIn: [expeditionStart.next.questId] });
+    await page.waitForFunction(async (id) => (await backstage.questLoop()).nextAction?.questId === id, stillReady[0].id);
+    const expeditionAfter = await page.evaluate(async () => ({
+      now: await backstage.levelingAdvice(), map: await backstage.questLoop(),
+    }));
+    assert.deepEqual(expeditionAfter.now.nextAction, expeditionAfter.map.nextAction);
+    assert.deepEqual(expeditionAfter.now.expedition.completed.map(x => x.questId), [expeditionStart.next.questId]);
+    const fieldGuide = await page.evaluate(() => backstage.fieldGuide("Alpha", "What is my next expedition stop?"));
+    assert.deepEqual(fieldGuide.step, expeditionAfter.now.nextAction);
+    await assert.rejects(page.evaluate(() => backstage.fieldGuide("Beta", "What is my next stop?")), /action could not be completed/i);
+    await mapStop.getByText(expeditionAfter.map.nextAction.title, { exact: true }).waitFor();
+    await page.waitForFunction(({ x, y, questId }) => {
+      const pin = WorldMapView._state().focused?.pin;
+      return pin?.advisorPin && pin.questId === questId && pin.x === x && pin.y === y;
+    }, { ...expeditionAfter.map.nextAction.where, questId: expeditionAfter.map.nextAction.questId });
+    await navigate(page, "assistant");
+    await page.locator("[data-companion-expedition]").getByText(expeditionAfter.map.nextAction.title, { exact: true }).waitFor();
+    await page.getByRole("textbox", { name: "Your question", exact: true }).fill("What is my next stop?");
+    await page.getByRole("button", { name: "Send question" }).click();
+    const expeditionReply = page.locator(".message.assistant").last();
+    await expeditionReply.getByText(/expedition’s next stop/i).waitFor();
+    assert.ok((await expeditionReply.innerText()).includes(expeditionAfter.map.nextAction.title));
+    await page.locator("#active-character").selectOption("Beta");
+    await page.waitForFunction(async () => {
+      const receipt = await backstage.questLoop();
+      return receipt.profileId === "Beta" && !receipt.expedition && !document.querySelector("[data-companion-expedition]");
+    });
+    await page.locator("#active-character").selectOption("Alpha");
+    await navigate(page, "now");
+    await expeditionCard.getByRole("button", { name: "End expedition", exact: true }).click();
+    await expeditionCard.getByRole("button", { name: "Start expedition", exact: true }).waitFor();
+    console.log("Live expedition passed shared next stop, matched turn-in replanning, actual Companion answer and alt isolation");
+
+    await navigate(page, "characters");
+    const legacy = page.locator("[data-legacy-roster]");
+    await legacy.getByText("Legacy roster planner", { exact: true }).click();
+    await legacy.getByText("Class milestones", { exact: true }).click();
+    await legacy.getByLabel("Assign Hunter 25", { exact: true }).selectOption("Beta");
+    assert.equal(await legacy.getByLabel("Assign Hunter 25", { exact: true }).inputValue(), "Beta");
+    await legacy.screenshot({ path: path.join(capture, "legacy-roster.png") });
+
+    await navigate(page, "world-map");
+    const resources = page.locator("[data-wm-resource-atlas]");
+    await resources.getByText("Living resource atlas", { exact: true }).click();
+    await resources.getByText(/Current availability is unknown/).waitFor();
+
+    await page.evaluate(() => {
+      LivingAtlas.enable("Alpha", true);
+      LivingAtlas.record("Alpha", 1413, { x: .52, y: .29 }, 1700010000000);
+      LivingAtlas.record("Alpha", 1413, { x: .54, y: .31 }, 1700010001000);
+    });
+    await navigate(page, "journey");
+    const replay = page.locator("[data-adventure-replay]");
+    await replay.getByRole("heading", { name: "First flight" }).waitFor();
+    await replay.getByRole("button", { name: "Next", exact: true }).click();
+    await replay.getByRole("heading", { name: "The Barrens" }).waitFor();
+    assert.equal(await replay.getByRole("img", { name: "Recorded path within this zone" }).count(), 1);
+    await replay.screenshot({ path: path.join(capture, "adventure-replay.png") });
+    await replay.getByRole("button", { name: "Open saved stop on World Map" }).click();
+    await page.locator("[data-world-map]").waitFor();
+    await page.waitForFunction(() => WorldMapView._state().focused?.pin?.x === .54);
+    console.log("Roadmap surfaces passed Legacy assignment, field guide owner guard, resource source labels and replay resume");
+    await navigate(page, "now");
+
     // Follow WoW uses a real saved roster and live observations from the fixture bridge.
     const game = path.join(dir, "follow-wow-client");
     const file = path.join(game, "WTF", "Account", "Synthetic", "SavedVariables", "BackstageForever.lua");

@@ -228,6 +228,7 @@ function createLiveHttp({ live, store, config, now, http }) {
         if (!V.EVENT_ID.test(eventId)) throw notFound();
         const intent = V.validateExpedition(await readJson(req, LIMITS.small));
         const { g, m } = memberOf(req, id);
+        if (Object.hasOwn(intent, "rally") && !lead(m)) throw forbidden();
         const result = guilds.putExpedition(g, eventId, m, intent, live.now());
         if (result.error === "not_found") throw notFound();
         if (result.error) throw new HttpError(409, result.error);

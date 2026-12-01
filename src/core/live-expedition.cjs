@@ -1,0 +1,100 @@
+"use strict";
+
+const { direction } = require("./next-step.cjs");
+const { usable } = require("./build-compat.cjs");
+const { MAP_NAMES } = require("./map-names.cjs");
+
+const DURATIONS = [15, 30, 60];
+const QUEST_EVIDENCE = new Set(["verified-turn-in", "recorded-objective", "game-waypoint"]);
+const STOPS_FOR_DURATION = { 15: 2, 30: 3, 60: 4 };
+const MAX_HISTORY = 40;
+const hasPoint = p => Number.isSafeInteger(p?.mapId) && p.mapId > 0 &&
+  [p.x, p.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
+
+function startExpedition(advice, { minutes, repairs = false }, now = Date.now()) {
+  if (advice?.status !== "ok" || !DURATIONS.includes(minutes) || typeof repairs !== "boolean") return null;
+  return {
+    minutes, repairs, endsAt: now + minutes * 60_000,
+    seenSave: Date.parse(advice.character?.savedAt) || 0,
+    alreadyCompleted: new Set([...(advice.log?.completed || []), ...(advice.log?.liveCompleted || [])]),
+    liveMap: null, nextKey: null, tracked: new Map(), confirmedTurnIns: new Set(), completed: [],
+  };
+}
+
+function repairStop(pack, profile, here) {
+  if (!hasPoint(here) || profile?.source?.kind !== "wow-addon" ||
+      !["Alliance", "Horde"].includes(profile.faction) || !pack?.builds?.some(build => usable(build, profile.clientBuild))) return null;
+  let best = null;
+  for (const vendor of pack.vendors) {
+    const reactions = vendor.observedReactionsByFaction?.[profile.faction];
+    if (!vendor.repairs || !reactions?.length || !reactions.every(value => value >= 4 && value <= 8) ||
+        !vendor.positions.length || vendor.positions.some(position => position.mapId !== here.mapId)) continue;
+    for (const position of vendor.positions) {
+      if (!hasPoint(position)) continue;
+      const range = direction(here, position)?.distance;
+      if (range <= .24 && (!best || range < best.range)) best = { vendor, position, range };
+    }
+  }
+  if (!best) return null;
+  const { vendor, position } = best;
+  return {
+    key: `repair:${vendor.id}`, kind: "repair", title: `Repair at ${vendor.name}`,
+    detail: `Repairs observed ${vendor.lastSeen}. Confirm availability in WoW.`,
+    where: { ...position, mapName: MAP_NAMES[position.mapId] || null },
+    destination: vendor.name, npcId: vendor.id, source: "reference", evidence: "reference",
+    spoken: `Check repairs at ${vendor.name}.`, reason: "You added a repair stop.", manual: true,
+  };
+}
+
+function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, repair = null, confirm = null } = {}) {
+  const { character, log } = advice;
+  const result = { minutes: session.minutes, endsAt: session.endsAt, completed: session.completed, stops: [], next: null };
+  if (now >= session.endsAt) return { ...result, status: "expired" };
+  if (character?.dead) return { ...result, status: "paused" };
+  const savedAt = Date.parse(character?.savedAt) || 0;
+  const newSavedLog = savedAt > session.seenSave && !log?.live;
+  session.seenSave = Math.max(session.seenSave, savedAt);
+  const turnedIn = new Set([...(log?.liveCompleted || []), ...(newSavedLog ? log?.completed || [] : [])]);
+  for (const id of turnedIn) if (!session.alreadyCompleted.has(id)) session.confirmedTurnIns.add(id);
+  const ready = new Set(log?.live || newSavedLog ? (log?.ready || []).map(quest => quest.id) : []);
+  const finished = [...session.tracked.values()].filter(stop =>
+    (stop.manual && stop.key === confirm && session.nextKey === stop.key) ||
+    (!stop.manual && (turnedIn.has(stop.questId) || (stop.kind === "objective" && ready.has(stop.questId)))));
+  session.completed = [...session.completed, ...finished].slice(-MAX_HISTORY);
+  for (const stop of finished) session.tracked.delete(stop.key);
+  const done = new Set(session.completed.map(stop => stop.key));
+  const here = character?.position;
+  const moved = character?.live && here?.mapId && session.liveMap !== here.mapId;
+  if (character?.live && here?.mapId) session.liveMap = here.mapId;
+  const candidates = recommendations.filter(step => {
+    if (done.has(step.key) || !hasPoint(step.where)) return false;
+    if (step.kind === "training") return step.where.mapId === here?.mapId;
+    return QUEST_EVIDENCE.has(step.evidence) && !session.confirmedTurnIns.has(step.questId) && !session.alreadyCompleted.has(step.questId);
+  }).map(step => step.kind === "training" ? { ...step, manual: true } : step);
+  if (session.repairs && repair && !session.completed.some(stop => stop.kind === "repair")) candidates.push(repair);
+  const liveMap = here?.mapId || null;
+  // Same-map distance is useful for grouping, but never represents a walking time or a cross-zone route.
+  const preferred = candidates.find(step => step.questId === pinnedQuest) ||
+    (!moved && candidates.find(step => step.key === session.nextKey)) ||
+    candidates.find(step => step.kind === "repair") ||
+    candidates.find(step => step.where.mapId === liveMap) || candidates[0];
+  const stops = preferred ? [preferred] : [];
+  const remaining = candidates.filter(step => step.key !== preferred?.key);
+  while (stops.length && stops.length < STOPS_FOR_DURATION[session.minutes] && remaining.length) {
+    const origin = stops.at(-1).where;
+    const nearest = remaining.reduce((best, step, index) =>
+      (direction(origin, step.where)?.distance ?? Infinity) < (direction(origin, remaining[best].where)?.distance ?? Infinity) ? index : best, 0);
+    stops.push(remaining.splice(nearest, 1)[0]);
+  }
+  const next = preferred ? { ...preferred, expeditionEndsAt: session.endsAt, reason: `Your expedition’s next stop. ${preferred.reason}` } : null;
+  for (const stop of stops) {
+    session.tracked.delete(stop.key);
+    session.tracked.set(stop.key, stop);
+  }
+  while (session.tracked.size > MAX_HISTORY) session.tracked.delete(session.tracked.keys().next().value);
+  session.nextKey = next?.key || null;
+  return { ...result, completed: session.completed, stops: next ? [next, ...stops.slice(1)] : [], next,
+    status: next ? "active" : session.completed.length ? "complete" : "waiting" };
+}
+
+module.exports = { DURATIONS, startExpedition, updateExpedition, repairStop };

@@ -3,6 +3,7 @@
 // bundled, source-labelled references plus the player's own quests, finds and live link.
 const { MAP_NAMES } = require("./companion-tools.cjs");
 const { matchingLiveFrame } = require("./character-freshness.cjs");
+const { nodeSkill } = require("./gathering-loop.cjs");
 
 const GATHER_SPELLS = { 2366: "herb", 2368: "herb", 3570: "herb", 2575: "ore", 2576: "ore", 3564: "ore" };
 const KINDS = ["quest-turnin", "quest-giver", "quest-objective", "rare", "flight", "class-trainer", "profession-trainer", "vendor", "herb", "ore", "chest", "community", "find", "town", "mailbox", "npc"];
@@ -72,8 +73,10 @@ function buildStaticIndex({ knowledgePack = null, npcReference = null, travelRef
   }
   for (const r of acquisitionPack?.rows || []) {
     if (r.kind !== "gathered-object-loot") continue;
-    const kind = GATHER_SPELLS[r.gatherSpellId] || "herb";
-    for (const p of (r.positions || []).slice(0, 6)) add({ id: `node:${r.sourceKey}:${p.mapId}:${Math.round(p.x * 1000)}:${Math.round(p.y * 1000)}`, kind, label: r.referenceName || "Resource", sub: kind === "ore" ? "Mining node (reference)" : "Herb (reference)", mapId: p.mapId, x: p.x, y: p.y, lastSeen: r.observedOn || null, evidence: "historical", source: "Efficient Games, CC BY 4.0" });
+    const kind = GATHER_SPELLS[r.gatherSpellId];
+    if (!kind) continue;
+    const skill = r.requiredRank ?? worldPack?.nodes?.find(n => n.id === r.entityId && n.kind === kind)?.skill ?? nodeSkill(r.referenceName);
+    for (const p of (r.positions || []).slice(0, 6)) add({ id: `node:${r.itemId}:${r.sourceKey}:${p.mapId}:${Math.round(p.x * 1000)}:${Math.round(p.y * 1000)}`, kind, label: r.referenceName || "Resource", sub: kind === "ore" ? "Mining node (reference)" : "Herb (reference)", mapId: p.mapId, x: p.x, y: p.y, skill, itemIds: [r.itemId], build: r.clientBuild, lastSeen: r.observedOn || null, evidence: "historical", source: "Efficient Games, CC BY 4.0" });
   }
   // World finds (optional): rare enemies where a player met them, reference herb and ore spots,
   // ordinary chests and mailboxes.
@@ -247,7 +250,7 @@ function findPins(profile, mapId) {
   for (const r of profile?.gathering?.records || []) {
     if (r.mapId !== mapId || !pt(r)) continue;
     const f = FIND[r.method] || FIND.herbalism;
-    out.push({ id: `find:${r.id}`, kind: "find", gather: f.gather, label: r.name || f.label, sub: f.sub, mapId, x: r.x, y: r.y, lastSeen: r.observedAt?.slice?.(0, 10) || null, source: "Recorded by your addon",
+    out.push({ id: `find:${r.id}`, kind: "find", gather: f.gather, label: r.name || f.label, sub: f.sub, mapId, x: r.x, y: r.y, itemIds: r.itemIds || [], lastSeen: r.observedAt?.slice?.(0, 10) || null, source: "Recorded by your addon",
       provenance: { kind: "private-find", geometry: "standing-point", build: r.clientBuild || null, source: "Your addon" } });
   }
   return out;
@@ -377,7 +380,6 @@ class WorldMap {
     this.staticNpcIds = new Set();
     for (const pins of this.static.values()) for (const p of pins) if (p.npcId) this.staticNpcIds.add(p.npcId);
     // Names and skills of gathering nodes by object id (community rows often carry the id only).
-    const { nodeSkill } = require("./gathering-loop.cjs");
     this.nodeNames = new Map();
     for (const n of worldPack?.nodes || []) this.nodeNames.set(n.id, { name: n.name, skill: n.skill ?? nodeSkill(n.name) });
     for (const r of acquisitionPack?.rows || []) if (r.kind === "gathered-object-loot" && r.entityId && r.referenceName && !this.nodeNames.has(r.entityId)) this.nodeNames.set(r.entityId, { name: r.referenceName, skill: nodeSkill(r.referenceName) });
@@ -500,6 +502,7 @@ class WorldMap {
         liveKey: profile?.source?.kind === "wow-addon" ? require("./live-bridge.cjs").liveKeyFor(profile.source.id) ?? -1 : null,
       },
       pins, counts, areas, camps: hostileCamps(areas), heat,
+      resourceContext: { skills, build: profile?.clientBuild || null },
       rares: require("./world-finds.cjs").rareSummary(this.worldPack, mapId),
       attribution: "Reference data from Efficient Games (https://efficient.games), CC BY 4.0. Positions are approximate community observations." + (community ? " Community layer: spots and NPCs at least 3 Backstage Forever players shared anonymously." : ""),
       community: communitySummary(community, shared, { skills }),

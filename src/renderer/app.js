@@ -435,6 +435,7 @@ function invalidateCharacterSelection() {
   root.querySelector("[data-helper-owner]")?.remove();
   JourneyView.invalidate();
   globalThis.TravelPlannerView?.invalidate?.();
+  root.querySelector("[data-companion-expedition]")?.remove();
   const preview = root.querySelector("[data-companion-quest-preview]");
   if (preview) {
     preview.replaceChildren();
@@ -556,6 +557,7 @@ function paintCharacterFreshness() {
     if (location.textContent !== description) location.textContent = description;
     const live = kind === "live" ? window.LiveLink.status().questPreview : null;
     paintCompanionQuestPreview(current, live);
+    refreshCompanionExpedition();
   }
 }
 window.addEventListener("bf-live-status", () => {
@@ -564,6 +566,36 @@ window.addEventListener("bf-live-status", () => {
   const live = window.LiveLink?.status();
   if (state && live?.liveProfileId && live.liveProfileId !== state.activeProfileId) void refreshGameSnapshot();
 });
+
+let companionExpeditionRead = null;
+function refreshCompanionExpedition() {
+  if (page !== "assistant" || !api.questLoop) return;
+  const preview = root.querySelector("[data-companion-quest-preview]");
+  const id = state?.activeProfileId;
+  if (!preview || !id || characterSelectionPending() ||
+      (companionExpeditionRead?.preview === preview && Date.now() - companionExpeditionRead.at < 3000)) return;
+  const request = companionExpeditionRead = { preview, at: Date.now() };
+  api.questLoop().then(receipt => {
+    if (companionExpeditionRead !== request || !preview.isConnected || page !== "assistant" ||
+        characterSelectionPending() || state.activeProfileId !== id || receipt?.profileId !== id) return;
+    const card = preview.parentElement.querySelector("[data-companion-expedition]");
+    const stop = receipt.expedition?.next;
+    if (!stop || receipt.nextAction?.key !== stop.key) { card?.remove(); return; }
+    const display = card || document.createElement("section");
+    const label = stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Forever reference";
+    const signature = JSON.stringify([stop.key, stop.title, label, stop.where]);
+    if (display.dataset.expeditionSignature === signature) return;
+    display.dataset.companionExpedition = "";
+    display.dataset.expeditionSignature = signature;
+    display.className = "companion-expedition";
+    display.innerHTML = `<h3>Expedition next stop</h3><p><strong>${esc(stop.title)}</strong> · ${label}</p><button type="button">Show next stop</button>`;
+    display.querySelector("button").onclick = () => {
+      if (state.activeProfileId !== id || characterSelectionPending() || !display.isConnected) return;
+      if (WorldMapView.focusNextAction(stop, id)) root.querySelector('[data-nav="world-map"]')?.click();
+    };
+    if (!card) preview.before(display);
+  }).catch(() => {});
+}
 
 function paintCompanionQuestPreview(current, live) {
   const panel = root.querySelector("[data-companion-quest-preview]");
@@ -976,7 +1008,7 @@ function adventure() {
 }
 function characters() {
   const p = profile();
-  return `<div class="bf-page bf-parchment characters-page">${PageHero.render({ art: "characters", eyebrow: "Characters · Journal", title: p ? esc(p.name) : "Your characters", character: p, subtitle: p ? `Level ${esc(p.level)} ${esc(p.className || "")} · ${esc(CommandCenter.age(p))}` : "Play a character with the addon on and log out: they appear here. Or add one by hand below.", aside: `<span class="ph-chip">${state.profiles.length} character${state.profiles.length === 1 ? "" : "s"}</span>` })}${CharacterGuidance.page()}<div class="grid"><section class="panel"><div class="panel-header"><h3>${p ? "Character journal" : "Create a character"}</h3>${p ? '<button type="button" class="subtle" data-nav="badges" data-active-badge-case>View badge case</button>' : '<span class="tag">Stored locally</span>'}</div><form id="character-form">${characterFields(p)}<label class="full notes-label">Private notes<textarea name="notes" maxlength="20000" placeholder="Build ideas, profession plans, places to revisit…">${esc(p?.notes || "")}</textarea></label><div class="actions"><button type="submit" class="${p ? "subtle" : "primary"}">${p ? "Save character" : "Create character"}</button>${p ? '<button type="button" data-command="delete-character" class="danger">Delete character</button>' : ""}</div></form><p class="snapshot-hint"><span data-snapshot-age>${esc(snapshotLabel(p))}</span><br>${savedHelp}</p><p class="corner-note">Private notes and goals are never automatically included in AI requests.</p></section><aside class="panel"><div class="panel-header"><h3>Your roster</h3><button data-command="new-character" class="subtle">+ New</button></div><div class="character-list">${state.profiles.map((item) => `<button data-character="${esc(item.id)}" class="${item.id === p?.id ? "selected" : ""}"><span class="avatar class-sigil" data-class="${esc(item.className)}"><img src="${portrait(item.className)}" alt=""><span>${sigil(item.className)}</span></span><span>${esc(item.name)}<small>${esc(item.className)} · Level ${item.level} · ${esc(item.realm || "Realm not set")}</small><small>${item.source?.kind === "wow-addon" ? "Game snapshot · " + esc(CommandCenter.age(item)) : "Manual journal"}</small></span></button>`).join("") || '<div class="empty">No characters yet.</div>'}</div><div class="callout">Another character missing? Play them with the addon on and log out (or type /reload): they appear here.</div></aside></div></div>`;
+  return `<div class="bf-page bf-parchment characters-page">${PageHero.render({ art: "characters", eyebrow: "Characters · Journal", title: p ? esc(p.name) : "Your characters", character: p, subtitle: p ? `Level ${esc(p.level)} ${esc(p.className || "")} · ${esc(CommandCenter.age(p))}` : "Play a character with the addon on and log out: they appear here. Or add one by hand below.", aside: `<span class="ph-chip">${state.profiles.length} character${state.profiles.length === 1 ? "" : "s"}</span>` })}${CharacterGuidance.page()}${window.LegacyRoster?.markup(state) || ""}<div class="grid"><section class="panel"><div class="panel-header"><h3>${p ? "Character journal" : "Create a character"}</h3>${p ? '<button type="button" class="subtle" data-nav="badges" data-active-badge-case>View badge case</button>' : '<span class="tag">Stored locally</span>'}</div><form id="character-form">${characterFields(p)}<label class="full notes-label">Private notes<textarea name="notes" maxlength="20000" placeholder="Build ideas, profession plans, places to revisit…">${esc(p?.notes || "")}</textarea></label><div class="actions"><button type="submit" class="${p ? "subtle" : "primary"}">${p ? "Save character" : "Create character"}</button>${p ? '<button type="button" data-command="delete-character" class="danger">Delete character</button>' : ""}</div></form><p class="snapshot-hint"><span data-snapshot-age>${esc(snapshotLabel(p))}</span><br>${savedHelp}</p><p class="corner-note">Private notes and goals are never automatically included in AI requests.</p></section><aside class="panel"><div class="panel-header"><h3>Your roster</h3><button data-command="new-character" class="subtle">+ New</button></div><div class="character-list">${state.profiles.map((item) => `<button data-character="${esc(item.id)}" class="${item.id === p?.id ? "selected" : ""}"><span class="avatar class-sigil" data-class="${esc(item.className)}"><img src="${portrait(item.className)}" alt=""><span>${sigil(item.className)}</span></span><span>${esc(item.name)}<small>${esc(item.className)} · Level ${item.level} · ${esc(item.realm || "Realm not set")}</small><small>${item.source?.kind === "wow-addon" ? "Game snapshot · " + esc(CommandCenter.age(item)) : "Manual journal"}</small></span></button>`).join("") || '<div class="empty">No characters yet.</div>'}</div><div class="callout">Another character missing? Play them with the addon on and log out (or type /reload): they appear here.</div></aside></div></div>`;
 }
 function assistant() {
   const p = profile();
@@ -1276,7 +1308,8 @@ function syncCompanion() {
   retireCompanion(Boolean(previous) || companionView() === "ai");
 }
 window.DeskView?.init({ navigate: (next) => { page = next; render(); }, page: () => (state?.onboarded && !setupOpen ? page : "") });
-window.LiveGuild?.init({ page: () => (state?.onboarded && !setupOpen ? page : ""), profileId: () => state?.activeProfileId ?? null });
+window.LiveGuild?.init({ page: () => (state?.onboarded && !setupOpen ? page : ""), profileId: () => state?.activeProfileId ?? null,
+  profile: id => state?.profiles.find(p => p.id === id) });
 Support.init({ api, root, esc, active: () => Boolean(state?.onboarded) && !setupOpen && page === "guide" });
 async function refreshRecoveryDetails() {
   const restoredState = state, mutation = stateMutationEpoch;
@@ -1295,6 +1328,7 @@ Recovery.init({ api, root, esc, active: () => Boolean(state?.onboarded) && !setu
       JourneyView.invalidate();
       window.FieldWatch?.remove();
       window.LivingAtlas?.remove();
+      window.LegacyRoster?.clear();
       window.ObjectiveView?.clearNotices();
       retireCompanion(false); Support.invalidate();
       Company.invalidate(true); Director.invalidate(); QuestGuide.invalidate(true);
@@ -1309,12 +1343,20 @@ Recovery.init({ api, root, esc, active: () => Boolean(state?.onboarded) && !setu
     return next;
   }
 });
+window.LegacyRoster?.init({ root, state: () => state, escape: esc });
 Voice.init({api, root, esc, render,
   active: () => Boolean(state?.onboarded) && !setupOpen && ["assistant", "adventure"].includes(page),
   profileId: () => state?.activeProfileId,
   busy: () => sending || chatStarting,
   ready: () => companionReady,
   answer: () => messages.findLast(m => m.role === "assistant")?.text,
+  guideMap: answer => {
+    if (characterSelectionPending() || answer.profileId !== state?.activeProfileId) return;
+    const opened = answer.step ? WorldMapView.focusNextAction(answer.step, answer.profileId)
+      : answer.where ? WorldMapView.focus({ ...answer.where, kind: "quest-turnin", questId: answer.questId, label: answer.where.name || answer.title }, { revealGoal: true })
+        : answer.mapId && WorldMapView.focusZone(answer.mapId);
+    if (opened) root.querySelector('[data-nav="world-map"]')?.click();
+  },
   plan: () => guidanceProfileId === state?.activeProfileId ? guidance : null,
 });
 Memory.init({api, root, esc,
@@ -2002,6 +2044,7 @@ root.addEventListener("click", (event) => {
           Party.remove(target);
           window.FieldWatch?.remove(target);
           window.LivingAtlas?.remove(target);
+          window.LegacyRoster?.clear(target);
           window.ObjectiveView?.clearNotices(target);
           DesktopViewPresets.remove(target);
           await refreshBrief();
@@ -2035,6 +2078,7 @@ root.addEventListener("click", (event) => {
           Party.invalidate(); Party.remove();
           window.FieldWatch?.remove();
           window.LivingAtlas?.remove();
+          window.LegacyRoster?.clear();
           window.ObjectiveView?.clearNotices();
           chatGeneration++;
           autosaveGeneration++;
@@ -2069,6 +2113,7 @@ root.addEventListener("click", (event) => {
           Party.invalidate(); Party.remove();
           window.FieldWatch?.remove();
           window.LivingAtlas?.remove();
+          window.LegacyRoster?.clear();
           window.ObjectiveView?.clearNotices();
           CommandCenter.remove();
           GuidedRouteView.removeSkips();
@@ -2539,7 +2584,7 @@ async function refreshGameSnapshot() {
     paintCharacterFreshness();
   }
 }
-setInterval(refreshGameSnapshot, 5000);
+setInterval(async () => { await refreshGameSnapshot(); refreshCompanionExpedition(); }, 5000);
 
 document.addEventListener("visibilitychange", () => {
   document.body.dataset.paused = String(document.hidden);

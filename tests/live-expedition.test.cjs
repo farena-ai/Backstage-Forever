@@ -1,0 +1,92 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { recommendSteps } = require("../src/core/next-step.cjs");
+const { quickAnswer, isNextQuestion } = require("../src/core/quick-answers.cjs");
+const { startExpedition, updateExpedition, repairStop } = require("../src/core/live-expedition.cjs");
+
+const started = Date.parse("2026-12-01T00:00:00Z");
+const point = (mapId, x = .5) => ({ mapId, mapName: mapId === 1413 ? "The Barrens" : "Durotar", x, y: .3 });
+const active = (id, mapId = 1413) => ({ id, title: `Quest ${id}`, where: { ...point(mapId, .53), evidence: "recorded-objective" } });
+const ready = id => ({ id, title: `Quest ${id}`, turnIn: { ...point(1413, .54), name: "Receiver", evidence: "verified-turn-in" } });
+const journal = ({ mapId = 1413, live = true, active: a = [active(1), active(2)], ready: r = [], completed = [], liveCompleted = [], save = started - 1000 } = {}) => ({
+  status: "ok",
+  character: { name: "Player", level: 20, position: point(mapId), live, savedAt: new Date(save).toISOString() },
+  log: { active: a, ready: r, completed, liveCompleted, live, known: true },
+});
+const update = (session, advice, options = {}) => updateExpedition(session, advice, recommendSteps(advice), { now: started + 500, ...options });
+
+test("a live objective advances to its exact hand-in and then to the next quest", () => {
+  const initial = journal();
+  const session = startExpedition(initial, { minutes: 30, repairs: false }, started);
+  assert.equal(update(session, initial).next.key, "quest:1");
+  const turn = update(session, journal({ active: [active(2)], ready: [ready(1)] }));
+  assert.equal(turn.next.key, "hand-in:1");
+  assert.equal(turn.next.destination, "Receiver");
+  assert.deepEqual(turn.completed.map(stop => stop.key), ["quest:1"]);
+  const next = update(session, journal({ active: [active(2)], liveCompleted: [1] }));
+  assert.equal(next.next.key, "quest:2");
+  assert.deepEqual(next.completed.map(stop => stop.key), ["quest:1", "hand-in:1"]);
+  assert.equal(isNextQuestion("What is my next stop?"), true);
+  assert.equal(isNextQuestion("What’s my next expedition stop?"), true);
+  assert.equal(isNextQuestion("What's the next expedition stop?"), true);
+  const reply = quickAnswer("What is my next stop?", { advise: () => ({ ...initial, nextAction: next.next }) });
+  assert.match(reply.text, /Quest 2/);
+  assert.match(reply.text, /expedition/i);
+});
+
+test("saved fallback and missing quests cannot award completion, and a live zone change reranks", () => {
+  const initial = journal({ active: [active(1), active(2, 1411)] });
+  const session = startExpedition(initial, { minutes: 15 }, started);
+  assert.equal(update(session, initial).next.questId, 1);
+  const fallback = update(session, journal({ live: false, active: [active(2, 1411)], completed: [1] }));
+  assert.deepEqual(fallback.completed, []);
+  assert.equal(fallback.next.source, "saved");
+  const moved = update(session, journal({ mapId: 1411, active: [active(1), active(2, 1411)] }));
+  assert.equal(moved.next.questId, 2);
+  assert.deepEqual(moved.completed, []);
+  const confirmed = update(session, journal({ mapId: 1411, active: [active(2, 1411)], liveCompleted: [1] }));
+  assert.deepEqual(confirmed.completed.map(stop => stop.key), ["quest:1"]);
+  assert.equal(update(session, initial, { now: started + 900000 }).status, "expired");
+});
+
+test("a confirmed turn-in cannot return as a different stop from an older save", () => {
+  const initial = journal({ active: [active(1), active(2)] });
+  const session = startExpedition(initial, { minutes: 15 }, started);
+  assert.equal(update(session, initial).next.key, "quest:1");
+  assert.equal(update(session, journal({ active: [active(2)], liveCompleted: [1] })).next.key, "quest:2");
+  const fallback = update(session, journal({ live: false, active: [], ready: [ready(1)] }));
+  assert.equal(fallback.next, null);
+});
+
+test("disconnect does not replay a save already superseded by live quest evidence", () => {
+  const initial = journal();
+  const session = startExpedition(initial, { minutes: 15 }, started);
+  assert.equal(update(session, initial).next.key, "quest:1");
+  const save = started + 1000;
+  assert.deepEqual(update(session, journal({ save })).completed, []);
+  const fallback = update(session, journal({ live: false, save, ready: [ready(1)], active: [active(2)] }));
+  assert.deepEqual(fallback.completed, []);
+  const freshSave = update(session, journal({ live: false, save: save + 1000, ready: [ready(1)], active: [active(2)] }));
+  assert.deepEqual(freshSave.completed.map(stop => stop.key), ["quest:1"]);
+});
+
+test("repair visits use a same-map historical nonhostile record and explicit confirmation", () => {
+  const initial = journal({ active: [] });
+  const profile = { source: { kind: "wow-addon" }, faction: "Horde", clientBuild: "1.60.1.10" };
+  const pack = { builds: ["1.60.1.10"], vendors: [
+    { id: 1, name: "Hostile smith", repairs: true, lastSeen: "2026-11-09", positions: [point(1413)], observedReactionsByFaction: { Horde: [2] } },
+    { id: 2, name: "Local smith", repairs: true, lastSeen: "2026-11-09", positions: [point(1413, .55)], observedReactionsByFaction: { Horde: [5] } },
+  ] };
+  const repair = repairStop(pack, profile, initial.character.position);
+  assert.equal(repair.destination, "Local smith");
+  assert.match(repair.detail, /2026-11-09/);
+  assert.equal(repairStop(pack, { ...profile, faction: "Alliance" }, initial.character.position), null);
+  const session = startExpedition(initial, { minutes: 30, repairs: true }, started);
+  assert.equal(update(session, initial, { repair }).next.key, repair.key);
+  assert.equal(update(session, initial, { repair }).completed.length, 0);
+  const marked = update(session, initial, { repair, confirm: repair.key });
+  assert.equal(marked.next, null);
+  assert.equal(marked.completed.length, 1);
+});

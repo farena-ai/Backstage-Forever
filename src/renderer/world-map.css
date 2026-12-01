@@ -227,3 +227,7 @@
 .wm-quest-loop-complete { margin: 7px 0 0; font-size: 12px; color: #304d2e; }
 .wm-goal .wm-goal-evidence { padding: 6px 8px; margin: 6px 0; border-left: 2px solid #ddb770; background: #fff5d41c; font-size: 12px; }
 .wm-goal .wm-goal-evidence[data-wm-goal-evidence="likely-quest-giver"], .wm-goal .wm-goal-evidence[data-wm-goal-evidence="missing-location"] { border-left-style: dashed; }
+.wm-resources summary { font-weight: 700; cursor: pointer; }
+.wm-resources ol { padding: 0; list-style: none; display: grid; gap: .55rem; }
+.wm-resources li { display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; border-inline-start: 2px solid #5bada0; padding-inline-start: .65rem; }
+.wm-resources li button { justify-self: start; }

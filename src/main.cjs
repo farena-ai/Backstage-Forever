@@ -113,6 +113,8 @@ let latestObservation = null;
 let latestObservationRoot = null;
 let gameActionEpoch = 0;
 const links = {
+  legacyGuide: require("./core/legacy-planner.cjs").LEGACY_SOURCE,
+  campGuide: "https://news.blizzard.com/en-us/article/24301516/gather-around-the-campfire-in-world-of-warcraft-forever",
   website: "https://www.backstagecoding.com/",
   "forever-class-overview": "https://news.blizzard.com/en-us/article/24304075/create-the-hero-you-want-to-be-in-world-of-warcraft-forever",
   "forever-hotfixes": require("./core/forever-hotfixes.cjs").SOURCE_URL,
@@ -385,7 +387,7 @@ app.whenReady().then(async () => {
       // A live disconnect alone cannot prevent the saved source reopening next launch.
       store.recovery.disconnectSavedGame();
       const result = await operation();
-      nearbyLoops.clear(); dismissedNow.clear();
+      nearbyLoops.clear(); dismissedNow.clear(); expeditions.clear();
       privateWeekly.clear();
       privateAfterAction.clear();
       return result;
@@ -689,7 +691,10 @@ app.whenReady().then(async () => {
         });
       }
     }
-    return store.saveState(next);
+    const saved = store.saveState(next);
+    const retained = new Set(next.profiles.map(p => p.id));
+    for (const id of expeditions.keys()) if (!retained.has(id)) expeditions.delete(id);
+    return saved;
   });
   handle("saveProvider", (input) => {
     v.object(input, ["provider", "model", "endpoint", "apiKey", "authMode"]);
@@ -801,7 +806,16 @@ app.whenReady().then(async () => {
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
     advise: (profileId) => adviceWithNextAction(profileId),
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
-    planner: Object.fromEntries(["nextStep", "alts", "worldTracker", "characterSheet", "playSession"].map((n) => [n, () => views[n]?.()])),
+    planner: {
+      ...Object.fromEntries(["alts", "worldTracker", "characterSheet", "playSession"].map(n => [n, () => views[n]?.()])),
+      nextStep: () => {
+        const id = activeOwner();
+        const advice = leveling.advise(id);
+        if (advice.status !== "ok") return { profileId: id, step: null };
+        const options = stepOptions(id);
+        return { profileId: id, step: planNextAction(advice, options, currentLoop(id, advice, options)).nextAction };
+      },
+    },
     // Talent questions use WoW Forever's own trees from the player's game client (read locally, never bundled).
     talents: { trees: (className) => gameData.talents(className), build: () => gameData.build(), ready: () => gameData.cached("talents") },
     vendorPack: (()=>{try{return require('./core/vendor-facts.cjs').loadVendorPack();}catch{return null;}})(),
@@ -888,7 +902,8 @@ app.whenReady().then(async () => {
   });
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
-  const nearbyLoops = new Map(), dismissedNow = new Map();
+  const { startExpedition, updateExpedition, repairStop } = require("./core/live-expedition.cjs");
+  const nearbyLoops = new Map(), dismissedNow = new Map(), expeditions = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
   const loopOwner = (id) => {
     const p = leveling.profile(id);
@@ -914,10 +929,24 @@ app.whenReady().then(async () => {
     found.loop = advanceLoop(found.loop, advice, holdPosition);
     return found.loop;
   }
-  function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id)) {
+  function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id), confirm = null) {
     if (advice.status !== "ok") return advice;
     const options = stepOptions(id), loop = currentLoop(id, advice, options);
     const plan = planNextAction(advice, options, loop);
+    const current = expeditions.get(id);
+    if (current && (current.owner !== loopOwner(id) || Date.now() >= current.session.endsAt)) expeditions.delete(id);
+    if (current && expeditions.has(id)) {
+      const repair = current.session.repairs ? repairStop(companionService.vendorPack, leveling.profile(id), advice.character.position) : null;
+      const expedition = updateExpedition(current.session, advice, plan.recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+      const notTurnedIn = step => !current.session.confirmedTurnIns.has(step?.questId);
+      const recommendations = plan.recommendations.filter(notTurnedIn);
+      const pin = options.pinnedQuest != null ? recommendations.find(step => step.questId === options.pinnedQuest) : null;
+      if (expedition.next && pin && expedition.next.questId !== pin.questId) {
+        return { ...advice, recommendations, loop: null, loopStep: null, nextAction: pin, expedition: { ...expedition, next: null, status: "pinned" } };
+      }
+      const nextAction = expedition.next || (notTurnedIn(plan.nextAction) ? plan.nextAction : recommendations[0] || null);
+      return { ...advice, recommendations, loop: null, loopStep: null, nextAction, expedition };
+    }
     const visibleLoop = loop && loop.currentIndex >= 0 ? {
       ...loop,
       paused: !plan.loopStep,
@@ -934,13 +963,35 @@ app.whenReady().then(async () => {
     const advice = adviceWithNextAction(profileId);
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
-    return { ...advice, profileId, log, canPlanLoop: Boolean(!advice.loop && buildLoop(advice, stepOptions(profileId))) };
+    return { ...advice, profileId, log, canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   });
   handle("questLoop", (...args) => {
     if (args.length) throw Error("Invalid quest loop request.");
     const profileId = activeOwner();
     const advice = adviceWithNextAction(profileId);
-    return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null };
+    return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null };
+  }, { privateOnly: true });
+  handle("changeExpedition", (...args) => {
+    const [id, action, value] = args;
+    if (typeof id !== "string" || id !== activeOwner()) throw Error("Choose the current character.");
+    const advice = leveling.advise(id);
+    if (action === "start" && args.length === 3 && value && typeof value === "object" &&
+        Object.keys(value).sort().join(",") === "minutes,repairs") {
+      const session = startExpedition(advice, value);
+      if (!session) throw Error("Choose a session length and check your character.");
+      if (expeditions.has(id)) throw Error("End the current expedition first.");
+      if (expeditions.size >= 20) expeditions.delete(expeditions.keys().next().value);
+      expeditions.set(id, { owner: loopOwner(id), session });
+    } else if (action === "end" && args.length === 2) {
+      expeditions.delete(id);
+    } else if (action === "mark" && args.length === 3 && typeof value === "string") {
+      const { expedition } = adviceWithNextAction(id, advice);
+      if (expedition?.next?.key !== value || !expedition.next.manual) throw Error("This stop changed. Refresh your expedition.");
+      adviceWithNextAction(id, advice, value);
+    } else {
+      throw Error("Invalid expedition request.");
+    }
+    return { profileId: id };
   }, { privateOnly: true });
   handle("changeQuestLoop", (...args) => {
     const [action, id] = args;
@@ -1435,6 +1486,12 @@ app.whenReady().then(async () => {
     if (args.length) throw Error("Invalid next step request.");
     return { profileId: activeOwner(), step: suggestedStep(leveling.advise()) };
   });
+  handle("fieldGuide", (...args) => {
+    const [id, question] = args;
+    if (args.length !== 2 || !id || id !== activeOwner() || typeof question !== "string" || !question.trim() || question.length > 500) throw Error("Choose the current character and ask a short WoW question.");
+    const answer = require("./core/field-guide.cjs").fieldGuideAnswer(question.trim(), { advice: adviceWithNextAction(id), profile: leveling.profile(id), travelReference });
+    return { ...answer, profileId: id };
+  }, { privateOnly: true });
   const { buildAtlas, loadEncounters } = require("./core/dungeon-atlas.cjs");
   const { dungeonProgression } = require("./core/dungeon-progression.cjs");
   const encounters = loadEncounters();
@@ -1649,6 +1706,7 @@ app.whenReady().then(async () => {
       guildRuns.reset();
       localPlanPack.reset();
       const fresh = store.reset();
+      expeditions.clear();
       privateAfterAction.clear();
       wishlist?.clear(); // starred loot belongs to the characters just deleted
       statWeights?.clear(); gearPins?.clear(); // and so do their stat weights and pinned gear targets

@@ -240,3 +240,7 @@
 @media (forced-colors: active) {
   .lg-status, .lg-step, .lg-slot, .lg-chip, .lg-node, .lg-consent-box { border-color: CanvasText; }
 }
+.lg-rally { margin-top: .8rem; padding: .8rem .9rem; border-inline-start: 2px solid #a88b58; background: #8a633513; }
+.lg-rally h4 { margin: 0 0 .45rem; }
+.lg-rally-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .55rem; align-items: end; }
+.lg-rally-edit button { justify-self: start; }

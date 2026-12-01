@@ -105,6 +105,22 @@ const EXPEDITIONS_SCHEMA = `
     DELETE FROM guild_expedition_recaps WHERE guild = NEW.guild AND event = NEW.id;
   END;
 `;
+const RALLY_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS guild_rallies (
+    guild TEXT NOT NULL, event TEXT NOT NULL, revision TEXT NOT NULL,
+    event_revision TEXT NOT NULL, place TEXT NOT NULL, supplies TEXT NOT NULL,
+    PRIMARY KEY (guild, event),
+    FOREIGN KEY (guild, event) REFERENCES guild_events(guild, id) ON DELETE CASCADE
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS guild_rally_arrivals (
+    guild TEXT NOT NULL, event TEXT NOT NULL, name_key TEXT NOT NULL,
+    rally_revision TEXT NOT NULL, signup_version INTEGER NOT NULL, signup_role TEXT NOT NULL,
+    PRIMARY KEY (guild, event, name_key),
+    FOREIGN KEY (guild, event) REFERENCES guild_rallies(guild, event) ON DELETE CASCADE,
+    FOREIGN KEY (guild, event, name_key) REFERENCES guild_signups(guild, event, name_key) ON DELETE CASCADE,
+    FOREIGN KEY (guild, name_key) REFERENCES guild_members(guild, name_key) ON DELETE CASCADE
+  ) WITHOUT ROWID;
+`;
 const EXPEDITION_ROLES = new Set(["tank", "healer", "damage"]);
 const expeditionRevision = row => sha256hex(JSON.stringify(eventShape(row)));
 const HOUR = 3_600_000, DAY = 86_400_000;
@@ -333,6 +349,7 @@ class Guilds {
       if (!old && this.liveEventCount(guild.id, now) >= MAX_LIVE_EVENTS) return { error: "full" };
       if (old) {
         this.run("DELETE FROM guild_expedition_ready WHERE guild = ? AND event = ?", guild.id, e.id);
+        this.run("DELETE FROM guild_rallies WHERE guild = ? AND event = ?", guild.id, e.id);
         // A new time means a new reminder and a message that takes answers again.
         const moved = row.at_ms !== atMs;
         this.run(`UPDATE guild_events SET version = ?, editor_name = ?, editor_realm = ?, at = ?, at_ms = ?, place = ?, title = ?, note = ?,
@@ -365,6 +382,7 @@ class Guilds {
       if (!old && this.get("SELECT COUNT(*) AS c FROM guild_signups WHERE guild = ? AND event = ?", guild.id, eventId).c >= MAX_SIGNUPS)
         return { accepted: false, reason: "full", signup: null };
       this.run("DELETE FROM guild_expedition_ready WHERE guild = ? AND event = ? AND name_key = ?", guild.id, eventId, key);
+      this.run("DELETE FROM guild_rally_arrivals WHERE guild = ? AND event = ? AND name_key = ?", guild.id, eventId, key);
       this.run(`INSERT INTO guild_signups(guild, event, name_key, name, realm, answer, version, via, relayed, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(guild, event, name_key) DO UPDATE SET name = excluded.name, realm = excluded.realm, answer = excluded.answer,
           version = excluded.version, via = excluded.via, relayed = excluded.relayed, at = excluded.at`,
@@ -404,12 +422,24 @@ class Guilds {
     const summary = status === "finished" ? this.get(`
       SELECT attended, bosses, duration_sec AS durationSec FROM guild_expedition_recaps
       WHERE guild = ? AND event = ? AND at_ms = ?`, guild.id, eventId, event.at_ms) : null;
+    const camp = status === "open" ? this.get(`SELECT revision, place, supplies FROM guild_rallies
+      WHERE guild = ? AND event = ? AND event_revision = ?`, guild.id, eventId, revision) : null;
+    const arrivals = camp ? this.all(`SELECT m.name, s.answer AS role, r.name_key FROM guild_rally_arrivals r
+      JOIN guild_signups s USING (guild, event, name_key)
+      JOIN guild_members m USING (guild, name_key)
+      WHERE r.guild = ? AND r.event = ? AND r.rally_revision = ?
+        AND r.signup_version = s.version AND r.signup_role = s.answer ORDER BY r.name_key`, guild.id, eventId, camp.revision) : [];
+    const arrived = arrivals.some(row => row.name_key === member.name_key);
     return {
       status, revision,
       mine: status === "open" && EXPEDITION_ROLES.has(signup?.answer)
         ? { role: signup.answer, version: signup.version, ready: ready.some(r => r.name_key === member.name_key) } : null,
       ready: ready.map(({ name, role }) => ({ name, role })),
       recap: summary ? { ...summary } : null,
+      rallyRevision: camp?.revision || null,
+      rally: camp ? { place: camp.place, supplies: camp.supplies } : null,
+      arrivals: arrivals.map(({ name, role }) => ({ name, role })),
+      arrived,
     };
   }
 
@@ -417,9 +447,26 @@ class Guilds {
     return this.store.tx(() => {
       const current = this.expedition(guild, eventId, member, now);
       if (!current) return { error: "not_found" };
-      if (current.status !== "open" || current.revision !== intent.revision || current.mine?.version !== intent.signupVersion ||
+      if (current.status !== "open" || current.revision !== intent.revision) return { error: "event_changed" };
+      if (Object.hasOwn(intent, "rally")) {
+        if (current.rallyRevision !== intent.rallyRevision) return { error: "event_changed" };
+        if (JSON.stringify(current.rally) === JSON.stringify(intent.rally)) return { view: current, changed: false };
+        this.run("DELETE FROM guild_rallies WHERE guild = ? AND event = ?", guild.id, eventId);
+        if (intent.rally) this.run(`INSERT INTO guild_rallies(guild, event, revision, event_revision, place, supplies)
+          VALUES (?, ?, ?, ?, ?, ?)`, guild.id, eventId, crypto.randomBytes(32).toString("hex"), current.revision, intent.rally.place, intent.rally.supplies);
+        return { view: this.expedition(guild, eventId, member, now), changed: true };
+      }
+      if (current.mine?.version !== intent.signupVersion ||
           current.mine.role !== intent.signupRole)
         return { error: "event_changed" };
+      if (Object.hasOwn(intent, "arrived")) {
+        if (!current.rally || current.rallyRevision !== intent.rallyRevision) return { error: "event_changed" };
+        if (current.arrived === intent.arrived) return { view: current, changed: false };
+        this.run("DELETE FROM guild_rally_arrivals WHERE guild = ? AND event = ? AND name_key = ?", guild.id, eventId, member.name_key);
+        if (intent.arrived) this.run(`INSERT INTO guild_rally_arrivals(guild, event, name_key, rally_revision, signup_version, signup_role)
+          VALUES (?, ?, ?, ?, ?, ?)`, guild.id, eventId, member.name_key, current.rallyRevision, intent.signupVersion, intent.signupRole);
+        return { view: this.expedition(guild, eventId, member, now), changed: true };
+      }
       if (current.mine.ready === intent.ready) return { view: current, changed: false };
       if (intent.ready) {
         this.run(`INSERT INTO guild_expedition_ready(guild, event, name_key, event_revision, signup_version, signup_role)
@@ -702,7 +749,7 @@ Guilds.prototype.removeMemberInTx = function removeMemberInTx(guildId, key) { re
 Guilds.prototype.deleteGuild = function deleteGuild(guildId) { return this.store.tx(() => this.deleteGuildRows(guildId)); };
 
 module.exports = {
-  Guilds, SCHEMA, EXPEDITIONS_SCHEMA, METRICS, eventDecision, signupDecision, eventAuthor, sameName, compareNames, roleFor, codeHash, randomCode, sha256hex,
+  Guilds, SCHEMA, EXPEDITIONS_SCHEMA, RALLY_SCHEMA, METRICS, eventDecision, signupDecision, eventAuthor, sameName, compareNames, roleFor, codeHash, randomCode, sha256hex,
   eventShape, signupShape, listingShape, discordView, iso, day,
   AFTER_MS, AHEAD_MS, EVENT_KEEP_MS, SUMMARY_KEEP_MS, REMIND_MS, LFG_TTL_MS, DISCORD_CODE_MS, DISCORD_PENDING_MS, MAX_LIVE_EVENTS, MAX_SIGNUPS, MAX_VERSION,
 };
