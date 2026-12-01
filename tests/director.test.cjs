@@ -1,6 +1,6 @@
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
-const { buildDirector, createDirectorSession } = require("../src/core/director.cjs");
+const { buildDirector, buildCurrentDirector, createDirectorSession } = require("../src/core/director.cjs");
 const { buildGuidance } = require("../src/core/guidance.cjs");
 const { buildBrief } = require("../src/core/adventure.cjs");
 const { defaultState } = require("../src/core/validation.cjs");
@@ -11,6 +11,54 @@ const profile = (extra = {}) => ({id:"p",name:"Synthetic",realm:"Test",className
 const state = (p = profile()) => ({...defaultState(),profiles:[p],activeProfileId:p.id});
 const hooks = () => {let n=0;return {now,id:()=>`synthetic-${++n}`};};
 const director = (p, options={}) => buildDirector(p,buildGuidance(p,{now,minutes:60,...options}));
+test("current Director uses the matching complete log and the shared next quest", () => {
+  const { rememberLiveKey, liveKeyFor } = require("../src/core/live-bridge.cjs");
+  const p = profile({quests:[quest(1),quest(2),quest(3,{destination:{mapId:1,x:0.2,y:0.2}})]});
+  rememberLiveKey(p.source.id, "Synthetic Director owner");
+  const frame = { characterHash:liveKeyFor(p.source.id), position:{mapId:1411,x:0.1,y:0.1}, questLog:[{id:2,complete:false},{id:3,complete:true}] };
+  const status = {signal:"live",enabled:true,frame};
+  const options = {now, nextAction:{questId:2,kind:"objective"}};
+  const d = buildCurrentDirector(p, status, options);
+  assert.deepEqual(d.choices.map(q => q.questId), [2,3]);
+  assert.equal(d.liveQuestLog, true);
+  assert.equal(d.character.location.mapId, 1411);
+  assert.equal(d.character.locationLive, true);
+  assert.equal(d.choices[1].questPhaseLive, true);
+  assert.equal(d.choices[1].destination, undefined, "an objective point cannot become a turn-in point");
+  assert.equal(d.session.available, false);
+  assert.equal(buildCurrentDirector(p, {...status,frame:{...frame,questLog:[]}}, options).status, "empty");
+  for (const replacement of [{...frame,characterHash:frame.characterHash+1},{...frame,combat:true},{...frame,questLogHash:0}]) {
+    assert.deepEqual(buildCurrentDirector(p, {...status,frame:replacement}, options), buildDirector(p,buildGuidance(p,{now})));
+  }
+});
+test("new live quests are visible without inventing objectives or enabling unsaved tracking", () => {
+  const { rememberLiveKey, liveKeyFor } = require("../src/core/live-bridge.cjs");
+  const p = profile({quests:[quest(1)]});
+  rememberLiveKey(p.source.id, "Synthetic Director owner");
+  const status = {signal:"live",enabled:true,frame:{characterHash:liveKeyFor(p.source.id),questLog:[{id:40,complete:false}]}};
+  const d = buildCurrentDirector(p, status, {now, nextAction:{questId:40,kind:"objective"}});
+  assert.equal(d.primary.questId, 40);
+  assert.equal(d.primary.source.observedAt, null);
+  assert.deepEqual(d.primary.objectives, []);
+  assert.match(d.primary.reason, /live quest log/);
+  const pack = { build:"1.60.1.71037", quests:{40:{title:"Forever-specific title"}} };
+  assert.equal(buildCurrentDirector(p, status, {now,pack}).primary.title, "Quest 40");
+  assert.equal(buildCurrentDirector({...p,clientBuild:"1.60.1.71037"}, status, {now,pack}).primary.title, "Forever-specific title");
+  assert.equal(d.session.available, false);
+  const saved = buildDirector(p,buildGuidance(p,{now,minutes:15}));
+  const sameLog = {...status,frame:{...status.frame,questLog:[{id:1,complete:false}]}};
+  assert.equal(buildCurrentDirector(p, sameLog, {now, minutes:15, saved}).session.available, true);
+});
+test("Director accepts the live protocol's longer logs without changing saved validation", () => {
+  const { rememberLiveKey, liveKeyFor } = require("../src/core/live-bridge.cjs");
+  const p = profile();
+  rememberLiveKey(p.source.id, "Synthetic Director owner");
+  const questLog = Array.from({length:60}, (_, i) => ({id:i+1,complete:i===59}));
+  const status = {signal:"live",enabled:true,frame:{characterHash:liveKeyFor(p.source.id),questLog}};
+  assert.equal(buildCurrentDirector(p, status, {now, nextAction:{questId:44,kind:"objective"}}).primary.questId, 44);
+  assert.equal(buildCurrentDirector(p, status, {now}).primary.questId, 60);
+  assert.throws(() => buildGuidance({...p,quests:questLog.map(({id}) => quest(id))},{now}), /Invalid quest/);
+});
 test("pure Director ranks ready, current local, compatible reference, level and id with three choices", () => {
   const p=profile({quests:[quest(9,{complete:true}),quest(8,{level:12}),quest(7,{zone:"Forest",level:60}),quest(6,{level:12}),quest(5,{level:11})]});
   const knowledge={details:()=>({status:"match"}),followUps:()=>[],destination:(_p,id)=>id===8?{mapId:1,x:0.3,y:0.3,approximate:true,evidence:"observed-objective-gain"}:null};

@@ -396,6 +396,52 @@ test("import requires confirmation; revisions retain only unchanged private chec
   assert.deepEqual(f.connect().call("received", eventId).completedPrepIds, []);
 });
 
+test("two installations can volunteer different roles without exporting their readiness", async t => {
+  const organizer = fixture(t), tank = fixture(t), healer = fixture(t);
+  const scheduled = author(organizer, { ...draft, duties: [
+    { role: "all", text: "Meet at the entrance" }, { role: "tank", text: "Mark the first target" },
+    { role: "healer", text: "Bring water" },
+  ] });
+  const { eventId, revision } = scheduled.pack;
+  await organizer.call("export", scheduled.token, "json");
+  const portable = fs.readFileSync(organizer.destination);
+  async function receive(member) {
+    fs.copyFileSync(organizer.destination, member.destination);
+    return member.call("accept", (await member.call("import")).token);
+  }
+  for (const member of [tank, healer]) assert.equal((await receive(member)).participation, null);
+  const choose = (member, role, ready = false, rev = revision) => member.call("participation", { eventId, revision: rev, role, ready });
+  assert.deepEqual(choose(tank, "tank", true).participation, { role: "tank", ready: true });
+  assert.deepEqual(choose(healer, "healer").participation, { role: "healer", ready: false });
+  assert.deepEqual(tank.connect().call("received", eventId).participation, { role: "tank", ready: true });
+  assert.deepEqual(healer.connect().call("received", eventId).participation, { role: "healer", ready: false });
+  const checked = tank.call("check", { eventId, revision, actionId: scheduled.pack.prep[0].id, done: true });
+  assert.deepEqual(checked.participation, { role: "tank", ready: true });
+  assert.throws(() => choose(healer, "all", true), /invalid/i);
+  assert.throws(() => choose(healer, null, true), /invalid/i);
+  assert.throws(() => organizer.call("received", eventId), /current/i);
+  assert.deepEqual(organizer.call("board", scheduled.token).entries, []);
+  assert.deepEqual(organizer.call("debrief", scheduled.token).facts.attendance, []);
+  await organizer.call("export", scheduled.token, "json");
+  assert.deepEqual(fs.readFileSync(organizer.destination), portable);
+  await organizer.call("export", scheduled.token, "text");
+  assert.equal(fs.readFileSync(organizer.destination, "utf8"), scheduled.text);
+
+  const revised = author(organizer, { ...draft, meetingPoint: "Westfall" }, { eventId, revision });
+  await organizer.call("export", revised.token, "json");
+  const update = await receive(tank);
+  assert.deepEqual(update.participation, { role: "tank", ready: false });
+  assert.deepEqual(update.completedPrepIds, checked.completedPrepIds);
+  assert.throws(() => choose(tank, "tank", true), /current/i);
+  assert.equal(choose(tank, null, false, 2).participation, null);
+  choose(tank, "damage", true, 2);
+  const cancelled = organizer.call("cancelRun", { eventId, revision: 2 });
+  organizer.call("save", cancelled.token);
+  await organizer.call("export", cancelled.token, "json");
+  assert.equal((await receive(tank)).participation, null);
+  assert.throws(() => choose(tank, "tank", true, 3), /invalid/i);
+});
+
 test("cancelled, stale and app-owned file exports do not write; reset retires pending reviews", async t => {
   const f = fixture(t);
   const review = author(f);

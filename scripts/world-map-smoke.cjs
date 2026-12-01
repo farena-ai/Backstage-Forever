@@ -8,7 +8,7 @@ const { defaultState } = require("../src/core/validation.cjs");
 (async () => {
   const root = await fs.realpath(os.tmpdir()), dir = await fs.mkdtemp(path.join(root, "forever-worldmap-"));
   let app;
-  const capture = path.join(__dirname, "..", ".superpowers", "sdd", "world-map-captures");
+  const capture = path.resolve(process.env.BF_SMOKE_CAPTURE_ROOT || path.join(__dirname, "..", ".superpowers", "sdd", "world-map-captures"));
   await fs.mkdir(capture, { recursive: true });
   const watchdog = setTimeout(() => { console.error("World map fixture exceeded 240 seconds"); app?.process().kill(); process.exitCode = 1; }, 240000);
   try {
@@ -71,6 +71,11 @@ const { defaultState } = require("../src/core/validation.cjs");
     page.on("pageerror", (error) => pageErrors.push(error.message));
     page.setDefaultTimeout(10000);
     const setSize = (width, height) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
+    const refreshLiveFrame = () => app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.frame = { ...bridge.frame, seq: bridge.frame.seq + 1, receivedAt: Date.now() };
+      bridge.emit();
+    });
     await setSize(1500, 1000);
     await page.evaluate(() => localStorage.setItem("bf-setup-v4", "complete"));
     await page.reload();
@@ -178,6 +183,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     st = await s();
     assert.ok(st.results >= 3);
     await app.evaluate(() => { globalThis.holdNpcDetails = true; });
+    await refreshLiveFrame();
     await page.locator("[data-wm-results] li button", { hasText: "Devrak" }).click();
     await page.locator("[data-wm-card] h3").getByText("Devrak").waitFor();
     await page.locator("[data-wm-card]").getByText(/From you \(live\): /).waitFor();
@@ -203,6 +209,8 @@ const { defaultState } = require("../src/core/validation.cjs");
     await page.locator("[data-wm-act=track]").click();
     const radar = await radarOpen;
     await radar.waitForLoadState("domcontentloaded");
+    await radar.waitForFunction(() => window.__radar?.().state?.target?.label === "Devrak");
+    await refreshLiveFrame();
     await radar.waitForFunction(() => window.__radar?.().state?.target?.label === "Devrak" && window.__radar().state.live);
     assert.match(await radar.locator("[data-radar-target]").innerText(), /Devrak[\s\S]*south/);
     assert.match(await radar.locator("[data-radar-zone]").innerText(), /The Barrens · 60\.0, 8\.0/);
@@ -274,7 +282,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     assert.equal(await search.evaluate((input) => input === document.activeElement), true);
     await setSize(1500, 1000);
     await page.waitForFunction(() => innerWidth > 1400);
-    await app.evaluate(() => { const b = liveFixture.bridge; b.frame = { ...b.frame, seq: 2, receivedAt: Date.now(), position: { mapId: 1413, x: 0.55, y: 0.2, facing: 0 } }; b.emit(); });
+    await app.evaluate(() => { const b = liveFixture.bridge; b.frame = { ...b.frame, seq: b.frame.seq + 1, receivedAt: Date.now(), position: { mapId: 1413, x: 0.55, y: 0.2, facing: 0 } }; b.emit(); });
     await page.locator("[data-wm-near]").getByRole("button", { name: /Battered Chest/ }).press("Enter");
     const findReason = selection.locator("details[data-wm-provenance]");
     await findReason.locator("summary").press("Enter");
@@ -454,9 +462,114 @@ const { defaultState } = require("../src/core/validation.cjs");
     await app.evaluate(() => { fixtureQuestLoop.loop.stops[0].done = true; fixtureQuestLoop.loop.currentIndex = 1; });
     await stops.locator('[data-wm-quest-stop="1"][aria-current="step"]').getByText("Continue Hidden Enemies").waitFor();
     assert.match(await stops.locator('[data-wm-quest-stop="0"]').innerText(), /Completed/);
+    const spoilers = page.getByRole("button", { name: "Reveal quest locations on this map" });
+    assert.equal(await spoilers.count(), 0, "Characters without Discovery Mode get the usual map");
+    await app.evaluate(() => {
+      fixtureQuestLoop.nextAction = {
+        kind: "turnin", questId: 96, title: "Hand in Call of Water", destination: "Fixture quest finisher",
+        where: { mapId: 1413, mapName: "The Barrens", x: .47, y: .4 }, detail: "Fixture directions at 47.0, 40.0",
+      };
+    });
+    await page.evaluate(() => {
+      CommandCenter.setDiscovery("Alpha", true);
+      render();
+    });
+    await spoilers.waitFor();
+    const questLayer = page.locator('[data-wm-layer="quest-turnin"]');
+    assert.equal(await questLayer.isDisabled(), true);
+    assert.equal(await page.locator('[data-wm-layer="flight"]').isEnabled(), true);
+    const hiddenPins = await page.evaluate(() => WorldMapView._state().visible);
+    assert.ok(hiddenPins > 0, "Other map layers remain visible");
+    const nextStep = stops.getByRole("button", { name: "Show next step on map" });
+    await nextStep.waitFor();
+    assert.doesNotMatch(await stops.innerText(), /Fixture directions|47\.0|Nearby quest loop/);
+    await nextStep.click();
+    await page.locator("[data-wm-card]").getByText("Fixture quest finisher", { exact: true }).waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "A direct request does not reveal the entire map");
+    await spoilers.click();
+    await stops.getByText("Nearby quest loop", { exact: true }).waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "true");
+    assert.equal(await questLayer.isEnabled(), true);
+    assert.ok(await page.evaluate(() => WorldMapView._state().visible) > hiddenPins);
+    await spoilers.click();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false");
+    assert.doesNotMatch(await page.locator("[data-wm-card]").innerText(), /Fixture quest finisher|47\.0/);
+    await spoilers.click();
+    await app.evaluate(() => { delete fixtureQuestLoop.nextAction; });
     await page.evaluate(() => WorldMapView.focusZone(1411));
     await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "Changing zones retires the previous zone's reveal");
+    await spoilers.click();
+    await navigate(page, "adventure");
+    await navigate(page, "world-map");
+    await spoilers.waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "Returning to World Map requires a fresh reveal");
+    await page.evaluate(() => {
+      CommandCenter.setDiscovery("Alpha", false);
+      render();
+    });
     await stops.waitFor({ state: "hidden" });
+    const atlasPanel = page.locator("[data-wm-living-atlas]");
+    await atlasPanel.locator("summary").click();
+    const recording = atlasPanel.getByRole("checkbox", { name: "Keep my trail" });
+    assert.equal(await recording.isChecked(), false);
+    await recording.check();
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.enabled = true;
+      bridge.signal = "live";
+      bridge.frame = { ...bridge.frame, seq: bridge.frame.seq + 1, receivedAt: Date.now(), questLog: [{ id: 96, complete: true }], position: { mapId: 1411, x: 0.4, y: 0.42, facing: 0 } };
+      bridge.emit();
+    });
+    await atlasPanel.getByText(/1 observed point/).waitFor();
+    await page.evaluate(async () => {
+      await refreshGameSnapshot();
+      window.beforeAtlasMovement = document.querySelector("[data-wm-living-atlas]");
+    });
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.signal = "minimized";
+      bridge.emit();
+    });
+    await page.waitForFunction(() => window.LiveLink.status().signal === "minimized" && !WorldMapView._state().model.player.live);
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.signal = "live";
+      bridge.frame = { ...bridge.frame, seq: bridge.frame.seq + 1, receivedAt: Date.now(), position: { mapId: 1411, x: 0.41, y: 0.42, facing: 0 } };
+      bridge.emit();
+    });
+    await atlasPanel.getByText(/2 observed points/).waitFor();
+    await page.evaluate(() => refreshGameSnapshot());
+    assert.equal(await atlasPanel.evaluate(panel => panel === window.beforeAtlasMovement && panel.open), true,
+      "Director position changes do not replace an open Atlas panel");
+    assert.deepEqual(await page.evaluate(() => LivingAtlas.points("Alpha", 1411).map(point => point[3])), [true, true]);
+    await atlasPanel.getByRole("button", { name: "Replay saved trail" }).click();
+    await atlasPanel.getByRole("combobox", { name: "Visited zones" }).getByRole("option", { name: "Durotar" }).waitFor({ state: "attached" });
+
+    await app.evaluate(() => {
+      liveFixture.bridge.signal = "minimized";
+      liveFixture.bridge.emit();
+    });
+    await page.waitForFunction(() => window.LiveLink.status().signal === "minimized" && !WorldMapView._state().model.player.live);
+    await page.evaluate(() => WorldMapView.focusZone(1413));
+    await page.locator("[data-wm-title]").getByText("The Barrens").waitFor();
+    await navigate(page, "journey");
+    const timeline = page.locator("[data-journey-atlas]");
+    const observedVisits = timeline.getByRole("button", { name: "Show Durotar on World Map" });
+    await observedVisits.first().waitFor();
+    assert.equal(await observedVisits.count(), 2, "the interrupted Durotar trail appears as two visits");
+    assert.deepEqual(await timeline.locator("time").evaluateAll(rows => rows.map(row => row.dateTime)),
+      await page.evaluate(() => LivingAtlas.points("Alpha", 1411).map(point => new Date(point[2]).toISOString()).reverse()),
+      "the timeline dates come from recorded observations");
+    await observedVisits.first().click();
+    await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
+    if (!(await atlasPanel.evaluate(panel => panel.open))) await atlasPanel.locator("summary").click();
+    await atlasPanel.getByText(/2 observed points/).waitFor();
+    await page.evaluate(() => { window.confirm = () => true; });
+    await atlasPanel.getByRole("button", { name: "Clear saved trails" }).click();
+    await atlasPanel.getByText("No saved trail for this zone yet.").waitFor();
+    await navigate(page, "journey");
+    await timeline.getByText(/No saved visits for this character/).waitFor();
     assert.deepEqual(pageErrors, [], "no uncaught errors in the main renderer");
     console.log("World map smoke passed");
   } finally {

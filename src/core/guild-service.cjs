@@ -41,6 +41,8 @@ const NAME_RE = /^[\p{L}\p{M}]{2,24}$/u, REALM_RE = /^[\p{L}\p{M}\p{N}][\p{L}\p{
 const lower = (v) => String(v ?? "").toLowerCase();
 const int = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+const recapCounts = row => int(row?.attended, 0, 80) && int(row.bosses, 0, 99) && int(row.durationSec, 0, 86400)
+  ? { attended: row.attended, bosses: row.bosses, durationSec: row.durationSec } : null;
 /** A character exactly as the game shows it: { name, realm }, or null. */
 function who(c) {
   return c && typeof c === "object" && typeof c.name === "string" && NAME_RE.test(c.name) && typeof c.realm === "string" && REALM_RE.test(c.realm) ? { name: c.name, realm: c.realm } : null;
@@ -289,6 +291,7 @@ class GuildService extends EventEmitter {
     if (res.status === 503 && error === "discord_off") { this.discordOff = true; throw new GuildError("discord_off"); }
     if (res.status >= 500) throw new GuildError("offline");
     if (res.status === 409 && error === "exists") throw new GuildError("exists");
+    if (res.status === 409 && error === "event_changed") throw new GuildError("event_changed", "The event or your sign-up changed. Refresh the expedition before sharing again.");
     if (res.status === 404) throw new GuildError("gone");
     if (res.status === 400 || res.status === 409 || res.status === 413 || res.status === 415) throw new GuildError(error === "full" ? "full" : "invalid");
     if ((res.status !== 200 && res.status !== 201) || res.json?.ok !== true) throw new GuildError("offline");
@@ -615,6 +618,41 @@ class GuildService extends EventEmitter {
     return { sent: true, posted: j.posted === true }; // posted: whether a Discord post was queued
   }
 
+  async expedition(guildId, eventId, intent = null, recap = null) {
+    const g = this.guild(guildId);
+    if (memberId(g) !== guildId || (eventId === null ? Boolean(intent || recap) : typeof eventId !== "string" || !EVENT_ID_RE.test(eventId))) throw new GuildError("invalid");
+    const { revision, signupVersion, signupRole, ready } = intent || {};
+    if (intent && (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) ||
+      !int(signupVersion, 1, 1000000) || !ROLES.includes(signupRole) || typeof ready !== "boolean")) throw new GuildError("invalid");
+    const counts = recapCounts(recap), at = time(recap?.at);
+    if (recap && (intent || !counts || !at || typeof recap.place !== "string" || !PLACE_RE.test(recap.place))) throw new GuildError("invalid");
+    const member = g.member;
+    const route = eventId === null ? "/expeditions" : `/events/${eventId}/expedition`;
+    const before = recap ? await this.guildCall(g, "GET", route) : null;
+    if (recap && (this.guild(guildId).member !== member || before?.status !== "finished" ||
+        typeof before.revision !== "string" || !/^[a-f0-9]{64}$/.test(before.revision))) throw new GuildError("event_changed", "This event changed. Check the shared recap before trying again.");
+    const result = await this.guildCall(g, recap ? "POST" : intent ? "PUT" : "GET", recap ? route + "/recap" : route,
+      recap ? { schema: 1, revision: before.revision, at, place: recap.place, ...counts } : intent ? { schema: 1, revision, signupVersion, signupRole, ready } : undefined);
+    if (this.guild(guildId).member !== member) throw new GuildError("gone");
+    if (eventId === null) {
+      if (!Array.isArray(result?.recaps)) throw new GuildError("invalid");
+      return { recaps: result.recaps.slice(0, 10).flatMap(row => {
+        const counts = recapCounts(row), title = line(row?.title, LIMITS.title, { empty: false });
+        return counts && title && typeof row.eventId === "string" && EVENT_ID_RE.test(row.eventId) && time(row.at)
+          ? [{ eventId: row.eventId, title, at: time(row.at), ...counts }] : [];
+      }) };
+    }
+    if (!["open", "finished", "cancelled"].includes(result?.status) || typeof result.revision !== "string" ||
+        !/^[a-f0-9]{64}$/.test(result.revision) || !Array.isArray(result.ready)) throw new GuildError("invalid");
+    const mine = result.status === "open" && ROLES.includes(result.mine?.role) && int(result.mine.version, 1, 1000000)
+      ? { role: result.mine.role, version: result.mine.version, ready: result.mine.ready === true } : null;
+    const rows = result.status === "open" ? result.ready.slice(0, LIMITS.signups)
+      .filter(row => typeof row?.name === "string" && NAME_RE.test(row.name) && ROLES.includes(row.role))
+      .map(({ name, role }) => ({ name, role })) : [];
+    return { status: result.status, revision: result.revision, mine, ready: rows,
+      recap: result.status === "finished" ? recapCounts(result.recap) : null };
+  }
+
   // -------- Discord (D1, D3)
   /** D1. Returns Discord's own add-bot page for the caller to open in the system browser. */
   async discordStart(guildId) {
@@ -860,7 +898,8 @@ class GuildService extends EventEmitter {
     for (const g of this.state.guilds.filter((x) => x.guildId === data.guildId)) this.onGuildLive(g, name, data);
   }
   onGuildLive(g, name, data) {
-    if (name === "guild.event") { if (this.apply(g, { events: [data.event] }).events.length) { this.save(); this.updateHandoff(); this.changed("events"); } }
+    if (name === "guild.expedition") { if (typeof data.eventId === "string" && EVENT_ID_RE.test(data.eventId)) this.changed("events"); }
+    else if (name === "guild.event") { if (this.apply(g, { events: [data.event] }).events.length) { this.save(); this.updateHandoff(); this.changed("events"); } }
     else if (name === "guild.event.gone") {
       if (typeof data.id !== "string" || !g.events.some((e) => e.id === data.id)) return;
       g.events = g.events.filter((e) => e.id !== data.id); delete g.signups[data.id];

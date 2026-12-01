@@ -115,6 +115,8 @@ let gameActionEpoch = 0;
 const links = {
   website: "https://www.backstagecoding.com/",
   "forever-class-overview": "https://news.blizzard.com/en-us/article/24304075/create-the-hero-you-want-to-be-in-world-of-warcraft-forever",
+  "forever-hotfixes": require("./core/forever-hotfixes.cjs").SOURCE_URL,
+  "official-forever-dungeons": require("./core/dungeon-atlas.cjs").OFFICIAL_FOREVER_DUNGEONS_URL,
   releases: "https://github.com/farena-ai/Backstage-Forever/releases",
   ollama: "https://ollama.com/",
   "ollama-cloud": "https://ollama.com/settings/keys",
@@ -401,7 +403,6 @@ app.whenReady().then(async () => {
     saveState: (next) => store.saveState(next),
     knowledge,
   });
-  registerAdventureCoachHandlers({ handle, getState: () => store.state, knowledge });
   registerProfessionCoachHandlers({ handle, getState: () => store.state });
   registerPreparationHandlers({
     handle,
@@ -455,8 +456,19 @@ app.whenReady().then(async () => {
     knowledge.cancel();
   });
   void game.ready.then(syncKnowledge).catch(() => {});
-  const enrichedBrief = (profile) =>
-    buildBrief(profile, { knowledge: knowledge.index(profile || {}) });
+  function currentDirector(profile, options, saved) {
+    const live = liveBridge?.status();
+    if (!profile || profile.id !== store.state.activeProfileId || !matchingLiveFrame(profile, live)?.questLog) return saved;
+    const { buildCurrentDirector } = require("./core/director.cjs");
+    return buildCurrentDirector(profile, live, {
+      ...options, saved, pack: knowledge.bundled?.pack, nextAction: adviceWithNextAction(profile.id).nextAction,
+    });
+  }
+  const enrichedBrief = (profile) => {
+    const options = { knowledge: knowledge.index(profile || {}) };
+    const brief = buildBrief(profile, options);
+    return { ...brief, director: currentDirector(profile, options, brief.director) };
+  };
   const gameSnapshot = () => {
     syncKnowledge();
     return {
@@ -486,11 +498,13 @@ app.whenReady().then(async () => {
       buildGuidance,
       validateGuidanceOptions,
     } = require("./core/guidance.cjs");
-    const guidance = buildGuidance(profile, {
+    const settings = {
       ...validateGuidanceOptions(options),
       knowledge: knowledge.index(profile),
-    });
-    return { ...guidance, director: require("./core/director.cjs").buildDirector(profile, guidance) };
+    };
+    const guidance = buildGuidance(profile, settings);
+    const saved = require("./core/director.cjs").buildDirector(profile, guidance);
+    return { ...guidance, director: currentDirector(profile, settings, saved) };
   });
   handle("gameStatus", () => game.status());
   handle("gameSnapshot", gameSnapshot);
@@ -753,6 +767,7 @@ app.whenReady().then(async () => {
   let travelReference;
   let worldMap = null;
   try { travelReference = loadTravelReference(fs.readFileSync(path.join(__dirname, "..", "data", "forever-travel", "pack.json"))); } catch { travelReference = null; }
+  registerAdventureCoachHandlers({ handle, getState: () => store.state, knowledge, travelReference });
   const travel = new TravelCompanion({store, context: companionContext, reference: travelReference, openExternal: url => shell.openExternal(url), writeClipboard: text => clipboard.writeText(text)});
   handle("copyTravelGuidance", (...args) => travel.copyGuidance(...args));
   handle("createTravelPlan", (...args) => travel.createPlan(...args));

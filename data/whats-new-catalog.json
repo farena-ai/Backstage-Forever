@@ -8739,6 +8739,74 @@
           "text": "Read update prompts in your language. The update card supports German, French, and Spanish."
         }
       ]
+    },
+    {
+      "version": "1.29.12",
+      "channel": "stable",
+      "source": "docs/releases/1.29.12.md",
+      "title": "Backstage Forever 1.29.12 — Discovery, expedition planning, and Forever guidance",
+      "changes": [
+        {
+          "id": "discovery-mode-reveals",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Explore at your own pace. Turn on Discovery Mode for a character to start with hints and reveal the quest titles, map locations, or itinerary details you want."
+        },
+        {
+          "id": "atlas-journey-trails",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Retrace your own adventures. Opt in to Living Atlas in World Map, then open Journey to revisit the places you recorded."
+        },
+        {
+          "id": "quest-profession-comparison",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Choose what to do next. Compare a quest with a profession goal and see relevant materials, training limits, or documented travel when available."
+        },
+        {
+          "id": "forever-offline-briefings",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Get more answers without an AI connection. Look up Blizzard’s nine new Forever dungeons and Skyborne classes. Compact windows keep your quest list and location visible, with live or saved labels."
+        },
+        {
+          "id": "expedition-readiness-and-recaps",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Prepare together. Linked guild members can opt in to share readiness. Officers can share attendance and boss counts and run duration with their guild."
+        },
+        {
+          "id": "forever-dated-hotfix-guidance",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See relevant Forever changes. Get source-linked notices for covered goals and dated encounter notes in Practice Lab."
+        }
+      ]
     }
   ],
   "excluded": [

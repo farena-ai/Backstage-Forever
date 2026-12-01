@@ -17,7 +17,7 @@ window.LiveGuild = (() => {
   const RANK = { leader: "Guild leader", officer: "Officer", member: "Member" };
   const INTRO_KEY = "bf-live-guild-intro-v1", PARTY_INTRO_KEY = "bf-live-party-intro-v1";
   const S = { data: null, loadedFor: undefined, loading: false, error: "", busy: "", note: {}, drafts: {}, plan: null, planFor: undefined, regulars: null, eventKey: null, pick: null,
-    confirm: null, focus: null, dirty: false, boardFilter: { place: "", role: "" }, form: null, tick: null, open: {}, postAsk: false, regularQuery: "" };
+    confirm: null, focus: null, dirty: false, boardFilter: { place: "", role: "" }, form: null, tick: null, open: {}, postAsk: false, regularQuery: "", expedition: null };
   let host = { navigate: () => {}, page: () => "", profileId: () => null };
   const stamp = (v, kind) => (window.I18n?.when ? window.I18n.when(v, kind) : new Date(v).toLocaleString());
   const when = (iso) => stamp(Date.parse(iso), "weekday");
@@ -164,7 +164,7 @@ window.LiveGuild = (() => {
         <div>${g.discord.available ? (g.discord.state === "connected" ? light("ok", "Discord connected") : g.discord.state === "problem" ? light("bad", "Discord needs a fix") : light("off", "No Discord yet")) : light("off", "Discord not available yet")}</div></div>
       ${g.waiting ? `<p class="lg-pending"><span class="lg-dot" aria-hidden="true">⧗</span> <span>${g.waiting === 1 ? "1 change is waiting for the service and will be sent by itself" : `${g.waiting} changes are waiting for the service and will be sent by themselves`}</span></p>` : ""}${pendingLine(d.pending)}
       <div class="lg-actions"><button type="button" class="primary" data-lg="panel" data-tab="events">Open the Guild &amp; Party panel</button><button type="button" data-lg="refresh"${busy("refresh")}>Refresh</button><button type="button" class="subtle" data-nav="guild-guide">Guide</button></div>
-      ${eventForm(d, g)}${discordMe(g)}
+      ${eventForm(d, g)}${expeditionRow(g.memberId, null, true)}${discordMe(g)}
       <div class="lg-sub lg-leave"><h3>Leave</h3><p class="lg-fine">${esc(W.GUILD.leave[0])} <span>You stay in the guild in game; only the app stops sharing.</span></p>
         ${confirming ? `<div class="lg-actions"><button type="button" class="danger" data-lg="leave-confirm" data-guild="${esc(g.memberId)}"${busy("leave")}>Yes, leave</button><button type="button" data-lg="leave-cancel">Stay</button></div>` : `<div class="lg-actions"><button type="button" data-lg="leave-ask" data-guild="${esc(g.memberId)}">Leave…</button></div>`}${noteLine("leave")}</div>${noteLine("member")}</section>`;
   }
@@ -205,15 +205,72 @@ window.LiveGuild = (() => {
    */
   function summaryRow(profileId, e) {
     const d = S.data && S.loadedFor === (profileId ?? null) ? S.data : null, g = d ? myGuild(d) : null;
-    if (!g || !g.canManage || !e.attendance?.known) return "";
+    if (!g) return "";
+    const recap = expeditionRow(g.memberId, e.id, true);
+    if (!g.canManage || !e.attendance?.known) return recap;
     const summary = { attended: e.attendance.rows.filter((r) => r.present).map((r) => r.name).slice(0, 80), bosses: e.run ? e.run.bosses.length : 0, durationSec: e.run?.seconds || 0 };
+    const totals = { at: new Date(e.at * 1000).toISOString(), place: e.dungeon, attended: summary.attended.length, bosses: summary.bosses, durationSec: summary.durationSec };
     return `<div class="lg-answer lg-summary-row" data-lg-summary-row="${esc(e.id)}"><button type="button" class="lg-answer-btn" data-lg="summary" data-guild="${esc(g.memberId)}" data-event="${esc(e.id)}" data-summary="${esc(JSON.stringify(summary))}"${busy("summary")}>Post summary to Discord</button>
-      <span class="lg-muted"><span>Sends who was in your group (</span><span data-no-translate>${summary.attended.length}</span><span>), the bosses and the time. The names go into the Discord post only.</span></span>${S.note[`summary:${e.id}`] ? noteLine(`summary:${e.id}`) : ""}</div>`;
+      <span class="lg-muted"><span>Sends who was in your group (</span><span data-no-translate>${summary.attended.length}</span><span>), the bosses and the time. The names go into the Discord post only.</span></span>${S.note[`summary:${e.id}`] ? noteLine(`summary:${e.id}`) : ""}
+      ${api?.liveExpedition ? `<button type="button" class="lg-answer-btn" data-lg="expedition-share" data-guild="${esc(g.memberId)}" data-event="${esc(e.id)}" data-past="true" data-recap="${esc(JSON.stringify(totals))}">Share recap with guild</button><span class="lg-muted">Linked members will see attendance and boss counts, plus the run duration.</span>` : ""}</div>${recap}`;
   }
   /** The one-click answer row under an event on Plans → Guild. */
   function answerRow(guildId, e) {
     return `<div class="lg-answer" data-lg-answer-row="${esc(e.id)}"><span class="lg-answer-label">Your answer:</span>${Object.keys(ANSWER).map((a) => `<button type="button" class="lg-answer-btn${e.mineWord === a ? " lg-on" : ""}" data-lg="answer" data-guild="${esc(guildId)}" data-event="${esc(e.id)}" data-answer="${a}" aria-pressed="${e.mineWord === a}"${busy(`answer:${e.id}`)}>${ANSWER[a]}</button>`).join("")}
-      ${e.waiting ? `<span class="lg-muted">Waiting for the service</span>` : e.mineWord && !e.inGame ? `<span class="lg-muted">In game after your next /reload</span>` : ""}${e.canCancel ? `<button type="button" class="subtle lg-calloff" data-lg="cancel-event" data-guild="${esc(guildId)}" data-event="${esc(e.id)}">Call off</button>` : ""}</div>`;
+      ${e.waiting ? `<span class="lg-muted">Waiting for the service</span>` : e.mineWord && !e.inGame ? `<span class="lg-muted">In game after your next /reload</span>` : ""}${e.canCancel ? `<button type="button" class="subtle lg-calloff" data-lg="cancel-event" data-guild="${esc(guildId)}" data-event="${esc(e.id)}">Call off</button>` : ""}</div>${expeditionRow(guildId, e.id)}`;
+  }
+  function expeditionRow(guild, event, past = false) {
+    if (!api?.liveExpedition) return "";
+    const selected = S.expedition;
+    const current = selected?.guild === guild && selected.event === event && selected.past === past ? selected : null;
+    const attrs = `data-guild="${esc(guild)}" data-event="${esc(event)}" data-past="${past}"`;
+    const refresh = `<button type="button" class="lg-answer-btn" data-lg="expedition-read" ${attrs}${current?.busy ? " disabled" : ""}>${current ? "Refresh" : event === null ? "Shared expedition recaps" : past ? "View shared recap" : "Expedition readiness"}</button>`;
+    const result = current?.value;
+    const totals = row => `<strong>${row.attended}</strong> <span>attended</span> · <strong>${row.bosses}</strong> <span>bosses</span> · ${Math.round(row.durationSec / 60)} <span>min</span>`;
+    const readout = result?.recaps
+      ? result.recaps.length ? `<ul>${result.recaps.map(row => `<li>${keep(row.title)} · ${keep(when(row.at))}<br>${totals(row)}</li>`).join("")}</ul>` : "<p>No shared expedition recaps yet.</p>"
+      : result?.status === "open"
+      ? `<p>Your name and role are shown to linked guild members when you share readiness.</p>
+        ${result.mine ? `<button type="button" class="lg-answer-btn" data-lg="expedition-ready" ${attrs}${current.busy ? " disabled" : ""}>${result.mine.ready ? "Clear my ready status" : "Share that I’m ready"}</button>` : "<p>Sign up for a role to share readiness.</p>"}
+        ${result.ready.length ? `<ul>${result.ready.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : "<p>Nobody has shared readiness yet.</p>"}`
+      : result?.recap ? `<p>${totals(result.recap)}</p>`
+        : result ? `<p>${result.status === "cancelled" ? "This event was called off." : "No shared recap for this run yet."}</p>` : "";
+    return `<div class="lg-expedition" data-lg-expedition="${esc(event)}">${refresh}${current ? ` <button type="button" class="lg-answer-btn" data-lg="expedition-close" ${attrs}>Close</button><div aria-live="polite">${current.busy ? "<p>Checking the guild service…</p>" : ""}${current.error ? `<p>${esc(current.error)}</p>` : ""}${readout}</div>` : ""}</div>`;
+  }
+  const guildProfileShown = () => document.querySelector("[data-guild-character]")?.value ||
+    document.querySelector('[data-lg-root="guild"]')?.dataset.lgProfile || null;
+  const ownsExpedition = x => x && S.expedition === x && host.page() === "guild" &&
+    guildProfileShown() === x.profile && S.loadedFor === x.profile && myGuild(S.data)?.memberId === x.guild;
+  async function fetchExpedition(x, change = {}, passive = false) {
+    if (!ownsExpedition(x) || x.request) return;
+    x.request = true;
+    const before = JSON.stringify([x.value, x.error]);
+    try {
+      x.value = await api.liveExpedition({ profileId: x.profile, guildId: x.guild, eventId: x.event, ...change });
+      x.error = "";
+    } catch (error) {
+      x.value = null;
+      x.error = error?.message || "The expedition could not be loaded. Try Refresh.";
+    } finally { x.busy = false; x.request = false; }
+    if (ownsExpedition(x) && (!passive || before !== JSON.stringify([x.value, x.error]))) {
+      const focus = document.activeElement?.dataset;
+      paint();
+      if (focus?.lg?.startsWith("expedition-") && document.activeElement === document.body) {
+        [...document.querySelectorAll("[data-lg-expedition] button")].find(button =>
+          button.dataset.lg === focus.lg && button.dataset.event === focus.event && button.dataset.guild === focus.guild)?.focus({ preventScroll: true });
+      }
+    }
+  }
+  let expeditionRefresh = null;
+  function refreshOpenExpedition() {
+    const x = S.expedition;
+    if (!ownsExpedition(x) || expeditionRefresh) return;
+    expeditionRefresh = setTimeout(() => {
+      expeditionRefresh = null;
+      if (!ownsExpedition(x)) return;
+      if (x.request) refreshOpenExpedition();
+      else void fetchExpedition(x, undefined, true);
+    }, 1000);
   }
 
   // ---------------------------------------------------------------- Plans → Party: the group planner
@@ -445,6 +502,7 @@ window.LiveGuild = (() => {
   }
   async function load(profileId = null, force = false) {
     if (!api?.liveGuildState) return;
+    if (S.expedition && S.expedition.profile !== profileId) S.expedition = null;
     // News that arrives while a read is under way is not dropped: one more read follows it.
     if (S.loading) { S.again = { profileId }; return; }
     if (!force && S.data && S.loadedFor === (profileId ?? null) && Date.now() - (S.loadedAt || 0) < 1500) return;
@@ -471,6 +529,7 @@ window.LiveGuild = (() => {
   function mounted() {
     if (!api?.liveGuildState) return;
     const guild = document.querySelector('[data-lg-root="guild"]'), party = document.querySelector('[data-lg-root="party"]');
+    if (!guild) S.expedition = null;
     if (guild) { const id = guild.dataset.lgProfile || null; if (S.loadedFor !== id || !S.data) void load(id); }
     if (party) {
       const id = host.profileId?.() ?? null;
@@ -503,6 +562,28 @@ window.LiveGuild = (() => {
     const b = t.closest("[data-lg]");
     if (!b || b.disabled) return;
     const a = b.dataset.lg, guild = b.dataset.guild, id = host.profileId?.() ?? null, pid = S.loadedFor ?? id;
+    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share"].includes(a)) {
+      const profile = guildProfileShown();
+      if (host.page() !== "guild" || !profile || S.loadedFor !== profile || myGuild(S.data)?.memberId !== guild) return;
+      const event = b.dataset.event || null, past = b.dataset.past === "true", previous = S.expedition;
+      if (a === "expedition-close") {
+        S.expedition = null;
+        paint();
+        return;
+      }
+      const mine = previous?.value?.mine;
+      if (a === "expedition-ready" && (!mine || previous.guild !== guild || previous.event !== event || previous.busy)) return;
+      const intent = a === "expedition-ready" ? { revision: previous.value.revision, signupVersion: mine.version, signupRole: mine.role, ready: !mine.ready } : undefined;
+      let recap = null;
+      if (a === "expedition-share") {
+        try { recap = JSON.parse(b.dataset.recap); } catch { return; }
+        if (!recap) return;
+      }
+      const owned = S.expedition = { guild, event, past, profile, busy: true, value: null, error: "" };
+      paint();
+      await fetchExpedition(owned, recap ? { recap } : intent ? { intent } : {});
+      return;
+    }
     if (a === "intro-done") { store(INTRO_KEY, "done"); paint(); return; }
     if (a === "party-intro-done") { store(PARTY_INTRO_KEY, "done"); paint(); return; }
     if (a === "dock-hide") { S.dockHidden = [...(S.dockHidden || []), b.dataset.code]; dock(); return; }
@@ -622,6 +703,7 @@ window.LiveGuild = (() => {
       const guild = document.querySelector('[data-lg-root="guild"]');
       void load(guild ? guild.dataset.lgProfile || null : S.loadedFor ?? host.profileId?.() ?? null, true);
       if (document.querySelector('[data-lg-root="party"]')) void loadParty(true);
+      refreshOpenExpedition();
     });
     // Invitations are looked for once at start, so the card can show on any page.
     setTimeout(() => { if (!S.data) void load(host.profileId?.() ?? null); }, 2500);

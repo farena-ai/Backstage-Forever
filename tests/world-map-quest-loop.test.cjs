@@ -17,6 +17,19 @@ test("World Map shows the same next action, exact destination, and turn-in evide
   assert.doesNotMatch(missing, /Show next step on map/);
 });
 
+test("Discovery keeps passively shown quest locations hidden and offers an explicit map action", () => {
+  const html = map._nextActionMarkup({
+    title: "Hand in A Darker Truth", source: "saved", kind: "turnin", turnIn: "Speak to Muln Earthfury",
+    where: { mapId: 1412, mapName: "Mulgore", x: .46, y: .53 }, detail: "To Muln Earthfury at 46.0, 53.0",
+    evidence: "verified-turn-in", reason: "East of your current position",
+  }, true);
+  assert.match(html, /Hand in A Darker Truth.*Last saved/s);
+  assert.match(html, /Show next step on map/);
+  assert.doesNotMatch(html, /Muln Earthfury|46\.0|53\.0|Mulgore|East of your current position/);
+  const training = map._nextActionMarkup({ kind: "trainer", title: "Train", detail: "Ask the trainer at 46.0, 53.0" }, true);
+  assert.match(training, /46\.0, 53\.0/);
+});
+
 test("map goal evidence distinguishes a verified hand-in from a likely giver and a missing location", () => {
   assert.match(map._goalEvidence("verified-turn-in"), /Verified turn-in/);
   assert.match(map._goalEvidence("likely-quest-giver"), /Likely quest giver.*Check.*quest log/s);

@@ -16,8 +16,13 @@
 .atlas-recap-list li { min-width: 0; padding: 6px 10px; border: 1px solid #664a2b; border-radius: 5px; background: #392517; }
 .atlas-recap-list small { display: block; }
 .atlas-recap-link { margin-top: 5px; }
-.atlas-chest-leads > summary, [data-dungeon-progression] > summary { color: #f3dca0; cursor: pointer; font-weight: 700; scroll-margin-top: 20px; }
-.atlas-chest-leads > summary:focus-visible, [data-dungeon-progression] > summary:focus-visible { outline: 2px solid #f3dca0; outline-offset: 3px; }
+.atlas-chest-leads > summary, .atlas-official-forever > summary, [data-dungeon-progression] > summary { color: #f3dca0; cursor: pointer; font-weight: 700; scroll-margin-top: 20px; }
+.atlas-chest-leads > summary:focus-visible, .atlas-official-forever > summary:focus-visible, [data-dungeon-progression] > summary:focus-visible { outline: 2px solid #f3dca0; outline-offset: 3px; }
+.atlas-official-forever [data-atlas-official-content] { margin-top: 8px; }
+.atlas-official-forever ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 8px; list-style: none; padding: 0; }
+.atlas-official-forever li { padding: 8px 12px; border: 1px solid #664a2b; border-radius: 5px; background: #392517; }
+.atlas-official-forever small { display: block; }
+.atlas-official-forever li p { margin-top: 4px; }
 [data-dungeon-progression] { margin-top: 12px; }
 [data-dungeon-progression] h4 { margin: 10px 0 4px; color: #f3dca0; }
 [data-dungeon-progression] > summary + p { margin-top: 8px; }
@@ -90,6 +95,10 @@
 .atlas-fieldbook-cues p { margin: 4px 0 0; }
 .atlas-fieldbook [data-fieldbook-stage="after"] .atlas-recap-note { margin-bottom: 8px; }
 .atlas-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-rehearsal { border-top: 1px solid #9a763d; margin: 10px 0; padding-block-start: 10px; }
+.atlas-rehearsal label { display: block; margin-bottom: 4px; font-weight: 700; }
+.atlas-rehearsal select { color-scheme: light; color: #3a200b; background: #fff8e1; border-color: #9a763d; }
+.atlas-preflight .atlas-rehearsal select:focus-visible { outline-color: #57340e !important; }
 .atlas-src, .atlas-caution { font-size: 11px; color: #6a5030; }
 .atlas-caution { color: #bfa878; }
 /* In-game style difficulty colours. */

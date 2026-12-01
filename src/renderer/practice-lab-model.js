@@ -41,6 +41,54 @@
   ]);
 
   const lessons = Object.freeze({ [tank.drill.id]: tank.lesson, [healer.drill.id]: healer.lesson });
+  const roles = Object.freeze([
+    Object.freeze({ id: 'tank', label: 'Tank', drillId: tank.drill.id }),
+    Object.freeze({ id: 'healer', label: 'Healer', drillId: healer.drill.id }),
+    Object.freeze({ id: 'damage', label: 'Damage', drillId: 'opener' }),
+  ]);
+
+  // Limited Classic reference cues corroborated in docs/DUNGEON-FIELDBOOK.md.
+  const deadminesCues = new Map([
+    ['Mr. Smite', 'Expect a group stun as Smite changes weapons. Deal with the guards first.'],
+    ['Captain Greenskin', 'Plan how to control the guards before pulling the captain.'],
+    ['Edwin VanCleef', 'Agree who will pick up or control the hidden guards before the pull.'],
+  ]);
+
+  function reviewedCue(instanceId, bossName) {
+    return (instanceId === 'dm' ? deadminesCues.get(bossName) : null) ?? null;
+  }
+
+  // Each hotfix names the dungeon and encounter. The only numbered join below uses
+  // the exact encounter name also present in the bundled Forever roster for map 2959.
+  const hotfixes = new Map([
+    ['dm', { name: 'Sneed', instance: 'The Deadmines', date: '2026-11-13',
+      cue: 'Sneed ejects when his Shredder reaches zero health, even if the Shredder is stunned.' }],
+    ['mara', { name: 'Princess Theradras', instance: 'Maraudon', date: '2026-11-06',
+      cue: 'Zaetar’s Spirit appears after Princess Theradras is defeated.' }],
+    ['forever-2959', { name: 'Shade of the Archmage', instance: 'City of Dalaran', date: '2026-11-19', observed: true,
+      cue: 'Blizzard fixed the Shade’s immediate despawn when combat begins.' }],
+  ]);
+
+  function createRehearsal(entry, roleId) {
+    const role = roles.find(entry => entry.id === roleId);
+    if (!role || entry?.kind !== 'dungeon' || !entry.id || !entry.name) return null;
+    const hotfix = hotfixes.get(entry.id);
+    const encounters = new Map();
+    for (const [bosses, fromReference] of [[entry.bosses, true], [entry.observedOnly, false]]) {
+      for (const { name, observedInForever } of bosses || []) {
+        if (!name || encounters.has(name)) continue;
+        if (fromReference && hotfix?.name === name && (!hotfix.observed || (entry.foreverOriginal && observedInForever))) {
+          const { instance, date, cue } = hotfix;
+          encounters.set(name, Object.freeze({ name, evidence: 'forever-hotfix', cue, source: Object.freeze({ instance, date }) }));
+          continue;
+        }
+        const cue = fromReference ? reviewedCue(entry.id, name) : null;
+        encounters.set(name, Object.freeze({ name, evidence: cue ? 'classic-reference' : 'unsupported', cue }));
+      }
+    }
+    return Object.freeze({ instanceId: entry.id, instanceName: entry.name, role: role.id, roleLabel: role.label,
+      drillId: role.drillId, encounters: Object.freeze([...encounters.values()]) });
+  }
 
   function createAttempt(drillId) {
     const scenario = drills.find(entry => entry.id === drillId);
@@ -61,5 +109,5 @@
     return createAttempt(attempt?.drill.id);
   }
 
-  return Object.freeze({ drills, lessons, createAttempt, choose, retry });
+  return Object.freeze({ drills, lessons, createAttempt, choose, retry, roles, reviewedCue, createRehearsal });
 });

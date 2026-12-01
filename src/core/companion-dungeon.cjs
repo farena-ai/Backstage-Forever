@@ -1,6 +1,6 @@
 "use strict";
 // The Companion's dated answer stays on the pinned single-build file it names (see ENCOUNTER_URL).
-const { BASELINE, loadPinnedEncounters: loadEncounters } = require("./dungeon-atlas.cjs");
+const { BASELINE, OFFICIAL_FOREVER_BRIEFINGS, OFFICIAL_FOREVER_DUNGEONS_URL, loadPinnedEncounters: loadEncounters } = require("./dungeon-atlas.cjs");
 const buildCompat = require("./build-compat.cjs");
 const { mentionsDungeonAlias } = require("./companion-intents.cjs");
 const { savedSource } = require("./journal-data.cjs");
@@ -20,11 +20,13 @@ const ENCOUNTER_BUILD = "1.60.1.70888";
 const BUILD = /^\d+\.\d+\.\d+\.\d+$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isoDay = (s) => typeof s === "string" && DAY.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
+const EXPLICIT_PREP = /^(?:dungeon|raid)\s+prep(?:aration)?(?:(?:\s+for\b|\s*:)\s*([\s\S]*?))?[.?!]?$/i;
+const NATURAL_PREP = /^(?:(?:how (?:(?:do|should|can) i|to) (?:prep(?:are)?|get ready)|what should i do to prepare) for|what do i need (?:to enter|before entering))\s+([^\n]+?)[.?!]?$/i;
 
 function dungeonQuestion(prompt) {
   const text = prompt.trim();
-  const explicit = /^(?:dungeon|raid)\s+prep(?:aration)?(?:(?:\s+for\b|\s*:)\s*([\s\S]*?))?[.?!]?$/i.exec(text);
-  const natural = /^(?:(?:how (?:(?:do|should|can) i|to) (?:prep(?:are)?|get ready)|what should i do to prepare) for|what do i need (?:to enter|before entering))\s+([^\n]+?)[.?!]?$/i.exec(text);
+  const explicit = EXPLICIT_PREP.exec(text);
+  const natural = NATURAL_PREP.exec(text);
   if (!explicit && !natural) return null;
   const target = (explicit?.[1] ?? natural?.[1] ?? "").trim();
   const title = target.replace(/\s*[,;—-]?\s+not (?:retail|classic)$/i, "")
@@ -68,6 +70,41 @@ const LOCATION = /^(?:where(?:'s|s| is| are| (?:can|do) i find)|how (?:do|can|sh
 const FACT_CUE = /\b(?:boss(?:es)?|encounters?|entrance|level(?:s| range)?|lvl|attunement|lockouts?|doable|too high|too low|can i (?:still )?(?:do|enter|run)|requirements?|mechanics)\b/i;
 const LEARNING = /\b(?:learn|train)(?:ing)?\b/i;
 const INSTANCE_CUE = /\b(?:dungeon|raid|instance)\b/i;
+
+const OFFICIAL_TARGETS = new Map(OFFICIAL_FOREVER_BRIEFINGS.dungeons.map(row => [nameKey(row.name), row]));
+const OFFICIAL_SHAPES = [
+  ["prep", EXPLICIT_PREP],
+  ["prep", NATURAL_PREP],
+  ["access", /^(?:how (?:do|can) i (?:enter|unlock|get into|(?:attune|get attuned) (?:to|for))|(?:what is|what's|do i need) (?:the )?attunement for|what are (?:the )?(?:access )?requirements for) (.+)$/],
+  ["access", /^(?:(?:can|may) i (?:still )?(?:enter|run|do)) (.+?)(?: at (?:level |lvl )?\d+)?$/],
+  ["level", /^(?:(?:what|which) level(?:s| range)? (?:is|are|for)|what level (?:do i need|should i be) for) (.+)$/],
+  ["level", /^(.+?) level(?: range)?$/],
+  ["location", /^(?:where(?:'s|s| is| are| (?:can|do) i find)|how (?:do|can|should) i (?:get|travel) to|(?:directions|route) to) (?:the entrance (?:to|of|for) )?(.+)$/],
+  ["lore", /^(?:what(?: is|'s) (?:the (?:story|lore) (?:behind|of|about) )?|tell me about |lore (?:of|about) )(.+)$/],
+  ["roster", /^(?:(?:what|which) bosses? (?:are|is) (?:in|at)|who(?: is|'s) (?:the )?(?:last|final|first) boss (?:of|in)|list (?:the )?bosses (?:in|for|of)) (.+)$/],
+];
+
+function officialDungeonAnswer(prompt) {
+  const question = prompt.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/[.?!]+$/, "");
+  for (const [intent, pattern] of OFFICIAL_SHAPES) {
+    const target = pattern.exec(question)?.[1]?.trim();
+    if (!target) continue;
+    const edition = target.replace(/\s+in (?:wow |world of warcraft: )?forever$/, "");
+    const subject = edition.replace(EDITION_SUFFIX, "").replace(/^(?:the )?(?:wow )?(?:retail|classic)\s+/, "");
+    const isDungeon = /\s+dungeon$/.test(subject);
+    const row = OFFICIAL_TARGETS.get(nameKey(subject.replace(/\s+dungeon$/, "")));
+    if (!row) continue;
+    // “Excavation Site” also describes a place outside the instance. Require a dungeon cue.
+    if (row.name === "Excavation Site" && !isDungeon && ["location", "lore"].includes(intent) && !/\bentrance\b/.test(question)) continue;
+    if (FACT_OTHER_EDITION.test(edition)) return WRONG_EDITION;
+    const source = `Blizzard Entertainment · Dungeon preview · reviewed ${OFFICIAL_FOREVER_BRIEFINGS.reviewedOn}\n${OFFICIAL_FOREVER_DUNGEONS_URL}`;
+    const details = intent === "roster"
+      ? "The full boss roster is unverified in this reference. Check the Forever client for encounter information."
+      : `Blizzard lists levels ${row.min}–${row.max} for this five-player dungeon.\n${row.location} (${row.region}). ${row.brief}\n\nCheck the Forever client for exact entrance details and your character’s eligibility.`;
+    return `**${row.name}**\n\n${details}\n\n${source}`;
+  }
+  return null;
+}
 
 function dungeonFactsQuestion(prompt, { legacyInstanceIntent = false } = {}) {
   const raw = prompt.trim().replace(/[‘’]/g, "'").toLowerCase();
@@ -154,4 +191,4 @@ function dungeonAnswer({ id, wrongEdition }, { profile, shareProfile, encounters
   return answer.join("\n\n");
 }
 
-module.exports = { dungeonQuestion, dungeonAnswer, dungeonFactsQuestion, dungeonFactsAnswer };
+module.exports = { dungeonQuestion, dungeonAnswer, dungeonFactsQuestion, dungeonFactsAnswer, officialDungeonAnswer };

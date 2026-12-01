@@ -5,7 +5,7 @@ const SKYBORNE = "https://news.blizzard.com/en-us/article/24302071/wow-forever-m
 const FOREVER = "https://news.blizzard.com/en-gb/article/24315820/world-of-warcraft-forever-now-live";
 const CLASSIC = "https://us.media.blizzard.com/manuals/wow/wow-classic-manual-enUS.pdf";
 const TOPICS = [
-  { aliases: ["skyborne", "zephras isle", "shen'dorei"], title: "The Skyborne", url: SKYBORNE,
+  { aliases: ["skyborne", "windshaper", "windshapers", "high order skyborne", "zephras isle", "shen'dorei"], title: "The Skyborne", url: SKYBORNE,
     scope: "Forever race introduction", text: "The Skyborne descend from Highborne exiles who made a pact with wind elementals and built a civilization in Skywall. On Zephras Isle, their elemental patrons have disappeared. Windshaper Skyborne join the Horde and seek to restore the spirits. High Order Skyborne join the Alliance and seek the arcane legacy of Eldre'Thalas." },
   { aliases: ["shen'dralas"], title: "Shen'dralas", url: FOREVER,
     scope: "Forever launch overview", text: "Shen'dralas lies between Mulgore and Desolace. Its story connects the centaur tribes with the Shen'dralar, the ancient city of Eldre'Thalas, and Dire Maul." },
@@ -20,11 +20,34 @@ const TOPICS = [
 ];
 
 const normalize = value => value.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+const SKYBORNE_RACE = "((?:horde |alliance |high order )?skyborne|windshapers?)";
+const CLASS = "(druid|hunter|mage|paladin|priest|rogue|shaman|warlock|warrior)s?";
+const SKYBORNE_CLASSES = new RegExp(`^(?:what|which) classes can (?:the )?${SKYBORNE_RACE} (?:play|be|choose)$`);
+const SKYBORNE_CLASS = new RegExp(`^can (?:a |an |the )?${SKYBORNE_RACE} (?:be|become|play) (?:a |an )?${CLASS}$`);
+const SHARED_CLASSES = ["Druid", "Hunter", "Rogue", "Warrior"];
+const SKYBORNE_SCOPE = "Forever race introduction";
+
+function skyborneClasses(question) {
+  const match = SKYBORNE_CLASSES.exec(question) || SKYBORNE_CLASS.exec(question);
+  if (!match) return null;
+  const [, race, skill] = match;
+  const horde = /horde|windshaper/.test(race), alliance = /alliance|high order/.test(race);
+  const name = skill ? skill[0].toUpperCase() + skill.slice(1) : null;
+  const shared = `Both factions can play ${SHARED_CLASSES.join(", ")}.`;
+  const factionClasses = "Horde Windshapers can also play Shaman. Alliance High Order Skyborne can also play Mage.";
+  let answer = shared + " " + factionClasses;
+  if (name === "Mage" && horde) answer = "Mage is available to High Order Skyborne on the Alliance. Horde Windshapers can choose Shaman instead.";
+  else if (name === "Shaman" && alliance) answer = "Shaman is available to Horde Windshapers. High Order Skyborne on the Alliance can choose Mage instead.";
+  else if (name && ![...SHARED_CLASSES, "Mage", "Shaman"].includes(name)) answer = `Blizzard does not list ${name} as a Skyborne class. ${answer}`;
+  return { text: `**Skyborne classes**\n\n${answer}\n\nSource: Blizzard Entertainment · ${SKYBORNE_SCOPE}\n${SKYBORNE}`, topic: "lore" };
+}
 
 function loreAnswer(question) {
-  const q = normalize(question);
+  const q = normalize(question).replace(/ in (?:world of warcraft|wow) forever$/, "");
+  const classes = skyborneClasses(q);
+  if (classes) return classes;
   if (!/^(?:who (?:is|are|was|were) |what(?: is|'s) (?:the (?:story|lore) (?:behind|of|about) )?|why (?:is|are|did|was|do) |tell me about |lore (?:of|about) )/.test(q)) return null;
-  if (/\b(?:how (?:can|do|should)|where (?:can|do|should)|coordinates|on foot|step by step|drop rate|turn in|quest reward)\b/.test(q)) return null;
+  if (/\b(?:how (?:can|do|should)|where (?:can|do|should|to)|fastest way|quickest way|location of|coordinates|trainer|on foot|step by step|drop rate|turn in|quest reward|recommended level|best (?:\w+ )*class)\b/.test(q)) return null;
   const matches = TOPICS.filter(topic => topic.aliases.some(alias => ` ${q} `.includes(` ${alias} `)));
   if (!matches.length || matches.length > 2) return null;
   const text = matches.map(topic => `**${topic.title}**\n\n${topic.text}\n\nSource: Blizzard Entertainment · ${topic.scope}\n${topic.url}`).join("\n\n");

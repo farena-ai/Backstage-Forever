@@ -14,6 +14,25 @@ function fixture(){
 }
 function model(){return {character:{id:'a',name:'Aeralyn',className:'Hunter',faction:'Alliance'},source:{updatedAt:'2026-11-09T12:00:00.000Z',clientBuild:'1.60.1.70862'},coverage:Object.fromEntries(['professions','recipes','materials'].map(k=>[k,{status:'complete',observedAt:'2026-11-09T12:00:00.000Z',itemCount:1}])),professions:[{name:'Alchemy',rank:22,maxRank:75}],recipes:[{id:100,name:'Amber restorative'}],selection:{recipeId:100,crafts:1},selectedRecipe:{id:100,name:'Amber restorative'},planning:{available:true,inventoryExact:false,checklistAvailable:true},shoppingRows:[{itemId:200,name:'Sunleaf',required:3,have:2,missing:null,quantityKind:'lower-bound'}],otherCharacters:[{character:{name:'Vaelric'},coverage:{materials:{status:'complete',observedAt:'2026-11-08T12:00:00.000Z'}},materials:[{itemId:200,name:'Sunleaf',count:99}],professions:[]}],limitations:[]};}
 test('actual Preparation helper loads with the existing interaction dependency',()=>{const {c}=fixture();assert.equal(typeof c.Preparation?.init,'function');});
+test('a background paint retains the previous Workshop revision until a pending read succeeds', async () => {
+ const {c,host}=fixture();
+ let source = 1, finish;
+ host.sourceSignature = () => source;
+ c.Preparation.init(host);
+ await c.Preparation.refresh();
+ const revision = () => {
+  const action = c.Preparation.page().match(/data-preparation-choice="([^"]+)"/)[1].replaceAll('&quot;', '"');
+  return JSON.parse(action).sourceRevision;
+ };
+ const previous = revision();
+ source++;
+ host.api.professionCoach = () => new Promise(resolve => { finish = resolve; });
+ const pending = c.Preparation.refresh();
+ assert.equal(revision(), previous);
+ finish(model());
+ await pending;
+ assert.ok(revision() > previous);
+});
 test('Raid night checklist distinguishes a full bag and known empty carried scan from unobserved durability',()=>{
  const {c,host}=fixture(), now=Date.now(), seenAt=Math.floor(now/1000);
  const p={id:'a',name:'Veteran',level:60,source:{kind:'wow-addon',updatedAt:new Date(now).toISOString()},readiness:{bags:{free:0,total:40},equipment:[{slot:1,itemId:9}]},ledger:{bags:{seenAt,complete:true,items:[]},bank:{seenAt,complete:true,items:[{id:13446,n:99}]}}};
@@ -67,6 +86,29 @@ test('Workshop source disclosure uses only the active character’s desktop pres
  assert.equal(sourcesOpen(),false);
  storage['bf-desktop-view-prefs:a']=storage['bf-desktop-view-prefs:b'];
  assert.equal(sourcesOpen(),true);
+});
+
+test('Workshop only opens current qualified material observations at their exact map point',async()=>{
+ const {c,host,events}=fixture(),opened=[];
+ const m=model();let profileId='a',sourceRevision=0;
+ host.profileId=()=>profileId;host.sourceSignature=()=>sourceRevision;host.openMap=target=>opened.push(target);
+ const observation={referenceName:'Briarthorn',kind:'gathered-object-loot',qualification:'qualified-historical',reason:'Matching-build historical observation.',clientBuild:'1.60.1.70862',observedOn:'2026-11-09',contributingFiles:2,context:[],positions:[{mapId:1413,x:.2,y:.3}]};
+ m.shoppingRows[0].acquisition={sources:[observation,{...observation,qualification:'browse-only',positions:[{mapId:1411,x:.4,y:.5}]}]};
+ host.api.professionCoach=async()=>m;
+ c.Preparation.init(host);c.Preparation.mounted();await new Promise(resolve=>setImmediate(resolve));
+ const buttons=[...c.Preparation.page().matchAll(/data-preparation-source-map="([^"]+)"/g)];
+ assert.equal(buttons.length,1,'Only the qualified historical point gets a map action');
+ const button={dataset:{preparationSourceMap:buttons[0][1]},closest:s=>s==='[data-preparation-source-map]'?button:null};
+ const click=()=>events.click.forEach(fn=>fn({target:button}));
+ click();assert.equal(opened.length,1);
+ const [target]=opened;assert.equal(target.mapId,1413);assert.equal(target.x,.2);assert.equal(target.y,.3);
+ assert.match(target.source,/Historical.*2026-11-09/);
+ assert.match(target.goal.steps.join(' '),/Approximate/);
+ assert.match(target.goal.steps.join(' '),/Matching-build historical observation/);
+ sourceRevision++;
+ click();assert.equal(opened.length,1,'A newer source retires the painted point');
+ profileId='b';
+ click();assert.equal(opened.length,1,'The point cannot open for an alt');
 });
 
 test('rapid native choice changes preserve the newest recipe while its read is pending',async()=>{

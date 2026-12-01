@@ -20,7 +20,7 @@ const SILENCE_LIMIT = 50 * 1000;      // the service pings every 20 s; two misse
 const SESSION_TIMEOUT = 20 * 1000, MAX_SESSION_BODY = 4096, MAX_SESSION_REPLY = 16 * 1024;
 const MAX_EVENT_BYTES = 256 * 1024;   // one event larger than this is dropped, not kept in memory
 const RESUB_DELAY = 300, OFFLINE_AFTER = 3;
-const EVENTS = Object.freeze(["hello", "ticket", "guild.event", "guild.event.gone", "guild.signup", "guild.member", "guild.discord", "lfg"]);
+const EVENTS = Object.freeze(["hello", "ticket", "guild.event", "guild.event.gone", "guild.signup", "guild.expedition", "guild.member", "guild.discord", "lfg"]);
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
 // ---------------------------------------------------------------- SSE parser (pure)

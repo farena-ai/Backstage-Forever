@@ -110,7 +110,7 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
   };
 
   // --- latest state per install in the range (bare columns follow MAX(day) in SQLite)
-  const latest = all("SELECT install, MAX(day) AS day, app_version, channel, os, os_major, lang, build, flags FROM heartbeats WHERE day >= ? GROUP BY install", start);
+  const latest = all("SELECT install, MAX(day) AS day, app_version, channel, os, os_major, lang, build, flags FROM heartbeats WHERE day BETWEEN ? AND ? GROUP BY install", start, today);
   const tally = (fn) => {
     const m = new Map();
     for (const r of latest) { const k = fn(r); m.set(k, (m.get(k) || 0) + 1); }
@@ -129,9 +129,9 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
   const newest = stable.length ? stable[stable.length - 1] : null;
   let adoption = null;
   if (newest) {
-    const first = get("SELECT MIN(day) AS d FROM heartbeats WHERE app_version = ? AND day >= ?", newest, start).d;
+    const first = get("SELECT MIN(day) AS d FROM heartbeats WHERE app_version = ? AND channel = 'stable' AND day BETWEEN ? AND ?", newest, start, today).d;
     const span = dayList.filter(d => d >= first).slice(0, 30);
-    const onNew = new Map(all("SELECT day, COUNT(*) AS c FROM heartbeats WHERE day >= ? AND app_version = ? GROUP BY day", first, newest).map(r => [r.day, r.c]));
+    const onNew = new Map(all("SELECT day, COUNT(*) AS c FROM heartbeats WHERE day BETWEEN ? AND ? AND app_version = ? AND channel = 'stable' GROUP BY day", first, today, newest).map(r => [r.day, r.c]));
     adoption = { version: newest, firstDay: first, days: span, share: span.map(d => (dauMap.get(d) ? pct(onNew.get(d) || 0, dauMap.get(d)) : null)) };
   }
   versions.latest = newest;
@@ -166,10 +166,17 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
     newContributorsPerDay: dayList.map(d => contrib.get(d) || 0),
     contributors: get("SELECT COUNT(DISTINCT install) AS c FROM obs WHERE last_day >= ?", start).c,
     contributorsEver: get("SELECT COUNT(DISTINCT install) AS c FROM obs").c,
-    zones: all(`SELECT CAST(substr(rest, instr(rest, '|') + 1) AS INTEGER) AS map, COUNT(DISTINCT key) AS spots, COUNT(DISTINCT install) AS contributors,
-        SUM(first_day >= ?) AS fresh
-      FROM (SELECT key, install, first_day, substr(key, instr(key, '|') + 1) AS rest FROM obs WHERE kind = 'node')
-      GROUP BY map ORDER BY spots DESC LIMIT 10`, start),
+    zones: all(`WITH nodes AS (
+        SELECT key, install, first_day, substr(key, instr(key, '|') + 1) AS rest
+        FROM obs WHERE kind = 'node' AND first_day <= ?
+      ), first_reports AS (
+        SELECT key, MIN(first_day) AS first_report FROM nodes GROUP BY key
+      )
+      SELECT CAST(substr(rest, instr(rest, '|') + 1) AS INTEGER) AS map,
+        COUNT(DISTINCT nodes.key) AS spots, COUNT(DISTINCT install) AS contributors,
+        COUNT(DISTINCT CASE WHEN first_report >= ? THEN nodes.key END) AS fresh
+      FROM nodes JOIN first_reports ON first_reports.key = nodes.key
+      GROUP BY map ORDER BY spots DESC, map LIMIT 10`, today, start),
   };
 
   // --- support
@@ -177,13 +184,17 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
   const weekList = [];
   for (let w = firstWeek; w <= today; w = addDays(w, 7)) weekList.push(w);
   const wk = (ts) => mondayOf(ts.slice(0, 10));
+  const inRange = (ts) => {
+    const date = ts?.slice(0, 10);
+    return date >= start && date <= today;
+  };
   const opened = new Map(), closed = new Map();
   const trows = all("SELECT created_at, closed_at, first_reply_at, status, app_version, install IS NULL AS internal FROM tickets");
   const replyHours = [];
   for (const t of trows) {
-    if (t.created_at.slice(0, 10) >= firstWeek) opened.set(wk(t.created_at), (opened.get(wk(t.created_at)) || 0) + 1);
-    if (t.closed_at && t.closed_at.slice(0, 10) >= firstWeek) closed.set(wk(t.closed_at), (closed.get(wk(t.closed_at)) || 0) + 1);
-    if (!t.internal && t.first_reply_at && t.created_at.slice(0, 10) >= start) replyHours.push((Date.parse(t.first_reply_at) - Date.parse(t.created_at)) / 3_600_000);
+    if (inRange(t.created_at)) opened.set(wk(t.created_at), (opened.get(wk(t.created_at)) || 0) + 1);
+    if (inRange(t.closed_at)) closed.set(wk(t.closed_at), (closed.get(wk(t.closed_at)) || 0) + 1);
+    if (!t.internal && t.first_reply_at && inRange(t.created_at)) replyHours.push((Date.parse(t.first_reply_at) - Date.parse(t.created_at)) / 3_600_000);
   }
   const AGES = [["Under 1 day", 1], ["1 to 3 days", 3], ["3 to 7 days", 7], ["7 to 30 days", 30], ["Over 30 days", Infinity]];
   const ages = AGES.map(([label]) => ({ label, n: 0 }));
@@ -195,10 +206,10 @@ function dashboard(store, { now = Date.now(), days = 30 } = {}) {
     ages[AGES.findIndex(([, max]) => age < max)].n += 1;
   }
   const installWeeks = new Map();
-  for (const r of all("SELECT app_version AS v, CAST((julianday(day) - julianday(?)) / 7 AS INTEGER) AS w, COUNT(DISTINCT install) AS c FROM heartbeats WHERE day >= ? GROUP BY v, w", start, start))
+  for (const r of all("SELECT app_version AS v, CAST((julianday(day) - julianday(?)) / 7 AS INTEGER) AS w, COUNT(DISTINCT install) AS c FROM heartbeats WHERE day BETWEEN ? AND ? GROUP BY v, w", start, start, today))
     installWeeks.set(r.v, (installWeeks.get(r.v) || 0) + r.c);
   const ticketsByVersion = new Map();
-  for (const t of trows) if (!t.internal && t.app_version && t.created_at.slice(0, 10) >= start) ticketsByVersion.set(t.app_version, (ticketsByVersion.get(t.app_version) || 0) + 1);
+  for (const t of trows) if (!t.internal && t.app_version && inRange(t.created_at)) ticketsByVersion.set(t.app_version, (ticketsByVersion.get(t.app_version) || 0) + 1);
   const perVersion = [...new Set([...installWeeks.keys(), ...ticketsByVersion.keys()])].sort(compareVersions).reverse().slice(0, 8).map(v => {
     const weeks = installWeeks.get(v) || 0, n = ticketsByVersion.get(v) || 0;
     return { version: v, tickets: n, installWeeks: weeks, rate: weeks ? Math.round((n / weeks) * 10000) / 10 : null };

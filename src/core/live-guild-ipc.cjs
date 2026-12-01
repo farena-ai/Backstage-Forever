@@ -208,6 +208,23 @@ function registerLiveGuildHandlers({ handle, hub, service, group, openExternal =
     else need(false);
     return { ...result, state: snapshot() };
   });
+  handle("liveExpedition", async (...args) => {
+    const a = args[0];
+    need(args.length === 1 && only(a, ["profileId", "guildId", "eventId", "intent", "recap"]) && str(a.profileId, 100) &&
+      guildId(a.guildId) && (a.eventId === null || str(a.eventId, 24)));
+    const owner = () => {
+      const shown = snapshot(a.profileId);
+      return shown.context?.profileId === a.profileId ? shown.guildId : null;
+    };
+    need(owner() === a.guildId);
+    if (a.intent !== undefined) need(only(a.intent, ["revision", "signupVersion", "signupRole", "ready"]) &&
+      str(a.intent.revision, 64) && Number.isSafeInteger(a.intent.signupVersion) && ROLES.includes(a.intent.signupRole) && typeof a.intent.ready === "boolean");
+    if (a.recap !== undefined) need(a.intent === undefined && only(a.recap, ["at", "place", "attended", "bosses", "durationSec"]) &&
+      str(a.recap.at, 40) && str(a.recap.place, 8) && [a.recap.attended, a.recap.bosses, a.recap.durationSec].every(Number.isSafeInteger));
+    const result = await service.expedition(a.guildId, a.eventId, a.intent, a.recap);
+    need(owner() === a.guildId);
+    return result;
+  }, { privateOnly: true });
   handle("liveBoard", async (...args) => {
     need(args.length === 1 && only(args[0], ["action", "profileId", "listing", "consent"]) && ["on", "off", "watch", "unwatch", "browse", "post", "renew", "remove"].includes(args[0].action));
     const a = args[0], c = hub.context(profile(a.profileId));

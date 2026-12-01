@@ -179,6 +179,12 @@ function createLiveHttp({ live, store, config, now, http }) {
     }],
 
     // --------------------------------------------------- events, sign-ups
+    [/^\/v1\/guilds\/([^/]{1,40})\/expeditions$/, "/v1/guilds/:guild/expeditions", {
+      GET: (req, res, url, id) => {
+        const { g } = memberOf(req, id);
+        send(res, 200, { ok: true, recaps: guilds.expeditionRecaps(g.id, live.now()) });
+      },
+    }],
     [/^\/v1\/guilds\/([^/]{1,40})\/events$/, "/v1/guilds/:guild/events", {
       GET: (req, res, url, id) => {
         const { g } = memberOf(req, id);
@@ -207,6 +213,40 @@ function createLiveHttp({ live, store, config, now, http }) {
         const r = live.putSignup(g, eventId, s, direct);
         if (r.error) throw notFound();
         send(res, 200, { ok: true, accepted: r.accepted, reason: r.reason, signup: r.signup });
+      },
+    }],
+    [/^\/v1\/guilds\/([^/]{1,40})\/events\/([^/]{1,40})\/expedition$/, "/v1/guilds/:guild/events/:event/expedition", {
+      GET: (req, res, url, id, eventId) => {
+        const { g, m } = memberOf(req, id);
+        if (!V.EVENT_ID.test(eventId)) throw notFound();
+        const view = guilds.expedition(g, eventId, m, live.now());
+        if (!view) throw notFound();
+        send(res, 200, { ok: true, ...view });
+      },
+      PUT: async (req, res, url, id, eventId) => {
+        memberOf(req, id);
+        if (!V.EVENT_ID.test(eventId)) throw notFound();
+        const intent = V.validateExpedition(await readJson(req, LIMITS.small));
+        const { g, m } = memberOf(req, id);
+        const result = guilds.putExpedition(g, eventId, m, intent, live.now());
+        if (result.error === "not_found") throw notFound();
+        if (result.error) throw new HttpError(409, result.error);
+        if (result.changed) live.pub(g.id, "guild.expedition", { eventId });
+        send(res, 200, { ok: true, ...result.view });
+      },
+    }],
+    [/^\/v1\/guilds\/([^/]{1,40})\/events\/([^/]{1,40})\/expedition\/recap$/, "/v1/guilds/:guild/events/:event/expedition/recap", {
+      POST: async (req, res, url, id, eventId) => {
+        if (!lead(memberOf(req, id).m)) throw forbidden();
+        if (!V.EVENT_ID.test(eventId)) throw notFound();
+        const recap = V.validateExpeditionRecap(await readJson(req, LIMITS.small));
+        const { g, m } = memberOf(req, id);
+        if (!lead(m)) throw forbidden();
+        const result = guilds.putExpeditionRecap(g.id, eventId, recap, live.now());
+        if (result.error === "not_found") throw notFound();
+        if (result.error) throw new HttpError(409, result.error);
+        live.pub(g.id, "guild.expedition", { eventId });
+        send(res, 200, { ok: true, ...guilds.expedition(g, eventId, m, live.now()) });
       },
     }],
     [/^\/v1\/guilds\/([^/]{1,40})\/events\/([^/]{1,40})\/summary$/, "/v1/guilds/:guild/events/:event/summary", {

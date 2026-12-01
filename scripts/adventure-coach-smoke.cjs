@@ -48,13 +48,14 @@ const { defaultState } = require("../src/core/validation.cjs"),
       goals: [],
       clientBuild: "1.60.1.70862",
       source: { kind: "wow-addon", id: `PRIVATE_SOURCE_${i}`, updatedAt: at },
-      location: { mapId: 1413, zone: "Forest" },
+      location: i ? { mapId: 1454, zone: "Orgrimmar" } : { mapId: 1413, zone: "Forest" },
       quests: [
         {
           id: 42 + i,
           title: i ? "Horde trail" : "Return the scout",
           complete: !i,
           objectives: [{ text: "Observed objective", done: !i }],
+          ...(i ? { destination: { mapId: 1456, x: 0.4, y: 0.5 } } : {}),
         },
       ],
       readiness: {
@@ -122,6 +123,8 @@ const { defaultState } = require("../src/core/validation.cjs"),
         .querySelector("[data-coach-primary]")
         ?.textContent.includes("Return the scout"),
     );
+    const comparison = page.locator("[data-coach-comparison]");
+    await comparison.getByText(/Route and travel time are unconfirmed/).waitFor();
     assert.equal(
       await page.locator("[data-director]").isVisible(),
       false,
@@ -247,6 +250,14 @@ const { defaultState } = require("../src/core/validation.cjs"),
         .querySelector("[data-coach-primary]")
         ?.textContent.includes("Amber restorative"),
     );
+    await comparison.getByText(/Reviewed travel from Orgrimmar to Thunder Bluff/).waitFor();
+    assert.match(await comparison.innerText(), /Horde trail/);
+    assert.doesNotMatch(await comparison.innerText(), /Return the scout/);
+    const discovery = page.getByRole("checkbox", { name: "Discovery Mode" });
+    await discovery.check();
+    await comparison.getByText(/Reviewed travel/).waitFor({ state: "hidden" });
+    await discovery.uncheck();
+    await comparison.getByText(/Reviewed travel from Orgrimmar to Thunder Bluff/).waitFor();
     await shot("horde-compact");
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setSize(1456, 1025),
@@ -393,7 +404,7 @@ const { defaultState } = require("../src/core/validation.cjs"),
         ?.textContent.includes("Known local task"),
     );
     assert.match(
-      await page.locator(".coach-alternatives").innerText(),
+      await page.getByLabel("Other useful paths").innerText(),
       /Amber restorative/,
     );
     assert.equal(await page.locator("[data-director]").isVisible(), false);

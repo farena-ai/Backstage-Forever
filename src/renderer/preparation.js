@@ -30,12 +30,13 @@ window.Preparation = (() => {
     if(!active())return;
     const id=host.profileId()??null,selected=options(id),next=currentSignature();
     if(next===signature)return;
-    signature=next;sourceRevision++;const request=++read,token=generation,epoch=host.epoch();loading=true;
+    signature=next;const request=++read,token=generation,epoch=host.epoch();loading=true;
     try{
       const result=host.character && host.character()?.source?.kind!=="wow-addon" ? await host.api.preparationBrief(id,{...(selected.recipeId?{recipeId:selected.recipeId}:{}),crafts:selected.crafts}) : await host.api.professionCoach(id,selected);
       if(!active()||token!==generation||request!==read)return;
       if(epoch!==host.epoch()){signature="";return;}
-      loading=false;choicePending=false;model=result;modelSignature=next;if(errorKind==="read"&&retryFocus===focusRevision)requestFocus("add");retryFocus=null;if(errorKind==="read"){error="";errorKind="";}paint();
+      // The rendered source revision belongs to the accepted model.
+      loading=false;choicePending=false;model=result;modelSignature=next;sourceRevision++;if(errorKind==="read"&&retryFocus===focusRevision)requestFocus("add");retryFocus=null;if(errorKind==="read"){error="";errorKind="";}paint();
     }catch{
       if(!active()||token!==generation||request!==read)return;
       loading=false;if(!error||errorKind==="read"){error="Your workshop could not be opened. Your saved observations are safe. Try again.";errorKind="read";}signature="";paint();
@@ -43,14 +44,32 @@ window.Preparation = (() => {
   }
   function mounted(){if(!active())return;const menu=host.root.querySelector("#active-character");if(menu)menu.dataset.preparationControl="active-character";restore();refresh();window.RecipeBookView?.mounted(host.profileId()??null);}
   function coverage(m){return ["professions","recipes","materials"].map(kind=>{const c=m?.coverage?.[kind];return `<div class="workshop-coverage"><span class="coverage-jewel ${esc(c?.status||"unknown")}" aria-hidden="true">◇</span><div><b>${kind==="materials"?"Carried materials":kind[0].toUpperCase()+kind.slice(1)} · ${esc({complete:"Full snapshot",partial:"Partial snapshot",unknown:"Not observed"}[c?.status||"unknown"])}</b><small>${c?.observedAt?esc(date(c.observedAt)):"No saved observation"}${c?.itemCount!=null?` · ${c.itemCount} observed ${kind==="materials"?(c.itemCount===1?"item type":"item types"):(c.itemCount===1?"entry":"entries")}`:""}</small></div></div>`;}).join("");}
-  function reagent(row,index){const exact=row.missing!==null,have=row.have===null?"Unknown":row.quantityKind==="lower-bound"?`At least ${row.have}`:String(row.have);return `<article class="workshop-reagent" data-preparation-reagent="${row.itemId}"><span class="reagent-rune" aria-hidden="true">${index%2?"◈":"❧"}</span><div class="reagent-copy"><h3>${esc(row.name||`Item ${row.itemId}`)}</h3><span>Item ${row.itemId} · Total required <b>${row.required}</b></span><div class="reagent-amounts"><span>${esc(have)}<small>saved carried</small></span><strong>${exact?row.missing:"?"}<small>${exact?"shortfall":"Shortfall unknown"}</small></strong></div></div>${sources(row)}${sellers(row)}</article>`;}
+  function reagent(row,index){const exact=row.missing!==null,have=row.have===null?"Unknown":row.quantityKind==="lower-bound"?`At least ${row.have}`:String(row.have);return `<article class="workshop-reagent" data-preparation-reagent="${row.itemId}"><span class="reagent-rune" aria-hidden="true">${index%2?"◈":"❧"}</span><div class="reagent-copy"><h3>${esc(row.name||`Item ${row.itemId}`)}</h3><span>Item ${row.itemId} · Total required <b>${row.required}</b></span><div class="reagent-amounts"><span>${esc(have)}<small>saved carried</small></span><strong>${exact?row.missing:"?"}<small>${exact?"shortfall":"Shortfall unknown"}</small></strong></div></div>${sources(row,true)}${sellers(row)}${workshopCurrent() ? window.FieldWatch?.materialControl(host.profileId(), row, model?.source?.clientBuild) || "" : ""}</article>`;}
   const referenceDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:date(v);
   const sellerRows=row=>[...(row?.historicalSellers?.suggestions||[]),...(row?.historicalSellers?.browse||[])].slice(0,3);
   const coordinate=p=>`Map ${p.mapId} · ${(p.x*100).toFixed(2)}%, ${(p.y*100).toFixed(2)}%`;
-  function sources(row){
+  const qualifiedPoint=(source,point)=>source?.qualification==="qualified-historical"&&Number.isSafeInteger(point?.mapId)&&point.mapId>0&&[point.x,point.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1);
+  function sourceMapButtons(row,source,index) {
+    const label=window.I18n?.tr("Show on map")||"Show on map";
+    const buttons=source.positions.map((point,position)=>qualifiedPoint(source,point)?
+      `<button type="button" class="subtle" data-preparation-control="observation:${row.itemId}:${index}:${position}" data-preparation-source-map="${generation}:${sourceRevision}:${row.itemId}:${index}:${position}" aria-label="${esc(label)} · ${esc(source.referenceName)} · ${esc(coordinate(point))}">${esc(label)}</button>`:"").join("");
+    return buttons?`<div class="actions">${buttons}</div>`:"";
+  }
+  function mapObservation(button) {
+    if (!active()||button.disabled||host.characterPending?.()||!workshopCurrent()||model?.character?.id!==host.profileId()) return;
+    const [owner,revision,itemId,index,position]=button.dataset.preparationSourceMap.split(":").map(Number);
+    if (owner!==generation||revision!==sourceRevision||![itemId,index,position].every(Number.isSafeInteger)) return;
+    const source=model.shoppingRows.find(row=>row.itemId===itemId)?.acquisition?.sources[index];
+    const point=source?.positions[position];
+    if (!qualifiedPoint(source,point)) return;
+    host.openMap({mapId:point.mapId,x:point.x,y:point.y,kind:"object",label:source.referenceName,
+      source:`Historical material observation · ${source.clientBuild} · ${source.observedOn}`,
+      goal:{title:source.referenceName,reference:"workshop-material",steps:["Approximate historical observation. Check current availability in game.",source.reason]}});
+  }
+  function sources(row,allowMap=false){
     const facts=row.acquisition;if(!facts)return "";
     if(!facts.sources.length)return `<div class="workshop-seller-empty">${esc(facts.reason)}</div>`;
-    return `<details class="workshop-sellers acquisition-sources"><summary data-preparation-control="acquisition:${row.itemId}" data-interaction-key="${esc(JSON.stringify([host.profileId(),row.itemId,"acquisition"]))}">Places to look · ${facts.sources.length} historical ${facts.sources.length===1?"source":"sources"}</summary><div class="seller-ledger">${facts.sources.map(v=>`<article class="seller-observation"><span class="seller-seal" aria-hidden="true">⌖</span><div><span class="eyebrow">${v.qualification==="qualified-historical"?"QUALIFIED HISTORICAL SOURCE":"BROWSE ONLY · NOT CURRENT GUIDANCE"}</span><h4>${esc(v.referenceName)}</h4><p>${esc(v.kind==="gathered-object-loot"?"Gathered object loot":v.kind==="creature-corpse-loot"?"Creature corpse loot · not skinning":"Historical vendor listing")}</p><p>${esc(v.reason)}</p><p>Approximate player-standing ${v.kind==="historical-vendor-listing"?"interaction":"loot"} points: ${esc(v.positions.map(coordinate).join(" / "))}. Not exact nodes.</p><small>Build ${esc(v.clientBuild)} · observed ${esc(v.observedOn)} · ${v.contributingFiles} contributor files</small>${v.context.length?`<p>Observed context: ${esc(v.context.join(", "))}. This is not an inferred requirement.</p>`:""}<p>Required rank and profession: unknown. Current presence, access, stock and prices: unverified.${v.limitedStock===true?" Limited stock was observed.":v.limitedStock===false?" Listing was not marked limited; current stock remains unknown.":" Stock limit unknown."}</p>${matchingSeller(row,v)?`<p>Seller catalog also records: ${esc(matchingSeller(row,v).qualification)} Listing date ${esc(matchingSeller(row,v).lastSeen)}; ${matchingSeller(row,v).sources} contributor files. Stock and price remain unverified.</p>`:""}</div></article>`).join("")}</div></details>`;
+    return `<details class="workshop-sellers acquisition-sources"><summary data-preparation-control="acquisition:${row.itemId}" data-interaction-key="${esc(JSON.stringify([host.profileId(),row.itemId,"acquisition"]))}">Places to look · ${facts.sources.length} historical ${facts.sources.length===1?"source":"sources"}</summary><div class="seller-ledger">${facts.sources.map((v,index)=>`<article class="seller-observation"><span class="seller-seal" aria-hidden="true">⌖</span><div><span class="eyebrow">${v.qualification==="qualified-historical"?"QUALIFIED HISTORICAL SOURCE":"BROWSE ONLY · NOT CURRENT GUIDANCE"}</span><h4>${esc(v.referenceName)}</h4><p>${esc(v.kind==="gathered-object-loot"?"Gathered object loot":v.kind==="creature-corpse-loot"?"Creature corpse loot · not skinning":"Historical vendor listing")}</p><p>${esc(v.reason)}</p><p>Approximate player-standing ${v.kind==="historical-vendor-listing"?"interaction":"loot"} points: ${esc(v.positions.map(coordinate).join(" / "))}. Not exact nodes.</p>${allowMap?sourceMapButtons(row,v,index):""}<small>Build ${esc(v.clientBuild)} · observed ${esc(v.observedOn)} · ${v.contributingFiles} contributor files</small>${v.context.length?`<p>Observed context: ${esc(v.context.join(", "))}. This is not an inferred requirement.</p>`:""}<p>Required rank and profession: unknown. Current presence, access, stock and prices: unverified.${v.limitedStock===true?" Limited stock was observed.":v.limitedStock===false?" Listing was not marked limited; current stock remains unknown.":" Stock limit unknown."}</p>${matchingSeller(row,v)?`<p>Seller catalog also records: ${esc(matchingSeller(row,v).qualification)} Listing date ${esc(matchingSeller(row,v).lastSeen)}; ${matchingSeller(row,v).sources} contributor files. Stock and price remain unverified.</p>`:""}</div></article>`).join("")}</div></details>`;
   }
   // Normalize identity only; keep each authority's evidence order unchanged.
   const positionIdentity=positions=>JSON.stringify([...new Set(positions.map(p=>JSON.stringify([p.mapId,p.x,p.y])))].sort());
@@ -247,6 +266,8 @@ window.Preparation = (() => {
     // Recipe book, skill path, who can craft it and cooking share this page (recipe-book.js).
     window.RecipeBookView?.init(host.root);
     host.root.addEventListener("click",e=>{
+      const observation=e.target.closest("[data-preparation-source-map]");
+      if(observation){mapObservation(observation);return;}
       const button=e.target.closest("[data-preparation-savings]");
       if(button&&!reviewSavings(button))e.stopImmediatePropagation();
     });

@@ -9,6 +9,18 @@ const { otherPatch } = require("./pack-invariants.cjs");
 const pack = () => T.compileTransport([{ build: fx.build, files: fx.buffers() }], { commit: fx.commit });
 const all = new Set([1, 2, 3, 4, 5]);
 
+test("a dated Forever hotfix follows only the matching directed flight leg", () => {
+  const p = T.loadTransportPack();
+  const options = { character: { faction: "Horde", knownNodes: [22, 77] }, now: Date.parse("2026-11-30") / 1000 };
+  const route = (from, to, extra = {}) => P.planTrip(p, { ...options, from: { nodeId: from }, to: { nodeId: to }, ...extra });
+  const flight = trip => trip.options.find(row => row.kind === "flight").legs.find(row => row.kind === "fly");
+  assert.deepEqual(flight(route(77, 22)).notice, {
+    date: "2026-11-09", detail: "Blizzard fixed a pathing issue that could send this flight through objects.",
+  });
+  assert.equal(flight(route(22, 77)).notice, undefined);
+  assert.equal(flight(route(77, 22, { now: Date.parse("2026-11-08") / 1000 })).notice, undefined);
+});
+
 test("a direct connection is used as recorded, and a missing time is estimated from the distance and says so", () => {
   const p = pack();
   const there = P.flightRoute(p, 1, 2, all);

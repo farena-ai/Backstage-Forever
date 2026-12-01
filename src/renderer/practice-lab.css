@@ -36,7 +36,11 @@
 .practice-lab button.chosen { background: #4b331b; color: #fff0c9; border-color: var(--practice-gold); }
 .practice-lab :is(button:focus-visible, select:focus-visible, #practice-lab-title:focus, #drill-title:focus, #result-title:focus) { outline: 2px solid #ffe08a; outline-offset: 3px; }
 .practice-lab #drill-title { scroll-margin-top: 16px; }
-.practice-lab #fieldbook-return { margin-top: 12px; }
+.practice-lab :is(#fieldbook-return, #rehearsal-return) { margin-top: 12px; }
+.practice-lab #rehearsal-encounters { display: grid; gap: .5rem; padding-inline-start: 1.25rem; margin-block: .5rem 0; }
+.practice-lab #rehearsal-encounters:empty { display: none; }
+.practice-lab #rehearsal-encounters span { display: block; }
+.practice-lab #rehearsal-encounters button { display: block; margin-top: .25rem; }
 .practice-lab #drill-options { display: grid; gap: .375rem; margin-top: .75rem; }
 .practice-lab #drill-result { margin-top: 1rem; border-top: 1px solid var(--practice-border); padding-top: .875rem; }
 .practice-lab #drill-retry { margin-top: .25rem; font-weight: 700; }

@@ -10,14 +10,23 @@ class PlaySession {
   constructor({ now = Date.now } = {}) { this.now = now; this.reset(null); }
   reset(key) {
     Object.assign(this, { key, startedAt: null, lastAt: null, activeMs: 0, startProgress: null, progress: null, level: null, startLevel: null, dead: false, deaths: [], levelUps: [], trails: new Map(), zones: new Set() });
+    this.trailMap = null;
+    this.trailBreak = false;
   }
   /** Feed the selected character's live frame (or null). Returns the events this frame caused. */
   observe(frame) {
-    if (!frame || frame.combat === undefined && !frame.position && !frame.level) return [];
+    if (!frame || frame.combat === undefined && !frame.position && !frame.level) {
+      this.trailBreak = true;
+      return [];
+    }
     const key = frame.characterHash ?? null;
     const t = this.now(), events = [];
     if (key !== this.key || (this.lastAt != null && t - this.lastAt >= SESSION_GAP_MS)) this.reset(key);
-    if (this.lastAt != null) { const d = t - this.lastAt; if (d > 0 && d <= GAP_MS) this.activeMs += d; }
+    if (this.lastAt != null) {
+      const elapsed = t - this.lastAt;
+      if (elapsed > 0 && elapsed <= GAP_MS) this.activeMs += elapsed;
+      if (elapsed < 0 || elapsed > GAP_MS) this.trailBreak = true;
+    }
     if (this.startedAt == null) this.startedAt = t;
     this.lastAt = t;
     const pos = frame.position && Number.isSafeInteger(frame.position.mapId) ? frame.position : null;
@@ -43,6 +52,8 @@ class PlaySession {
     if (frame.dead !== undefined) this.dead = Boolean(frame.dead);
     if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) && !frame.dead) {
       this.zones.add(pos.mapId);
+      if (this.trailMap !== pos.mapId) this.trailBreak = true;
+      this.trailMap = pos.mapId;
       let trail = this.trails.get(pos.mapId);
       if (!trail) {
         if (this.trails.size >= MAX_MAPS) this.trails.delete(this.trails.keys().next().value);
@@ -50,10 +61,13 @@ class PlaySession {
       }
       const last = trail[trail.length - 1];
       if (!last || Math.hypot(last[0] - pos.x, last[1] - pos.y) >= MOVE) {
-        trail.push([Math.round(pos.x * 1e4) / 1e4, Math.round(pos.y * 1e4) / 1e4, t]);
+        const point = [Math.round(pos.x * 1e4) / 1e4, Math.round(pos.y * 1e4) / 1e4, t];
+        if (last && this.trailBreak) point.push(true);
+        trail.push(point);
+        this.trailBreak = false;
         if (trail.length > MAX_POINTS) trail.splice(0, trail.length - MAX_POINTS);
       }
-    }
+    } else this.trailBreak = true;
     return events;
   }
   summary() {

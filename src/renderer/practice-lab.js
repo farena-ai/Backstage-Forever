@@ -10,6 +10,11 @@ window.PracticeLabView = (() => {
         <${heading} id="practice-lab-title" tabindex="-1">Practice Lab</${heading}>
         <p class="practice-lab-muted">Try one decision at a time. These fictional drills use no live game data and do not measure your in-game performance.</p>
       </header>
+      <section id="rehearsal-reference" class="practice-lab-panel" aria-labelledby="rehearsal-reference-title" hidden>
+        <${drillHeading} id="rehearsal-reference-title">Encounter reference</${drillHeading}>
+        <p class="practice-lab-muted" id="rehearsal-scope"></p>
+        <ul id="rehearsal-encounters"></ul>
+      </section>
       <div class="practice-lab-panel">
         <label for="drill-picker">Choose a drill</label>
         <select id="drill-picker"></select>
@@ -27,31 +32,71 @@ window.PracticeLabView = (() => {
           <button id="drill-retry" type="button">Retry drill</button>
         </section>
       </div>
-      ${standalone ? '' : '<button id="fieldbook-return" type="button" data-fieldbook-instance="dm" data-fieldbook-drill="opener" hidden>Back to Deadmines Fieldbook</button>'}
+      ${standalone ? '' : `<button id="fieldbook-return" type="button" data-fieldbook-instance="dm" data-fieldbook-drill="opener" hidden>Back to Deadmines Fieldbook</button>
+      <button id="rehearsal-return" type="button" hidden>Back to Instance Atlas</button>`}
     </div>`;
   }
 
-  function mount(host, { standalone = false, previous = null, fieldbook = null } = {}) {
+  function renderRehearsal(host, rehearsal) {
+    host.querySelector('#practice-lab-title').textContent = `Rehearse ${rehearsal.instanceName}`;
+    host.querySelector('#rehearsal-reference').hidden = false;
+    host.querySelector('#rehearsal-scope').textContent = `${rehearsal.roleLabel} · Offline practice. The drill cannot act in the game.${rehearsal.encounters.length ? '' : ' No reviewed encounters are listed for this dungeon.'}`;
+    host.querySelector('#rehearsal-encounters').replaceChildren(...rehearsal.encounters.map(encounter => {
+      const row = document.createElement('li');
+      const name = document.createElement('strong');
+      const evidence = document.createElement('span');
+      name.textContent = encounter.name;
+      evidence.className = 'practice-lab-muted';
+      if (encounter.evidence === 'forever-hotfix') {
+        const { instance, date } = encounter.source;
+        evidence.textContent = `Blizzard Forever hotfix · ${instance} · ${date}. Client build applicability unverified.`;
+      } else {
+        evidence.textContent = encounter.evidence === 'classic-reference'
+          ? 'Reviewed Classic reference. Forever mechanics unverified.' : 'No reviewed encounter material.';
+      }
+      row.append(name, evidence);
+      if (encounter.cue) row.append(encounter.cue);
+      if (encounter.evidence === 'forever-hotfix') {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.dataset.link = 'forever-hotfixes';
+        link.textContent = 'Read Blizzard’s hotfix notes';
+        row.append(link);
+      }
+      return row;
+    }));
+  }
+
+  function mount(host, { standalone = false, previous = null, fieldbook = null, rehearsal = null, returnToRehearsal = null } = {}) {
     // Shell paints replace #app. Keep this in-memory exercise only while its route stays mounted.
-    if (previous) host.append(previous);
+    const rehearsalKey = rehearsal ? `${rehearsal.instanceId}:${rehearsal.role}` : '';
+    const reuse = previous && previous.dataset.rehearsalKey === rehearsalKey;
+    if (reuse) host.append(previous);
     else {
       // Fixed markup; drill copy is set separately through textContent.
       host.innerHTML = markup(standalone);
-      bind(host.firstElementChild, fieldbook?.drillId);
+      host.firstElementChild.dataset.rehearsalKey = rehearsalKey;
+      bind(host.firstElementChild, fieldbook?.drillId ?? rehearsal?.drillId);
+      if (rehearsal) renderRehearsal(host, rehearsal);
     }
     if (standalone) return;
     const back = host.querySelector('#fieldbook-return');
+    const rehearsalBack = host.querySelector('#rehearsal-return');
     const picker = host.querySelector('#drill-picker');
     back.hidden = !fieldbook;
-    picker.disabled = Boolean(fieldbook);
+    rehearsalBack.hidden = !rehearsal || !returnToRehearsal;
+    rehearsalBack.onclick = rehearsalBack.hidden ? null : () => {
+      if (!rehearsalBack.hidden && rehearsalBack.isConnected) returnToRehearsal();
+    };
+    picker.disabled = Boolean(fieldbook || rehearsal);
     back.onclick = fieldbook ? () => {
       if (!back.hidden && back.isConnected && picker.value === back.dataset.fieldbookDrill)
         fieldbook.returnToPlan(back.dataset.fieldbookInstance, back.dataset.fieldbookDrill);
     } : null;
-    if (!previous) {
+    if (!reuse) {
       const heading = host.querySelector(fieldbook ? '#drill-title' : '#practice-lab-title');
       heading.focus();
-      if (fieldbook) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (fieldbook || rehearsal) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
   }
 

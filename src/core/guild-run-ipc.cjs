@@ -8,7 +8,7 @@ const { emptyDebrief, validateDebrief, nextRunText } = require("./guild-officer-
 const { appendDecision, validateLog } = require("./guild-officer-log.cjs");
 const { newcomerMentorDraft } = require("./guild-run-templates.cjs");
 const { MAX_GUILD_RUN_BYTES, previewGuildRunPack, serializeGuildRunPack, parseGuildRunPack,
-  resolveGuildRunStart, applyGuildRunPack, setGuildRunPrepDone } = require("./guild-run-pack.cjs");
+  resolveGuildRunStart, applyGuildRunPack, setGuildRunPrepDone, setGuildRunParticipation } = require("./guild-run-pack.cjs");
 
 const LIMIT = 32; // Per list, per local installation; never evict a run or its private checks silently.
 const STORE_LIMIT = LIMIT * 2 * (MAX_GUILD_RUN_BYTES + 2048) + 1024;
@@ -100,7 +100,7 @@ function registerGuildRunHandlers({ handle, dataDir, dialog, clipboard, getWindo
   const current = (stamp, source) => !isBlocked() && generation === stamp && context.isCurrent(source);
   const memberView = record => {
     const { text, viewerTime } = previewGuildRunPack(record.pack, viewerZone());
-    return { ...record, text, viewerTime };
+    return { ...record, participation: record.participation ?? null, text, viewerTime };
   };
   function stage(kind, pack, extra = {}) {
     retire();
@@ -198,17 +198,24 @@ function registerGuildRunHandlers({ handle, dataDir, dialog, clipboard, getWindo
     retire();
     return memberView(record);
   }
-  function check(input) {
-    fields(input, ["eventId", "revision", "actionId", "done"]);
-    const stored = load(), index = stored.received.findIndex(p => p.pack.eventId === input.eventId);
+  function updateMember({ eventId, revision }, update) {
+    const stored = load(), index = stored.received.findIndex(p => p.pack.eventId === eventId);
     const record = stored.received[index];
-    if (!record || record.pack.revision !== input.revision) throw expired();
-    const next = setGuildRunPrepDone(record, input.actionId, input.done);
-    if (record.completedPrepIds.includes(input.actionId) !== input.done) {
+    if (!record || record.pack.revision !== revision) throw expired();
+    const next = update(record);
+    if (next !== record) {
       stored.received[index] = next;
       persist(stored);
     }
     return memberView(next);
+  }
+  function check(input) {
+    fields(input, ["eventId", "revision", "actionId", "done"]);
+    return updateMember(input, record => setGuildRunPrepDone(record, input.actionId, input.done));
+  }
+  function participation(input) {
+    fields(input, ["eventId", "revision", "role", "ready"]);
+    return updateMember(input, record => setGuildRunParticipation(record, input.role, input.ready));
   }
   function authoredReview(token) {
     const { pack } = reviewed(token, "saved");
@@ -377,6 +384,7 @@ function registerGuildRunHandlers({ handle, dataDir, dialog, clipboard, getWindo
       return memberView(record);
     }],
     save: [1, save], export: [2, exportReview], import: [0, importReview], accept: [1, accept], check: [1, check],
+    participation: [1, participation],
     board: [1, token => organizer(token)],
     boardChange: [3, (token, revision, change) => organizer(token, { revision, change })],
     debrief: [1, token => { const { record, readOnly } = readDebrief(token); return { ...record, readOnly }; }],

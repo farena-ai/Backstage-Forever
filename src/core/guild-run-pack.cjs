@@ -11,6 +11,7 @@ const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const OFFSET = /^[+-](?:[01]\d|2[0-3]):[0-5]\d$/;
 const ZONE = /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+\-]+)+)$/;
 const ROLES = ["all", "tank", "healer", "damage"];
+const isMemberRole = role => role !== "all" && ROLES.includes(role);
 const COPY_NOTICE = "Manually shared copy, not live sync. Later changes must be shared separately; you cannot retract copies already sent.";
 
 function invalid() { throw new Error("Guild Run Pack is invalid. Check its format and event fields."); }
@@ -162,7 +163,8 @@ function previewGuildRunPack(draft, viewerZone = Intl.DateTimeFormat().resolvedO
 }
 
 function validateMemberRecord(record) {
-  exact(record, ["pack", "completedPrepIds"]);
+  const hasParticipation = record != null && Object.hasOwn(record, "participation");
+  exact(record, hasParticipation ? ["pack", "completedPrepIds", "participation"] : ["pack", "completedPrepIds"]);
   const wire = serializeGuildRunPack(record.pack);
   const actions = new Map(record.pack.prep.map(action => [action.id, action.text]));
   const completed = list(record.completedPrepIds, actions.size, id => {
@@ -170,6 +172,11 @@ function validateMemberRecord(record) {
     return id;
   });
   if (new Set(completed).size !== completed.length) invalid();
+  if (hasParticipation) {
+    exact(record.participation, ["role", "ready"]);
+    const { role, ready } = record.participation;
+    if (record.pack.status !== "scheduled" || !isMemberRole(role) || typeof ready !== "boolean") invalid();
+  }
   return { wire, actions, completed };
 }
 
@@ -185,7 +192,9 @@ function applyGuildRunPack(current, incoming) {
   if (current.pack.status === "cancelled" && pack.status !== "cancelled") return { outcome: "conflict", record: current };
   const done = new Set(previous.completed);
   const completedPrepIds = pack.prep.filter(action => done.has(action.id) && previous.actions.get(action.id) === action.text).map(action => action.id);
-  return { outcome: "updated", record: { pack, completedPrepIds } };
+  const participation = pack.status === "scheduled" && current.participation;
+  return { outcome: "updated", record: { pack, completedPrepIds,
+    ...(participation && { participation: { role: participation.role, ready: false } }) } };
 }
 
 /** Member-only state; never pass this record to the public serializer or a provider. */
@@ -193,12 +202,23 @@ function setGuildRunPrepDone(record, actionId, done) {
   const { actions, completed } = validateMemberRecord(record);
   if (record.pack.status !== "scheduled" || !actions.has(actionId) || typeof done !== "boolean") invalid();
   const marked = new Set(completed);
+  if (marked.has(actionId) === done) return record;
   if (done) marked.add(actionId);
   else marked.delete(actionId);
-  return { pack: record.pack, completedPrepIds: [...actions.keys()].filter(id => marked.has(id)) };
+  return { ...record, completedPrepIds: [...actions.keys()].filter(id => marked.has(id)) };
+}
+
+function setGuildRunParticipation(record, role, ready) {
+  validateMemberRecord(record);
+  if (record.pack.status !== "scheduled" || typeof ready !== "boolean" ||
+      (role === null ? ready : !isMemberRole(role))) invalid();
+  const current = record.participation;
+  if (role === null) return current ? { pack: record.pack, completedPrepIds: record.completedPrepIds } : record;
+  if (current?.role === role && current.ready === ready) return record;
+  return { ...record, participation: { role, ready } };
 }
 
 module.exports = {
   MAX_GUILD_RUN_BYTES, previewGuildRunPack, serializeGuildRunPack, parseGuildRunPack,
-  resolveGuildRunStart, applyGuildRunPack, setGuildRunPrepDone,
+  resolveGuildRunStart, applyGuildRunPack, setGuildRunPrepDone, setGuildRunParticipation,
 };

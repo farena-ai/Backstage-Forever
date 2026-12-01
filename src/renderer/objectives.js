@@ -18,6 +18,39 @@ window.ObjectiveView = (() => {
   const standings = ["", "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"];
   const label = o => o.kind === "quest" ? o.title : `${o.title} · ${o.kind === "reputation" ? standings[o.targetStanding] : `Rank ${o.targetRank}`}`;
   const action = (p, o, target) => esc(JSON.stringify({ profileId: p.id, expectedId: o?.id ?? null, target, ...(target ? { sourceId: p.source.id, build: p.clientBuild ?? null } : {}) }));
+  const noticePrefix = "bf-objective-hotfix-v1:";
+  function seenNotices(profileId) {
+    try {
+      const list = JSON.parse(localStorage.getItem(noticePrefix + profileId) || "[]");
+      return Array.isArray(list) ? list.slice(-100) : [];
+    } catch { return []; }
+  }
+  function noticeRows(p, o) {
+    const lib = window.ForeverHotfixes;
+    if (!lib) return [];
+    const seen = seenNotices(p.id);
+    return lib.notices(p, o).map(n => ({ ...n, key: lib.readKey(o, n) })).filter(n => !seen.includes(n.key));
+  }
+  function noticeMarkup(p, o) {
+    return noticeRows(p, o).map(n => `<aside class="objective-hotfix"><strong>Something changed</strong><p>${esc(n.detail)}</p><small>Blizzard Forever hotfix · ${esc(n.date)}</small><div class="now-actions"><button type="button" data-link="forever-hotfixes">Read the hotfix notes ↗</button><button type="button" data-objective-notice="${esc(n.key)}">Mark as read</button></div></aside>`).join("");
+  }
+  function markNotice(key) {
+    const p = character(), o = pinned(p);
+    if (!p || !o || !noticeRows(p, o).some(n => n.key === key)) return false;
+    try {
+      localStorage.setItem(noticePrefix + p.id, JSON.stringify([...seenNotices(p.id), key].slice(-100)));
+      return true;
+    } catch { return false; }
+  }
+  function clearNotices(profileId) {
+    try {
+      if (profileId) localStorage.removeItem(noticePrefix + profileId);
+      else for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(noticePrefix)) localStorage.removeItem(key);
+      }
+    } catch {}
+  }
 
   function pin(target, profileId) {
     const p = character();
@@ -73,7 +106,7 @@ window.ObjectiveView = (() => {
     if (same && !quest && !o.build && !o.completion) step += " Completion remains unverified without a known client build.";
     const resumeLabel = quest ? (blocked ? "Review pinned quest" : "Resume quest") : rep ? "Resume reputation" : "Resume profession";
     const progress = blocked ? `<p><strong>Plan B:</strong> No supported next step. ${esc(step)}</p>` : `<p>${esc(step)}</p>`;
-    return `<article class="now-card now-objective${suggested ? " now-next" : ""}" data-now-objective>${heading}<p class="now-saved-at">Returning briefing</p><p class="objective-title"><strong>${esc(label(o))}</strong></p>${progress}${suggested ? '<p class="now-reason"><strong>Why this?</strong> You pinned this objective.</p>' : ""}<small>Desktop-only plan · ${evidence ? esc(evidence) : "No matching evidence"}. Not sent to WoW.</small><p class="now-saved-at">${esc(saveAge(elapsed))}</p><div class="now-actions">${same && !o.completion ? `<button type="button"${suggested ? ' class="primary"' : ""} data-objective-resume="${esc(o.id)}">${resumeLabel}</button>` : ""}${dismiss}<button type="button" data-objective-change="${action(p, o, null)}">Clear objective</button></div></article>`;
+    return `<article class="now-card now-objective${suggested ? " now-next" : ""}" data-now-objective>${heading}<p class="now-saved-at">Returning briefing</p><p class="objective-title"><strong>${esc(label(o))}</strong></p>${progress}${noticeMarkup(p, o)}${suggested ? '<p class="now-reason"><strong>Why this?</strong> You pinned this objective.</p>' : ""}<small>Desktop-only plan · ${evidence ? esc(evidence) : "No matching evidence"}. Not sent to WoW.</small><p class="now-saved-at">${esc(saveAge(elapsed))}</p><div class="now-actions">${same && !o.completion ? `<button type="button"${suggested ? ' class="primary"' : ""} data-objective-resume="${esc(o.id)}">${resumeLabel}</button>` : ""}${dismiss}<button type="button" data-objective-change="${action(p, o, null)}">Clear objective</button></div></article>`;
   }
   function recommendation(profileId) {
     const p = character(), o = pinned(p);
@@ -83,5 +116,5 @@ window.ObjectiveView = (() => {
     const p = character(), o = pinned(p);
     return o?.id === id && matches(o, p) && !o.completion ? o : null;
   }
-  return { init: read => { getState = read; }, card, recommendation, pin, resume, standingName: n => standings[n] };
+  return { init: read => { getState = read; }, card, recommendation, pin, resume, markNotice, clearNotices, standingName: n => standings[n] };
 })();

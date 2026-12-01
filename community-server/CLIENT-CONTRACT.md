@@ -840,6 +840,17 @@ Response `200 {"ok":true,"posted":true|false}` - `posted` says whether a Discord
 (false when Discord is off or not connected). The server keeps only the numbers (how many attended,
 bosses, duration); the names go into the Discord post and are not stored.
 
+### E4. Expedition readiness and recaps
+
+The guild member header is required for these operations.
+
+- `GET /v1/guilds/{guildId}/events/{id}/expedition` returns the current event revision, the caller's role sign-up, explicitly ready members and an officer's numbers-only recap when the event has finished.
+- `PUT /v1/guilds/{guildId}/events/{id}/expedition` accepts `schema`, `revision`, `signupVersion`, `signupRole` and `ready`. The caller can share or clear only their own readiness. A mismatched event or sign-up returns `409 event_changed` and requires a fresh read. Changes send a guild-scoped `guild.expedition` stream notice with the event ID.
+- `GET /v1/guilds/{guildId}/expeditions` lists up to ten recent officer-confirmed recaps. Each includes the event title and time, attendance count, boss count and duration.
+- `POST /v1/guilds/{guildId}/events/{id}/expedition/recap` accepts `schema`, `revision`, `at`, `place`, `attended`, `bosses` and `durationSec` from officers and leaders. It requires a finished, uncancelled server event with the matching revision, time and place. This is separate from the Discord post. Recaps expire after 180 days.
+
+No participant names are returned in recaps. The service clears readiness on event edits, sign-up changes and membership removal. Old clients can continue to use the existing sign-up endpoints.
+
 ### Discord (D1 to D3)
 Switched on only by the server's settings (`BF_DISCORD_APP_ID`, `BF_DISCORD_PUBLIC_KEY`,
 `BF_DISCORD_BOT_TOKEN`, `BF_DISCORD_CLIENT_SECRET`). While any of them is missing, **every** route

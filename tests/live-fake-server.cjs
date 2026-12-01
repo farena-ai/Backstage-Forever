@@ -157,6 +157,46 @@ function fakeLive({ discord = true } = {}) {
       if (rest === "/events" && req.method === "GET") {
         return send(res, 200, { ok: true, events: [...g.events.values()], signups: Object.fromEntries([...g.signups].map(([id, rows]) => [id, [...rows.values()]])) });
       }
+      if (rest === "/expeditions" && req.method === "GET") {
+        return send(res, 200, { ok: true, recaps: [...(g.recaps?.values() || [])] });
+      }
+      const recap = /^\/events\/([A-Za-z0-9_-]{1,24})\/expedition\/recap$/.exec(rest);
+      if (recap && req.method === "POST") {
+        if (!officer(m)) return send(res, 403, { ok: false, error: "forbidden" });
+        const event = g.events.get(recap[1]);
+        if (!event) return notFound(res);
+        if (!exact(body, ["schema", "revision", "at", "place", "attended", "bosses", "durationSec"]) || body.schema !== 1 ||
+          ![body.attended, body.bosses, body.durationSec].every(n => Number.isSafeInteger(n) && n >= 0)) return bad(res, "recap");
+        if (Date.parse(body.at) !== Date.parse(event.at) || Date.parse(event.at) >= Date.now() || event.cancelled ||
+            body.place !== event.place || body.revision !== event.version.toString(16).padStart(64, "0")) {
+          return send(res, 409, { ok: false, error: "event_changed" });
+        }
+        g.recaps ??= new Map();
+        g.recaps.set(event.id, { eventId: event.id, title: event.title, at: event.at, attended: body.attended, bosses: body.bosses, durationSec: body.durationSec });
+        push("guild.expedition", { guildId: g.id, eventId: event.id }, toGuild(g.id));
+        return send(res, 200, { ok: true, status: "finished", revision: event.version.toString(16).padStart(64, "0"), mine: null, ready: [], recap: g.recaps.get(event.id) });
+      }
+      const expedition = /^\/events\/([A-Za-z0-9_-]{1,24})\/expedition$/.exec(rest);
+      if (expedition && ["GET", "PUT"].includes(req.method)) {
+        const event = g.events.get(expedition[1]), key = m.character.name.toLowerCase();
+        if (!event) return notFound(res);
+        g.ready ??= new Map();
+        const signups = g.signups.get(event.id), signup = signups?.get(key);
+        const revision = event.version.toString(16).padStart(64, "0");
+        const mine = ["tank", "healer", "damage"].includes(signup?.answer) ? { role: signup.answer, version: signup.version } : null;
+        const rowKey = `${event.id}:${key}`;
+        if (req.method === "PUT") {
+          if (!mine || body.revision !== revision || body.signupVersion !== mine.version || body.signupRole !== mine.role)
+            return send(res, 409, { ok: false, error: "event_changed" });
+          if (body.ready) g.ready.set(rowKey, { name: m.character.name, role: mine.role });
+          else g.ready.delete(rowKey);
+          push("guild.expedition", { guildId: g.id, eventId: event.id }, toGuild(g.id));
+        }
+        const status = event.cancelled ? "cancelled" : Date.parse(event.at) < Date.now() ? "finished" : "open";
+        return send(res, 200, { ok: true, status, revision, mine: status === "open" && mine ? { ...mine, ready: g.ready.has(rowKey) } : null,
+          ready: status === "open" ? [...g.ready].filter(([key]) => key.startsWith(`${event.id}:`)).map(([, row]) => row) : [],
+          recap: status === "finished" ? g.recaps?.get(event.id) || null : null });
+      }
       const ev = /^\/events\/([A-Za-z0-9_-]{1,24})$/.exec(rest);
       if (ev && req.method === "PUT") {
         if (!validEvent(body) || body.id !== ev[1]) return bad(res, "event");

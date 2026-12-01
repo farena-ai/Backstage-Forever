@@ -122,6 +122,9 @@
 .lg-answer-label { font-size: 13px; font-weight: 700; color: #5a3e1c; }
 .gld-event button.lg-answer-btn { min-height: 30px; padding: 4px 16px; font-size: 13px; }
 .gld-event button.lg-answer-btn.lg-on { border-color: #cfe6ad; background: linear-gradient(#4f7a2c, #305219); color: #ffffff; font-weight: 700; }
+.lg-expedition { margin-block: 10px; }
+.lg-expedition [aria-live]:not(:empty) { padding: 8px 12px; border-inline-start: 2px solid currentColor; }
+.lg-expedition p, .lg-expedition ul { margin-block: 6px; }
 .gld-event button.lg-calloff { min-height: 30px; margin-left: auto; padding: 4px 14px; font-size: 13px; }
 
 /* the group planner */

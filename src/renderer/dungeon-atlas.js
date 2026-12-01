@@ -4,15 +4,17 @@ window.DungeonAtlas = (() => {
   const api = window.backstage;
   let atlas = null, tab = "dungeon", open = null, view = "details", mountedFor = null;
   let fieldbookMode = "full";
+  let rehearsalRole = "damage";
   let ownsProgression;
   // Search everything: the dungeon (and boss) to open once the atlas has loaded.
   let wanted = null;
-  function focus(id, boss = null) { wanted = typeof id === "string" && id ? { id, boss: typeof boss === "string" ? boss : null } : null; const root = document.querySelector("[data-atlas]"); if (root && atlas && mountedFor === root) showWanted(root); }
+  function focus(id, boss = null, target = "[data-atlas-open]") { wanted = typeof id === "string" && id ? { id, boss: typeof boss === "string" ? boss : null, target } : null; const root = document.querySelector("[data-atlas]"); if (root && atlas && mountedFor === root) showWanted(root); }
+  function focusRehearsal(id) { focus(id, null, "[data-atlas-rehearse]"); }
   function showWanted(root) {
     const w = wanted; wanted = null;
     if (!w || !atlas?.entries?.some((e) => e.id === w.id)) return;
     open = null;
-    openDetails(root, w.id, false, "[data-atlas-open]");
+    openDetails(root, w.id, false, w.target);
     const card = root.querySelector(`[data-atlas-card="${CSS.escape(w.id)}"]`);
     const row = w.boss ? [...(card?.querySelectorAll(".atlas-bosses li") || [])].find((li) => li.dataset.atlasBoss === w.boss) : null;
     if (row) { row.classList.add("atlas-found"); row.scrollIntoView({ block: "center", behavior: "instant" }); }
@@ -26,12 +28,6 @@ window.DungeonAtlas = (() => {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const validPoint = (mapId, { x, y } = {}) => Number.isSafeInteger(mapId) && mapId > 0 && [x, y].every((v) => Number.isFinite(v) && v > 0 && v < 1);
   const LABEL = { right: "Right for your level", easy: "Easy", hard: "Challenging", trivial: "Low level", impossible: "Too high for now", unknown: "Level unknown" };
-  // Only cues corroborated by both Classic references in docs/DUNGEON-FIELDBOOK.md.
-  const DEADMINES_CUES = new Map([
-    ["Mr. Smite", "Expect a group stun as Smite changes weapons. Deal with the guards first."],
-    ["Captain Greenskin", "Plan how to control the guards before pulling the captain."],
-    ["Edwin VanCleef", "Agree who will pick up or control the hidden guards before the pull."],
-  ]);
   function page() {
     return `<section class="atlas-page" data-atlas>
       ${PageHero.render({ art: "dungeons", compact: true, eyebrow: "Adventure · Dungeons & raids", title: "Instance Atlas", subAttrs: "data-atlas-level",
@@ -47,10 +43,21 @@ window.DungeonAtlas = (() => {
       <details class="atlas-recap atlas-chest-leads" data-chest-pilot><summary>Chest gear acquisition leads</summary>
         <div data-chest-leads aria-live="polite"></div>
       </details>
+      <details class="atlas-recap atlas-official-forever" data-atlas-official-forever hidden><summary>Official Forever dungeon briefings</summary>
+        <div data-atlas-official-content></div>
+      </details>
       <div class="atlas-grid" data-atlas-grid><p class="atlas-loading">Opening the atlas…</p></div>
       <p class="atlas-caution" data-atlas-caution></p>
       </div>
     </section>`;
+  }
+  function officialForeverContent({ reviewedOn, dungeons }) {
+    return `<p class="atlas-recap-note">Blizzard’s five-player dungeon preview · Reviewed <time datetime="${esc(reviewedOn)}">${esc(reviewedOn)}</time>. Instance IDs and encounter mechanics are unverified here.</p>
+      <ol>${dungeons.map(({ name, min, max, region, location, brief }) => `<li>
+        <strong>${esc(name)}</strong><small>Levels ${esc(min)}–${esc(max)} · ${esc(region)}</small>
+        <p>${esc(location)}</p><p>${esc(brief)}</p>
+      </li>`).join("")}</ol>
+      <button type="button" data-link="official-forever-dungeons">Read Blizzard’s dungeon preview <span aria-hidden="true">↗</span></button>`;
   }
   function activeProfileId() {
     // The placeholder option has no value attribute; do not use its text as an ID.
@@ -129,6 +136,7 @@ window.DungeonAtlas = (() => {
   function fieldbook(entry, saved, preflight, actions, recap) {
     const compact = fieldbookMode === "compact";
     const supporting = (label, content) => compact ? `<details class="atlas-fieldbook-support"><summary>${label}</summary>${content}</details>` : content;
+    const cues = entry.bosses.map(({ name }) => ({ name, cue: window.BFPracticeLab?.reviewedCue(entry.id, name) })).filter(({ cue }) => cue);
     return `<div class="atlas-details atlas-fieldbook" data-dungeon-fieldbook="${fieldbookMode}">
       <section class="atlas-preflight" data-fieldbook-stage="before" aria-labelledby="fieldbook-prep-heading">
         ${preflight}
@@ -150,11 +158,23 @@ window.DungeonAtlas = (() => {
       ${supporting("Boss reference &amp; tips · Classic", `<section class="atlas-fieldbook-encounters" data-fieldbook-stage="inside" aria-labelledby="fieldbook-encounters-heading">
         <h4 id="fieldbook-encounters-heading">Boss reference &amp; tips</h4>
         <p class="atlas-src">Reviewed Classic reference · mechanics not verified in Forever</p>
-        <ul class="atlas-fieldbook-cues">${entry.bosses.filter((boss) => DEADMINES_CUES.has(boss.name)).map((boss) => `<li><strong>${esc(boss.name)}</strong><p>${esc(DEADMINES_CUES.get(boss.name))}</p></li>`).join("")}</ul>
+        <ul class="atlas-fieldbook-cues">${cues.map(({ name, cue }) => `<li><strong>${esc(name)}</strong><p>${esc(cue)}</p></li>`).join("")}</ul>
         <section aria-labelledby="fieldbook-roster-heading"><h5 id="fieldbook-roster-heading">Selected Classic roster &amp; community observations</h5><p class="atlas-src">Not a complete boss roster. Forever community marks aren’t this character’s defeats.</p>
           <ul class="atlas-bosses">${entry.bosses.map((boss) => `<li>${esc(boss.name)}${boss.observedInForever ? "<small>Seen in Forever · community</small>" : ""}</li>`).join("")}${entry.observedOnly.map((boss) => `<li>${esc(boss.name)}<small>Reported in Forever · community</small></li>`).join("")}</ul></section>
       </section>`)}
       ${supporting("Saved defeats here", recap)}</div>`;
+  }
+  function rehearsalControls(entry) {
+    if (entry.kind !== "dungeon" || !window.BFPracticeLab) return "";
+    return `<div class="atlas-rehearsal" data-atlas-rehearsal>
+      <label for="atlas-rehearsal-role">Rehearsal role</label>
+      <div class="atlas-actions">
+        <select id="atlas-rehearsal-role">${window.BFPracticeLab.roles.map(({ id, label }) =>
+          `<option value="${id}"${id === rehearsalRole ? " selected" : ""}>${label}</option>`).join("")}</select>
+        <button type="button" data-atlas-rehearse="${esc(entry.id)}" aria-describedby="atlas-rehearsal-hint">Rehearse this run</button>
+      </div>
+      <p class="atlas-src" id="atlas-rehearsal-hint">Opens an offline role drill with encounter reference where available.</p>
+    </div>`;
   }
   function progressionContent(model) {
     if (!model) return "";
@@ -191,7 +211,7 @@ window.DungeonAtlas = (() => {
     const ready = `<ul class="atlas-ready"><li class="${lvlOk ? "ok" : "warn"}">${esc(lvlLine)}</li><li class="na">${e.kind === "raid" ? "Check raid size and roles in game" : "Group of five: a tank, a healer and three damage"}</li></ul>`;
     const pickList = pick.length ? `<div class="atlas-pickup"><h5>Possible quest pickups · Reference</h5><p class="atlas-src">Check availability and prerequisites in game.</p><ul>${pick.map((q) => `<li><span><strong>${esc(q.title)}</strong>${q.level ? ` <small>lvl ${q.level}</small>` : ""}${q.giver ? `<small>from ${esc(q.giver.name)}</small>` : ""}</span><span class="atlas-pickup-actions">${q.giver && Number.isSafeInteger(q.giver.mapId) ? `<button type="button" data-map-focus='${esc(JSON.stringify({ mapId: q.giver.mapId, x: q.giver.x, y: q.giver.y, npcId: q.giver.npcId, label: q.giver.name, sub: q.title, goal: { title: `Check availability: “${q.title}”`, questId: q.id, steps: [`Ask ${q.giver.name} whether this quest is available before heading into ${e.name}.`] } }))}'>Show on map</button>` : ""}<button type="button" data-quest-open="${esc(q.id)}">Open quest</button></span></li>`).join("")}</ul></div>` : "";
     const lootAction = e.loot?.items ? `<div class="atlas-actions"><button type="button" data-atlas-loot="${esc(e.id)}">Browse recorded loot</button></div>` : "";
-    const partyAction = '<div class="atlas-actions"><button type="button" data-nav="party">Open Party planning</button></div>';
+    const partyAction = '<div class="atlas-actions"><button type="button" data-nav="party">Open Party planning</button></div>' + rehearsalControls(e);
     const manualPrep = `<p class="atlas-src">Confirm supplies and roles with your group in game.</p>
       <div class="atlas-cols atlas-fieldbook-prep"><section><h5>Supplies to check in game</h5><ul>${e.prep.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>
       <section><h5>Plan your role</h5><ul>${e.roles.map((role) => `<li>${esc(role)}</li>`).join("")}</ul></section></div>`;
@@ -283,6 +303,12 @@ window.DungeonAtlas = (() => {
       button.tabIndex = (tabs.includes(document.activeElement) ? button === document.activeElement : selected) ? 0 : -1;
     }
     root.querySelector("#atlas-results").setAttribute("aria-labelledby", `atlas-tab-${tab}`);
+    const official = root.querySelector("[data-atlas-official-forever]");
+    official.hidden = tab !== "forever" || !atlas.officialForeverBriefings?.dungeons.length;
+    if (!official.hidden) {
+      const content = root.querySelector("[data-atlas-official-content]");
+      if (!content.firstElementChild) content.innerHTML = officialForeverContent(atlas.officialForeverBriefings);
+    }
     const list = atlas.entries.filter((e) => (tab === "forever" ? e.foreverOriginal || e.observedRuns : e.kind === tab && !e.foreverOriginal));
     const sug = atlas.suggested.map((id) => atlas.entries.find((e) => e.id === id)).filter(Boolean);
     root.querySelector("[data-atlas-suggest]").innerHTML = tab === "dungeon" && sug.length ? `<h2>Suggested for you</h2><div class="atlas-chips">${sug.map((e) => `<button type="button" data-atlas-prep="${esc(e.id)}" class="atlas-chip d-${esc(e.difficulty)}">${esc(e.name)} <small>${e.levels.min}–${e.levels.max} · ${esc(e.zone)}</small></button>`).join("")}</div>` : "";
@@ -371,8 +397,22 @@ window.DungeonAtlas = (() => {
       root.querySelector("[data-atlas-level]").textContent = "Opening the atlas…";
     });
     paintRecap(root, null, true);
+    root.addEventListener("change", (ev) => {
+      if (ev.target.id === "atlas-rehearsal-role" && window.BFPracticeLab.roles.some(({ id }) => id === ev.target.value)) {
+        rehearsalRole = ev.target.value;
+      }
+    });
     root.addEventListener("click", async (ev) => {
       if (!atlas) return;
+      const rehearse = ev.target.closest("[data-atlas-rehearse]");
+      if (rehearse) {
+        if (!root.contains(rehearse) || open !== rehearse.dataset.atlasRehearse || view !== "details") return;
+        const entry = atlas.entries.find(({ id }) => id === open);
+        const picker = rehearse.closest("[data-atlas-rehearsal]")?.querySelector("select");
+        const rehearsal = window.BFPracticeLab.createRehearsal(entry, picker?.value);
+        if (rehearsal) practice?.rehearse?.(rehearsal);
+        return;
+      }
       const mode = ev.target.closest("[data-fieldbook-mode]");
       const launch = ev.target.closest("[data-fieldbook-practice]");
       if (mode || launch) {
@@ -450,5 +490,5 @@ window.DungeonAtlas = (() => {
   }
   // Do not show a retained card until a scoped return has matched the fresh Atlas.
   function awaitPracticeReturn() { open = null; }
-  return { page, mounted, awaitPracticeReturn, focus };
+  return { page, mounted, awaitPracticeReturn, focus, focusRehearsal };
 })();

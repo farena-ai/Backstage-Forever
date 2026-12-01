@@ -74,7 +74,7 @@ ${rest.length ? `<tr><th scope="row" class="dim">${num(rest.length)} older relea
 </tbody></table></div>`,
   }).replace('class="card chart"', 'class="card chart full"');
   return `${head(`from the public GitHub release pages, ${checked}`)}
-<p class="plain-note">Downloads are not new players. Installer downloads include automatic updates of existing installs: each time the app updates itself it fetches the installer again.</p>
+<p class="plain-note">GitHub counts file downloads. Totals include desktop installers, addon and source archives, repeat downloads, and automatic installer updates. Manifests and checksums are listed separately. These totals cannot measure unique players or completed installations.</p>
 <div class="charts">
 ${figs.join("\n")}
 </div>
@@ -87,21 +87,21 @@ function renderDashboard(d, notice = "") {
   const a = d.active.now;
 
   const tiles = `<section class="tiles" aria-label="Headline numbers">
-${tile("Active today", num(a.dauToday), "so far, UTC day")}
-${tile("Weekly active", num(a.wau), "last 7 days")}
-${tile("Monthly active", num(a.mau), "last 30 days")}
-${tile("Stickiness", `${r1(a.stickiness)}%`, `daily ÷ monthly, ${a.dauAvg7} a day`)}
-${tile("New installs", num(d.installs.newInRange), `last ${range}`)}
-${tile("Ever seen", num(d.installs.totalEver), "installs, all time")}
+${tile("Active today", num(a.dauToday), "Distinct reporting installs today (UTC)")}
+${tile("Weekly active", num(a.wau), "Distinct reporting installs over 7 UTC days")}
+${tile("Monthly active", num(a.mau), "Distinct reporting installs over 30 UTC days")}
+${tile("Stickiness", `${r1(a.stickiness)}%`, "7-day daily average ÷ 30-day active installs")}
+${tile("First-time reporting installs", num(d.installs.newInRange), `last ${range}`)}
+${tile("Ever seen", num(d.installs.totalEver), "Reporting installs on record")}
 ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours === null ? "no replies yet" : `first reply in ${d.support.medianFirstReplyHours} h (median)`)}
 </section>`;
 
   const charts = [];
   const pNew = peak(d.installs.days, d.installs.newPerDay);
   charts.push(lineChart({
-    title: "New installs per day",
-    summary: `${plural(d.installs.newInRange, "install was", "installs were")} seen for the first time in the last ${range}${pNew && pNew.value > 0 ? `; the busiest day was ${shortDay(pNew.day)} with ${num(pNew.value)}` : ""}.`,
-    days: d.installs.days, series: [{ name: "New installs", values: d.installs.newPerDay, cls: "s1" }], yLabel: "Installs",
+    title: "First-time reporting installs per day",
+    summary: `${plural(d.installs.newInRange, "install was", "installs were")} first recorded sending statistics in the last ${range}${pNew && pNew.value > 0 ? `; the busiest day was ${shortDay(pNew.day)} with ${num(pNew.value)}` : ""}.`,
+    days: d.installs.days, series: [{ name: "First-time reporting installs", values: d.installs.newPerDay, cls: "s1" }], yLabel: "Installs",
   }));
 
   charts.push(lineChart({
@@ -110,12 +110,12 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
     days: d.active.days,
     series: [{ name: "Daily", values: d.active.dau, cls: "s1" }, { name: "Weekly (7 days)", values: d.active.wau, cls: "s2" }, { name: "Monthly (30 days)", values: d.active.mau, cls: "s3" }],
     yLabel: "Installs", xLabel: d.days > 90 ? "Day (UTC), one point a week" : "Day (UTC)",
-    note: "Today is not over, so the last daily point is low.",
+    note: "Each install is counted once per window. The 7- and 30-day windows include today, which is still in progress (UTC).",
   }));
 
   charts.push(lineChart({
     title: "Stickiness",
-    summary: `Daily active installs as a share of monthly active installs: ${r1(a.stickiness)}% over the last seven full days.`,
+    summary: `The headline divides the average reporting installs per day over the previous seven complete UTC days by the 30-day reporting count. Each chart point uses one day’s count.`,
     days: d.active.days, series: [{ name: "Daily ÷ monthly", values: d.active.stickiness, cls: "s1" }], yLabel: "Share of monthly actives", percent: true,
     xLabel: d.days > 90 ? "Day (UTC), one point a week" : "Day (UTC)",
   }));
@@ -139,7 +139,7 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
     const ad = v.adoption, lastShare = [...ad.share].reverse().find(x => x !== null);
     charts.push(lineChart({
       title: `Adoption of ${v.latest}`,
-      summary: `Share of each day's active installs running ${v.latest}, the newest stable version seen, from ${shortDay(ad.firstDay)} on. Latest: ${lastShare === undefined ? "no data" : `${r1(lastShare)}%`}.`,
+      summary: `Share of each day's active installs reporting ${v.latest} on the stable channel, from its first stable report in this period on ${shortDay(ad.firstDay)}. Latest: ${lastShare === undefined ? "no data" : `${r1(lastShare)}%`}.`,
       days: ad.days, series: [{ name: v.latest, values: ad.share, cls: "s1" }], yLabel: "Share of the day's installs", percent: true,
       labels: ad.days.map((_, i) => `Day ${i + 1}`), xLabel: "Days since first seen (up to 30)",
     }));
@@ -150,7 +150,7 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
     const lastTotal = [...dl.latest.values].reverse().find(x => x !== null);
     charts.push(lineChart({
       title: `Downloads of ${dl.latest.tag}`,
-      summary: `All downloads so far of the files of ${dl.latest.tag}, the newest release on GitHub${dl.latest.publishedAt ? `, published ${shortDay(dl.latest.publishedAt.slice(0, 10))}` : ""}: ${num(lastTotal)}. Compare with the adoption chart: downloads include automatic updates.`,
+      summary: `All downloads so far of the files of ${dl.latest.tag}, the newest stable release tracked on GitHub${dl.latest.publishedAt ? `, published ${shortDay(dl.latest.publishedAt.slice(0, 10))}` : ""}: ${num(lastTotal)}. Compare with the adoption chart: downloads include automatic updates.`,
       days: dl.days, series: [{ name: "Downloads so far", values: dl.latest.values, cls: "s1" }], yLabel: "Downloads, running total",
     }));
   }
@@ -178,7 +178,7 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
   const weekly = d.days > 90 ? byWeek(c.days, c.perDay) : null;
   charts.push(columnChart({
     title: weekly ? "Community data: new facts per week" : "Community data: new facts per day",
-    summary: `${plural(c.newFacts, "fact was", "facts were")} reported for the first time by an install in the last ${range}, from ${plural(c.contributors, "contributor", "contributors")}.`,
+    summary: `${plural(c.newFacts, "new observation", "new observations")} in the last ${range}. Each install can contribute one new observation per fact. ${plural(c.contributors, "install contributed", "installs contributed")} during this period.`,
     labels: (weekly ? weekly.keys : c.days).map(shortDay), keys: weekly ? weekly.keys : c.days,
     series: c.kinds.map((k, i) => ({ name: KIND_NAMES[k], values: weekly ? weekly.lists[i] : c.perDay[i], cls: `s${i + 1}` })),
     yLabel: "New facts", xLabel: weekly ? "Week starting (UTC)" : "Day (UTC)",
@@ -192,8 +192,8 @@ ${tile("Open tickets", num(d.support.openNow), d.support.medianFirstReplyHours =
   }));
   if (c.zones.length) {
     charts.push(figure({
-      title: "Gathering coverage by zone", summary: `The ten map ids with the most reported gathering spots, and how many are new in the last ${range}.`,
-      body: `<table class="grid-table"><thead><tr><th scope="col">Map id</th><th scope="col" class="n">Spots</th><th scope="col" class="n">New</th><th scope="col" class="n">Contributors</th></tr></thead><tbody>
+      title: "Gathering coverage by zone", summary: `The ten map IDs with the most distinct reported gathering spots. New spots were first reported in the last ${range}.`,
+      body: `<table class="grid-table"><thead><tr><th scope="col">Map ID</th><th scope="col" class="n">Spots</th><th scope="col" class="n">New spots</th><th scope="col" class="n">Contributors</th></tr></thead><tbody>
 ${c.zones.map(z => `<tr><th scope="row">${esc(z.map)}</th><td class="n">${num(z.spots)}</td><td class="n">${num(z.fresh)}</td><td class="n">${num(z.contributors)}</td></tr>`).join("")}</tbody></table>`,
     }));
   }
@@ -201,7 +201,7 @@ ${c.zones.map(z => `<tr><th scope="row">${esc(z.map)}</th><td class="n">${num(z.
   const s = d.support;
   charts.push(columnChart({
     title: "Tickets opened and closed per week", mode: "group",
-    summary: `${plural(s.openedInRange, "ticket", "tickets")} opened and ${num(s.closedInRange)} fixed or closed in the weeks shown. ${num(s.openNow)} are open now.`,
+    summary: `${plural(s.openedInRange, "ticket", "tickets")} opened and ${num(s.closedInRange)} fixed or closed within the selected UTC dates, grouped by week. ${num(s.openNow)} are open now.`,
     labels: s.weeks.map(shortDay), keys: s.weeks, series: [{ name: "Opened", values: s.opened, cls: "s1" }, { name: "Fixed or closed", values: s.closed, cls: "s2" }],
     yLabel: "Tickets", xLabel: "Week starting (UTC)",
   }));
@@ -227,18 +227,19 @@ ${s.topErrors.map(g => `<tr><th scope="row" class="sum"><a href="/admin/errors/$
   if (d.history.length) {
     charts.push(figure({
       title: "Older months", summary: "Statistics older than 13 months are kept only as these monthly totals.",
-      body: `<table class="grid-table"><thead><tr><th scope="col">Month</th><th scope="col" class="n">Active installs</th><th scope="col" class="n">New installs</th><th scope="col" class="n">Active days</th></tr></thead><tbody>
+      body: `<table class="grid-table"><thead><tr><th scope="col">Month</th><th scope="col" class="n">Active installs</th><th scope="col" class="n">First-time reporting installs</th><th scope="col" class="n">Active days</th></tr></thead><tbody>
 ${d.history.map(m => `<tr><th scope="row">${esc(m.month)}</th><td class="n">${num(m.active)}</td><td class="n">${num(m.fresh)}</td><td class="n">${num(m.days)}</td></tr>`).join("")}</tbody></table>`,
     }));
   }
 
   return `<div class="head"><h1>Dashboard</h1>${picker}</div>
 ${notice}
+<p class="plain-note">Activity measures statistics check-ins from distinct installs. The same install can count today, weekly, and monthly.</p>
 ${tiles}
 <div class="charts">
 ${charts.join("\n")}
 </div>
-<p class="footnote">Counts are installs that send statistics. Installs with statistics switched off, and anything before the statistics release, are not in these numbers. Period: ${esc(d.start)} to ${esc(d.today)} (UTC).</p>
+<p class="footnote">Counts are installs that send statistics. First-time means the server received that install’s first statistics report during the selected period. Coverage begins when statistics collection started. Period: ${esc(d.start)} to ${esc(d.today)} (UTC).</p>
 ${downloadsSection(d.downloads, range, d.days)}`;
 }
 
