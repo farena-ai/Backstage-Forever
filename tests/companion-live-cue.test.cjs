@@ -6,12 +6,12 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(require.resolve("../src/renderer/app.js"), "utf8");
-function transition(history, advice) {
-  const start = source.indexOf("function companionLiveTransition(");
-  assert.ok(start >= 0, "Companion should derive cues from consecutive live quest logs");
-  const run = vm.runInNewContext(source.slice(start, source.indexOf("\nfunction ", start + 1)) + "\ncompanionLiveTransition");
-  return run(history, advice);
+function load(name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `Companion must implement ${name}`);
+  return vm.runInNewContext(source.slice(start, source.indexOf("\nfunction ", start + 1)) + `\n${name}`);
 }
+const transition = load("companionLiveTransition");
 
 const quest = { id: 844, title: "Plainstrider Menace" };
 const step = { questId: 844, kind: "turnin", evidence: "verified-turn-in", source: "live", where: { mapId: 1413, x: .5, y: .3 } };
@@ -42,4 +42,14 @@ test("a ready quest can be announced without inventing a map destination", () =>
   const uncertain = { ...ready, recommendations: [{ ...step, evidence: "likely-quest-giver" }] };
   assert.equal(transition(history, uncertain).notice.quest, quest);
   assert.equal(transition(history, uncertain).notice.step, null);
+});
+
+test("a racing advisor receipt must describe the same complete live quest log as the bridge", () => {
+  const matches = load("companionCueMatchesLog");
+  const frame = { questLog: [{ id: 844, complete: true }, { id: 845, complete: false }] };
+  const log = { live: true, ready: [quest], active: [{ id: 845 }] };
+  assert.equal(matches(frame, log), true);
+  assert.equal(matches(frame, { ...log, live: false }), false);
+  assert.equal(matches(frame, { ...log, ready: [{ id: 845 }], active: [quest] }), false);
+  assert.equal(matches(frame, { ...log, active: [] }), false);
 });

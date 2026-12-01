@@ -559,7 +559,7 @@ function paintCharacterFreshness() {
     const live = kind === "live" ? window.LiveLink.status().questPreview : null;
     paintCompanionQuestPreview(current, live);
   }
-  refreshCompanionExpedition();
+  refreshCompanionGuidance();
 }
 window.addEventListener("bf-live-status", () => {
   paintCharacterFreshness();
@@ -568,9 +568,10 @@ window.addEventListener("bf-live-status", () => {
   if (state && live?.liveProfileId && live.liveProfileId !== state.activeProfileId) void refreshGameSnapshot();
 });
 
-let companionExpeditionRead = null;
+let companionGuidanceRead = null;
 let companionCueContext = null;
 let companionCueHistory = null;
+let companionCueAnnounced = null;
 
 function companionLiveTransition(history, advice) {
   const log = advice?.log;
@@ -588,10 +589,28 @@ function companionLiveTransition(history, advice) {
 }
 
 function resetCompanionLiveCue() {
-  companionExpeditionRead = null;
+  companionGuidanceRead = null;
   companionCueContext = null;
   companionCueHistory = null;
+  companionCueAnnounced = null;
   paintCompanionLiveCue();
+}
+
+function companionCueFrame() {
+  const live = window.LiveLink?.status();
+  const frame = live?.frame;
+  if (live?.signal !== "live" || live.liveProfileId !== state?.activeProfileId || characterSelectionPending() || !frame || frame.combat || frame.dead) return null;
+  return { questLog: live.questPreview ? frame.questLog : null, turnedIn: frame.turnedIn };
+}
+
+function companionCueStillReady(frame, id) {
+  return frame?.questLog?.some(quest => quest.id === id && quest.complete) && !frame.turnedIn?.includes(id);
+}
+
+function companionCueMatchesLog(frame, log) {
+  if (!log?.live || !Array.isArray(log.ready) || !Array.isArray(log.active)) return false;
+  const entries = new Map([...log.active.map(quest => [quest.id, false]), ...log.ready.map(quest => [quest.id, true])]);
+  return entries.size === frame.questLog.length && frame.questLog.every(quest => entries.get(quest.id) === quest.complete);
 }
 
 function paintCompanionLiveCue() {
@@ -601,18 +620,26 @@ function paintCompanionLiveCue() {
   const text = card.querySelector("[role='status']");
   const title = notice ? `${notice.quest.title} is ready to turn in.` : "";
   const body = card.querySelector("[data-companion-cue-body]");
-  if (text.textContent !== title) {
-    body.querySelector("strong").textContent = title;
+  const heading = body.querySelector("strong");
+  if (heading.textContent !== title) heading.textContent = title;
+  const restoreFocus = !notice && body.contains(document.activeElement);
+  body.hidden = !notice;
+  if (!notice) {
+    if (text.textContent) text.textContent = "";
+    if (restoreFocus) root.querySelector('#chat-form [name="prompt"]')?.focus();
+    return;
+  }
+  if (companionCueAnnounced !== notice.quest.id) {
+    companionCueAnnounced = notice.quest.id;
     text.textContent = title;
   }
-  body.hidden = !notice;
-  if (!notice) return;
   const map = card.querySelector("[data-companion-cue-map]");
   map.hidden = !notice.step;
   map.onclick = () => {
     const step = companionCueHistory?.notice?.step;
-    if (!card.isConnected || !step || selectedCharacterFreshness().kind !== "live" || CommandCenter.discoveryEnabled(state.activeProfileId)) return;
-    if (WorldMapView.focus({ ...step.where, kind: "quest-turnin", questId: step.questId, label: step.destination || step.title,
+    const id = state.activeProfileId;
+    if (!card.isConnected || !step || !companionCueStillReady(companionCueFrame(), step.questId) || CommandCenter.discoveryEnabled(id)) return;
+    if (WorldMapView.focus({ ...step.where, kind: "quest-turnin", questId: step.questId, advisorProfile: id, label: step.destination || step.title,
       source: step.evidence === "game-waypoint" ? "WoW quest waypoint" : "Forever quest reference",
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) },
     }, { revealGoal: true })) {
@@ -623,32 +650,45 @@ function paintCompanionLiveCue() {
     if (!card.isConnected || !companionCueHistory?.notice) return;
     companionCueHistory.notice = null;
     paintCompanionLiveCue();
-    root.querySelector('#chat-form [name="prompt"]')?.focus();
   };
 }
 
-function refreshCompanionExpedition() {
+function refreshCompanionGuidance() {
   const preview = root.querySelector("[data-companion-quest-preview]");
   const id = state?.activeProfileId;
   if (page !== "assistant" || !preview || !id || characterSelectionPending()) {
-    if (companionExpeditionRead || companionCueHistory) resetCompanionLiveCue();
+    if (companionGuidanceRead || companionCueHistory) resetCompanionLiveCue();
     return;
   }
   const selected = profile();
-  const context = selectedCharacterFreshness().kind === "live" && !CommandCenter.discoveryEnabled(id)
+  const frame = companionCueFrame();
+  const context = frame && !CommandCenter.discoveryEnabled(id)
     ? JSON.stringify([id, selected?.source?.id, selected?.clientBuild]) : null;
   if (context !== companionCueContext) {
     resetCompanionLiveCue();
     companionCueContext = context;
   }
+  if (companionCueHistory && Date.now() - companionCueHistory.checkedAt > 8000) companionCueHistory = null;
+  if (companionCueHistory?.notice && !companionCueStillReady(frame, companionCueHistory.notice.quest.id)) {
+    companionCueHistory.notice = null;
+  }
   paintCompanionLiveCue();
-  if (companionExpeditionRead?.preview === preview && Date.now() - companionExpeditionRead.at < 3000) return;
-  const request = companionExpeditionRead = { preview, at: Date.now() };
+  const questSignature = context && Array.isArray(frame.questLog) ? JSON.stringify([frame.questLog, frame.turnedIn]) : null;
+  if (companionGuidanceRead?.preview === preview && companionGuidanceRead.questSignature === questSignature &&
+      Date.now() - companionGuidanceRead.at < 3000) return;
+  const request = companionGuidanceRead = { preview, at: Date.now(), questSignature };
   api.levelingAdvice().then(receipt => {
-    if (companionExpeditionRead !== request || !preview.isConnected || page !== "assistant" ||
+    if (companionGuidanceRead !== request || !preview.isConnected || page !== "assistant" ||
         characterSelectionPending() || state.activeProfileId !== id || receipt?.profileId !== id) return;
-    companionCueHistory = context && selectedCharacterFreshness().kind === "live" && !CommandCenter.discoveryEnabled(id)
-      ? companionLiveTransition(companionCueHistory, receipt) : null;
+    const freshFrame = companionCueFrame();
+    // WoW can publish a new quest-log hash before every page of that log arrives.
+    // Keep the recent baseline through that short gap, but wait for a complete log to announce a change.
+    if (questSignature && freshFrame && !CommandCenter.discoveryEnabled(id) &&
+        JSON.stringify([freshFrame.questLog, freshFrame.turnedIn]) === questSignature && companionCueMatchesLog(freshFrame, receipt.log)) {
+      const observed = companionLiveTransition(companionCueHistory, receipt);
+      companionCueHistory = observed && { ...observed, checkedAt: Date.now() };
+      if (companionCueHistory?.notice && !companionCueStillReady(freshFrame, companionCueHistory.notice.quest.id)) companionCueHistory.notice = null;
+    }
     paintCompanionLiveCue();
     const card = preview.parentElement.querySelector("[data-companion-expedition]");
     const stop = receipt.expedition?.next;
@@ -667,7 +707,7 @@ function refreshCompanionExpedition() {
     };
     if (!card) preview.before(display);
   }).catch(() => {
-    if (companionExpeditionRead === request) {
+    if (companionGuidanceRead === request) {
       companionCueHistory = null;
       paintCompanionLiveCue();
     }
@@ -2661,7 +2701,7 @@ async function refreshGameSnapshot() {
     paintCharacterFreshness();
   }
 }
-setInterval(async () => { await refreshGameSnapshot(); refreshCompanionExpedition(); }, 5000);
+setInterval(async () => { await refreshGameSnapshot(); refreshCompanionGuidance(); }, 5000);
 
 document.addEventListener("visibilitychange", () => {
   document.body.dataset.paused = String(document.hidden);
