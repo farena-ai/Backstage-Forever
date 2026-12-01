@@ -85,6 +85,8 @@ if type(BackstageForeverLocaleLoad)=='function' then BackstageForeverLocaleLoad(
 %d days ago	hace %d días
 %d h ago	hace %d h
 %d min ago	hace %d min
+%d more objective	%d objetivo más
+%d more objectives	%d objetivos más
 %d notes, flights and spots added.	%d notas, vuelos y lugares añadidos.
 %d of %d shown	%d de %d mostrados
 %d rare enemies are known by name. The World Map in the desktop app shows the few with a known place.	Se conocen %d enemigos raros por su nombre. El Mapa de la app muestra los pocos cuyo lugar se conoce.
@@ -264,6 +266,7 @@ Danger warnings	Avisos de peligro
 Day	Día
 Dec	dic
 Demonic Figurine	Figurilla demoníaca
+Destination verified on this map.	Destino verificado en este mapa.
 Detour handed in. Back to your plan.	Desvío entregado. De vuelta a tu plan.
 Detour:	Desvío:
 Dismiss before-you-leave tip	Descartar el aviso de antes de irte
@@ -408,6 +411,7 @@ Hidden by mistake? /bf chat filter off stops it, and Report a problem in the des
 Hidden gold-seller lines since you logged in: %d (%d in all). Newest first:	Líneas de vendedores de oro ocultadas desde que entraste: %d (%d en total). Las más recientes primero:
 Hidden gold-seller lines so far: %d. /bf chat filtered shows them.	Líneas de vendedores de oro ocultadas hasta ahora: %d. /bf chat filtered las muestra.
 Hidden gold-seller lines so far: %d. None since you logged in.	Líneas de vendedores de oro ocultadas hasta ahora: %d. Ninguna desde que entraste.
+Hide objectives	Ocultar objetivos
 Hides chat lines that sell gold for real money. /bf chat filtered shows them. Never friends or guild.	Oculta líneas del chat que venden oro por dinero real. /bf chat filtered las muestra. Nunca amigos ni hermandad.
 Higher observed stats	Stats observadas más altas
 Higher observed stats:	Stats observadas más altas:
@@ -619,6 +623,7 @@ now	ahora
 NPC	PNJ
 Object	Objeto
 Objective hints	Pistas de objetivos
+Objectives	Objetivos
 Oct	oct
 of	de
 of this patch, in use. Places rarely move between builds.	de este parche, en uso. Los lugares rara vez cambian entre versiones.
@@ -751,6 +756,7 @@ Quest reward reasons	Motivos de recompensas
 Quest rewards unranked: no verified same-slot comparison for all choices.	Recompensas de misión sin clasificar: no hay comparación verificada en la misma ranura para todas las opciones.
 Quest text appears at once instead of scrolling in.	El texto de misión aparece de golpe en lugar de ir desplegándose.
 Quest tracker	Seguimiento de misiones
+Quest waypoint	Punto de ruta de la misión
 Quests	Misiones
 Quests by distance	Misiones por distancia
 Quests to bring	Misiones que llevar

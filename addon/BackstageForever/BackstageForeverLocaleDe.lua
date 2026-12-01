@@ -85,6 +85,8 @@ if type(BackstageForeverLocaleLoad)=='function' then BackstageForeverLocaleLoad(
 %d days ago	vor %d Tagen
 %d h ago	vor %d Std.
 %d min ago	vor %d Min.
+%d more objective	%d weiteres Ziel
+%d more objectives	%d weitere Ziele
 %d notes, flights and spots added.	%d Notizen, Flüge und Fundorte hinzugefügt.
 %d of %d shown	%d von %d gezeigt
 %d rare enemies are known by name. The World Map in the desktop app shows the few with a known place.	%d seltene Gegner sind mit Namen bekannt. Die Weltkarte in der Desktop-App zeigt die wenigen mit bekanntem Ort.
@@ -262,6 +264,7 @@ Danger warnings	Gefahrenwarnungen
 Day	Tag
 Dec	Dez
 Demonic Figurine	Dämonische Statuette
+Destination verified on this map.	Ziel auf dieser Karte bestätigt.
 Detour handed in. Back to your plan.	Abstecher abgegeben. Zurück zu deinem Plan.
 Detour:	Abstecher:
 Dismiss before-you-leave tip	Aufbruchhinweis ausblenden
@@ -404,6 +407,7 @@ Hidden by mistake? /bf chat filter off stops it, and Report a problem in the des
 Hidden gold-seller lines since you logged in: %d (%d in all). Newest first:	Seit deinem Login ausgeblendete Goldverkäufer-Zeilen: %d (insgesamt %d). Neueste zuerst:
 Hidden gold-seller lines so far: %d. /bf chat filtered shows them.	Bisher ausgeblendete Goldverkäufer-Zeilen: %d. /bf chat filtered zeigt sie.
 Hidden gold-seller lines so far: %d. None since you logged in.	Bisher ausgeblendete Goldverkäufer-Zeilen: %d. Keine seit deinem Login.
+Hide objectives	Ziele ausblenden
 Hides chat lines that sell gold for real money. /bf chat filtered shows them. Never friends or guild.	Blendet Chatzeilen aus, die Gold für echtes Geld verkaufen. /bf chat filtered zeigt sie. Nie Freunde oder Gilde.
 Higher observed stats	Höhere beobachtete Werte
 Higher observed stats:	Höhere beobachtete Werte:
@@ -616,6 +620,7 @@ now	jetzt
 NPC	NSC
 Object	Objekt
 Objective hints	Hinweise zu Questzielen
+Objectives	Ziele
 Oct	Okt
 of	von
 of this patch, in use. Places rarely move between builds.	dieses Patches, in Verwendung. Orte ändern sich zwischen Builds selten.
@@ -747,6 +752,7 @@ Quest reward reasons	Begründungen zu Questbelohnungen
 Quest rewards unranked: no verified same-slot comparison for all choices.	Keine Bewertung: Nicht alle Questbelohnungen lassen sich für denselben Platz vergleichen.
 Quest text appears at once instead of scrolling in.	Questtext erscheint sofort, statt einzulaufen.
 Quest tracker	Questübersicht
+Quest waypoint	Quest-Wegpunkt
 Quests by distance	Quests nach Entfernung
 Quests to bring	Quests zum Mitnehmen
 quests you can pick up on this map:	Quests, die du auf dieser Karte annehmen kannst:

@@ -3326,6 +3326,12 @@
  },
  "addon": {
   "plain": {
+   "%d more objective": "%d objetivo más",
+   "%d more objectives": "%d objetivos más",
+   "Destination verified on this map.": "Destino verificado en este mapa.",
+   "Hide objectives": "Ocultar objetivos",
+   "Objectives": "Objetivos",
+   "Quest waypoint": "Punto de ruta de la misión",
    "First go to the flight master at": "Primero ve al maestro de vuelo en",
    "Flight master": "Maestro de vuelo",
    "Flight point": "Punto de vuelo",

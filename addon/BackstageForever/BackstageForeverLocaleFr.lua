@@ -265,8 +265,8 @@ Danger warnings	Alertes de danger
 Day	Jour
 Dec	déc.
 Demonic Figurine	Figurine démoniaque
-Detour handed in. Back to your plan.	Détour rendu. Retour à ton plan.
 Destination verified on this map.	Destination vérifiée sur cette carte.
+Detour handed in. Back to your plan.	Détour rendu. Retour à ton plan.
 Detour:	Détour :
 Dismiss before-you-leave tip	Ignorer le rappel avant de partir
 Dismount at flight masters	Pied à terre au maître de vol
@@ -732,7 +732,6 @@ quest giver	donneur de quête
 quest givers	donneurs de quêtes
 quest helper	aide aux quêtes
 Quest helpers: /bf compass track QuestID, /bf compass track clear, /bf compass missing, /bf compass review.	Aides de quête : /bf compass track QuestID, /bf compass track clear, /bf compass missing, /bf compass review.
-Quest waypoint	Repère de quête
 Quest icons over enemies	Icônes de quête sur ennemis
 Quest icons over enemies off.	Icônes de quête sur les ennemis désactivées.
 Quest icons over enemies on: a ! shows over enemies a quest in your log still needs (nameplates must be on, V key).	Icônes de quête sur les ennemis activées : un ! s'affiche sur les ennemis dont une quête de ton journal a encore besoin (les barres de nom doivent être activées, touche V).
@@ -754,6 +753,7 @@ Quest reward reasons	Raisons des récompenses
 Quest rewards unranked: no verified same-slot comparison for all choices.	Récompenses de quête non classées : pas de comparaison vérifiée au même emplacement pour tous les choix.
 Quest text appears at once instead of scrolling in.	Le texte de quête s'affiche d'un coup au lieu de défiler.
 Quest tracker	Suivi des quêtes
+Quest waypoint	Repère de quête
 Quests	Quêtes
 Quests by distance	Quêtes par distance
 Quests to bring	Quêtes à apporter
