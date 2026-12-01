@@ -38,6 +38,7 @@ test("recorded live signals -> decoder -> feed -> guild service -> service; and 
   const anna = new GuildService({ dir: tmp(), community: annaCommunity, now: fixtureNow });
   await anna.createGuild({ character: ANNA, faction: "horde", guildName: "Night Watch", rankIndex: 0, consent: true });
   const guild = fake.anyGuild(), guildId = guild.id;
+  const organizerToken = guild.members.find(row => row.character.name === ANNA.name).token;
   guild.linkCode = SIGNALS[0].payloads[0].code;
   await quiet(80);
 
@@ -65,7 +66,7 @@ test("recorded live signals -> decoder -> feed -> guild service -> service; and 
     assert.deepEqual(service.offers().map((o) => [o.guildName, o.character.name, o.faction]), [["Night Watch", "Abel", "horde"]]);
     for (const s of SIGNALS.filter((x) => x.type === "event" || x.type === "signup")) play(s);
     await quiet(400);
-    assert.deepEqual(fake.log, [], "events and sign-ups heard before Join are not sent");
+    assert.deepEqual(fake.log.filter(r => r.method !== "GET" || r.member !== organizerToken), [], "events and sign-ups heard before Join are not sent");
     assert.equal(handoff.compile({ live: feed.handoff() }), handoff.EMPTY, "and the game is handed nothing");
     // 2. Join (rank 1 counts as an officer on this service).
     await service.join(SIGNALS[0].payloads[0].code, { consent: true });

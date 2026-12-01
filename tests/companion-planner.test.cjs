@@ -68,5 +68,8 @@ test("without an AI model, 'what should I do tonight?' gets an ordered plan from
 test("main exposes the page views to the planner by name", () => {
   const main = fs.readFileSync(path.join(__dirname, "../src/main.cjs"), "utf8");
   assert.match(main, /views\[name\] = fn;/);
-  assert.match(main, /planner: Object\.fromEntries\(\["nextStep", "alts", "worldTracker", "characterSheet", "playSession"\]/);
+  assert.match(main, /Object\.fromEntries\(\["alts", "worldTracker", "characterSheet", "playSession"\]/);
+  const nextStep = main.match(/nextStep: \(\) => \{([\s\S]*?)\n      \},/)?.[1];
+  assert.match(nextStep, /planNextAction\(advice, options, currentLoop\(id, advice, options\)\)/);
+  assert.doesNotMatch(nextStep, /adviceWithNextAction|expedition/);
 });

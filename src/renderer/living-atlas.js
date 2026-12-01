@@ -80,21 +80,24 @@
       return save(profiles.map(entry => entry === row ? { ...row, maps } : entry));
     }
     const visits = id => (profile(id)?.maps || []).filter(map => map.points.length).slice().reverse().map(map => map.id);
-    function visitTimeline(id) {
+    function visitSegments(id) {
       const timeline = [];
       for (const map of profile(id)?.maps || []) {
         let segment;
-        for (const [, , at, startsSegment] of map.points) {
+        for (const point of map.points) {
+          const [, , at, startsSegment] = point;
           // A capped trail can start midway through a segment.
           if (!segment || startsSegment) {
-            segment = { mapId: map.id, firstAt: at, lastAt: at };
+            segment = { mapId: map.id, firstAt: at, lastAt: at, points: [] };
             timeline.push(segment);
           } else segment.lastAt = at;
+          segment.points.push(point.slice(0, 2));
         }
       }
       return timeline.sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_TIMELINE_VISITS);
     }
-    return { enabled, enable, clear, remove, record, points, visits, visitTimeline, breakTrail: () => { previous = null; } };
+    const visitTimeline = id => visitSegments(id).map(({ mapId, firstAt, lastAt }) => ({ mapId, firstAt, lastAt }));
+    return { enabled, enable, clear, remove, record, points, visits, visitTimeline, visitSegments, breakTrail: () => { previous = null; } };
   }
 
   if (typeof module === "object" && module.exports) module.exports = { create };

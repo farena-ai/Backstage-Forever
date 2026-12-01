@@ -117,6 +117,8 @@ test("consent first: nothing is sent before Join, Not now and Never send nothing
   const fake = await fakeLive().listen();
   const { leader, guildId, code } = await leaderGuild(fake);
   const d = desktop(fake);
+  const leaderToken = fake.guild(guildId).members.find(row => row.character.name === BRUNA.name).token;
+  const memberRequests = () => fake.log.filter(r => r.method !== "GET" || r.member !== leaderToken);
   try {
     fake.clear();
     // The game reports everything it can before the player agreed to anything.
@@ -126,7 +128,7 @@ test("consent first: nothing is sent before Join, Not now and Never send nothing
     d.feed.emit("party", { leader: BRUNA, members: [{ ...ABEL, class: "priest", role: "healer", level: 60, online: true }, { ...BRUNA, class: "warrior", role: "tank", level: 60, online: true }], place: "mc", plan: null, character: ABEL });
     d.feed.emit("listing", { id: "abcdefgh12345678", kind: "lfg", who: CYRA, level: 34, class: "hunter", roles: ["damage"], place: "sm", note: "", need: null, at: soon(0), character: ABEL });
     await quiet(700);
-    assert.deepEqual(fake.log, [], "not one request before consent");
+    assert.deepEqual(memberRequests(), [], "not one request from this client before consent");
     assert.equal(d.client.status().state, "idle", "and no stream");
     assert.deepEqual(d.service.offers().map((o) => [o.code, o.guildName, o.character.name]), [[code, "Ashen Vanguard", "Abel"]]);
     assert.deepEqual(d.handoffs.at(-1) ?? { guild: null, lfg: null, plan: null }, { guild: null, lfg: null, plan: null }, "nothing for the game either");
@@ -139,7 +141,7 @@ test("consent first: nothing is sent before Join, Not now and Never send nothing
     await assert.rejects(d.service.join(code), (e) => e.code === "consent");
     await assert.rejects(d.service.join(code, { consent: "true" }), (e) => e.code === "consent", "consent must be literally true");
     await assert.rejects(d.service.createGuild({ character: ABEL, faction: "horde", guildName: "Ashen Vanguard" }), (e) => e.code === "consent");
-    assert.deepEqual(fake.log, []);
+    assert.deepEqual(memberRequests(), []);
     // Not now: the card goes away and comes back the next time the code is heard.
     assert.deepEqual(d.service.decline(code), { declined: true });
     assert.deepEqual(d.service.offers(), []);
@@ -151,7 +153,7 @@ test("consent first: nothing is sent before Join, Not now and Never send nothing
     assert.deepEqual(d.service.offers(), []);
     assert.deepEqual(d.service.neverList().map((n) => n.guildName), ["ashen vanguard"]);
     await quiet(300);
-    assert.deepEqual(fake.log, [], "declining sends nothing");
+    assert.deepEqual(memberRequests(), [], "declining sends nothing");
     // The choice can be taken back; then Join sends exactly the join body.
     d.service.allowAgain(d.service.neverList()[0].key);
     d.feed.emit("link", LINK(code));
@@ -170,7 +172,7 @@ test("consent first: nothing is sent before Join, Not now and Never send nothing
     assert.doesNotMatch(JSON.stringify(d.client.status()), new RegExp(token));
     assert.equal(view.guilds[0].linkCode, null, "a member is not shown the link code");
     assert.equal(view.guilds[0].role, "member"); assert.deepEqual(view.offers, []);
-    for (const e of fake.log.filter((x) => x.route.startsWith(`/v1/guilds/${guildId}`))) assert.equal(e.member, token, `${e.method} ${e.route} carries X-BF-Member`);
+    for (const e of memberRequests().filter((x) => x.route.startsWith(`/v1/guilds/${guildId}`))) assert.equal(e.member, token, `${e.method} ${e.route} carries X-BF-Member`);
   } finally { d.stop(); leader.stop(); await fake.close(); }
 });
 

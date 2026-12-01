@@ -17,6 +17,8 @@ test("runtime queries only bounded hidden executable paths, caches successes and
   now++; await runtime.probe(root); assert.equal(calls.length,2);
   assert.equal(calls[0].options.windowsHide,true); assert.ok(calls[0].options.timeout<=5000); assert.ok(calls[0].options.maxBuffer<=32768);
   assert.ok(calls[0].args.includes("-NoProfile")); assert.ok(calls[0].args.includes("-NonInteractive"));
+  assert.match(calls[0].args.at(-1), /Get-Process -Name Wow\b/);
+  assert.doesNotMatch(calls[0].args.at(-1), /(?:Get-CimInstance|Get-WmiObject|Win32_Process|wmic)/i);
   assert.doesNotMatch(calls[0].args.join(" "), /CommandLine|GetOwner|EnableAllPrivileges/); assert.ok(!calls[0].args.join(" ").includes(root));
   let attempts=0; const failed=new GameRuntime({platform:"win32",execFile:(_e,_a,_o,cb)=>{attempts++;cb(Error("denied"));},now:()=>now});
   assert.equal((await failed.probe(root)).state,"unknown"); await failed.probe(root); assert.equal(attempts,1);

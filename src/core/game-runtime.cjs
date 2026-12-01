@@ -3,8 +3,14 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 const CACHE_MS = 15000;
-// Query only the path of Wow.exe; inaccessible paths remain unknown. No privilege changes.
-const SCRIPT = "$ErrorActionPreference='Stop'; $paths=@(Get-CimInstance -ClassName Win32_Process -Filter \"Name = 'Wow.exe'\" -Property ExecutablePath | Select-Object -First 65 | ForEach-Object { $_.ExecutablePath }); ConvertTo-Json -InputObject $paths -Compress";
+// Read Wow.exe paths through the local Process API. Keep inaccessible paths as unknown.
+const SCRIPT = [
+  "$ErrorActionPreference='Stop'",
+  "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)",
+  "$procs=Get-Process -Name Wow -ErrorAction SilentlyContinue | Select-Object -First 65",
+  "$paths=@(foreach($p in $procs){ try { [string]$p.Path } catch { '' } })",
+  "ConvertTo-Json -InputObject $paths -Compress",
+].join("; ");
 async function safe(target, kind) {
   if (typeof target !== "string" || !path.isAbsolute(target) || target.length > 1000 || /[\x00-\x1f]/.test(target)) throw Error("Invalid path");
   const absolute = path.resolve(target), base = path.parse(absolute).root;

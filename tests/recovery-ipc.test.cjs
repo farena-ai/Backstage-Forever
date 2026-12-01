@@ -47,6 +47,7 @@ test("real persisted-disconnect sharing failure aborts the main replacement tran
   scope.privateAfterAction = new (require("../src/core/private-after-action.cjs").PrivateAfterAction)();
   scope.nearbyLoops = new Map();
   scope.dismissedNow = new Map();
+  scope.expeditions = new Map([["old-profile", { session: { minutes: 15 } }]]);
   vm.runInNewContext(source.slice(source.indexOf("  async function replaceJournal("), source.indexOf("  recovery = registerRecoveryHandlers")) + "globalThis.replace = replaceJournal;", scope);
   const script = '$a=[System.IO.File]::Open($env:BF_LOCK_CONNECTION,[System.IO.FileMode]::Open,[System.IO.FileAccess]::Read,[System.IO.FileShare]::Read); [Console]::WriteLine("LOCKED"); [Console]::ReadLine() | Out-Null; $a.Dispose()';
   const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, env: { ...process.env, BF_LOCK_CONNECTION: connection } });
@@ -63,8 +64,10 @@ test("real persisted-disconnect sharing failure aborts the main replacement tran
     vm.runInNewContext(source.slice(source.indexOf('  handle("resetData"'), source.indexOf('  handle("openLink"')), scope);
     await assert.rejects(() => scope.reset(), /Recovery/); assert.deepEqual(fs.readFileSync(f.store.file), before); assert.equal(fs.existsSync(connection), true);
     assert.equal(fs.readFileSync(runs, "utf8"), runBefore);
+    assert.equal(scope.expeditions.size, 1);
   } finally { child.stdin.end("release\n"); await new Promise(resolve => child.once("exit", resolve)); }
   await scope.replace(() => f.store.restoreCheckpoint(point.id, point.sha256)); assert.equal(fs.existsSync(connection), false);
+  assert.equal(scope.expeditions.size, 0);
   assert.equal(guidanceInvalidations, 3, "Confirmed replacement/reset attempts invalidate guidance, including failed disconnects");
   let reconnected = 0; const reconnect = GameSync.prototype._connect; GameSync.prototype._connect = async () => { reconnected++; };
   try { const restarted = new GameSync({ dataDir: f.dir, addonDir: path.join(__dirname, "../addon/BackstageForever"), runtime: { probe: async () => ({ state: "not-running" }) } }); await restarted.ready; restarted.close(); assert.equal(reconnected, 0); } finally { GameSync.prototype._connect = reconnect; }

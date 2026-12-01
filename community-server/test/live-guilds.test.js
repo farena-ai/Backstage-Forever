@@ -16,6 +16,47 @@ const api = async (s, method, p, body, headers) => answer(await call(s.base, met
 const putEvent = (s, g, m, e) => api(s, "PUT", `/v1/guilds/${g.guildId}/events/${e.id}`, e, m.H);
 const putSignup = (s, g, m, eventId, body) => api(s, "PUT", `/v1/guilds/${g.guildId}/events/${eventId}/signups/${encodeURIComponent(body.who.name)}`, body, m.H);
 
+test("an officer shares a camp point and each linked signup controls their own arrival", async t => {
+  const s = await boot(MANY_LIVE); t.after(() => s.close());
+  const g = await makeGuild(s), member = await joinGuild(s, g, "Bea");
+  const outsider = await makeGuild(s, { guildName: "Other Watch", leader: "Cy" });
+  const event = eventBody("camp1234", g.name);
+  assert.equal((await putEvent(s, g, g, event)).status, 200);
+  const url = `/v1/guilds/${g.guildId}/events/${event.id}/expedition`;
+  const get = who => api(s, "GET", url, undefined, who.H);
+  const put = (who, value) => api(s, "PUT", url, { schema: 1, ...value }, who.H);
+  const rally = { place: "Crossroads inn", supplies: "One campfire and cooking supplies" };
+  const first = (await get(g)).body;
+  assert.equal((await put(member, { revision: first.revision, rally })).status, 403);
+  assert.equal((await put(g, { revision: first.revision, rally })).status, 200);
+  assert.equal((await get(outsider)).status, 404);
+  assert.equal((await putSignup(s, g, member, event.id, signupBody(member.name, "healer"))).status, 200);
+  const view = (await get(member)).body;
+  assert.deepEqual(view.rally, rally);
+  assert.deepEqual(view.arrivals, []);
+  assert.equal((await put(member, { revision: view.revision, rallyRevision: view.rallyRevision, signupVersion: view.mine.version, signupRole: "healer", arrived: true })).status, 200);
+  assert.deepEqual((await get(g)).body.arrivals, [{ name: "Bea", role: "healer" }]);
+  assert.deepEqual((await get(g)).body.ready, []);
+  s.store.db.prepare("UPDATE guild_signups SET relayed = 1 WHERE guild = ? AND event = ? AND name_key = ?").run(g.guildId, event.id, "bea");
+  assert.equal((await putSignup(s, g, member, event.id, signupBody(member.name, "healer"))).body.accepted, true);
+  assert.deepEqual((await get(g)).body.arrivals, [], "replacement of the same signup version retires voluntary arrival");
+  assert.equal((await put(g, { revision: first.revision, rallyRevision: view.rallyRevision, rally: { ...rally, place: "Ratchet dock" } })).status, 200);
+  assert.deepEqual((await get(member)).body.arrivals, []);
+  assert.equal((await put(member, { revision: view.revision, rallyRevision: view.rallyRevision, signupVersion: view.mine.version, signupRole: "healer", arrived: true })).status, 409);
+  const moved = (await get(member)).body;
+  assert.equal((await put(member, { revision: moved.revision, rallyRevision: moved.rallyRevision, signupVersion: moved.mine.version, signupRole: "healer", arrived: true })).status, 200);
+  // A schema 5 server can replace an accepted signup at the same version and role.
+  s.store.db.prepare("UPDATE guild_signups SET version = version WHERE guild = ? AND event = ? AND name_key = ?").run(g.guildId, event.id, "bea");
+  assert.deepEqual((await get(g)).body.arrivals, [], "a write during rollback retires earlier consent");
+  assert.equal((await put(member, { revision: moved.revision, rallyRevision: moved.rallyRevision, signupVersion: moved.mine.version, signupRole: "healer", arrived: true })).status, 200);
+  assert.equal((await api(s, "POST", `/v1/guilds/${g.guildId}/leave`, undefined, member.H)).status, 200);
+  assert.deepEqual((await get(g)).body.arrivals, []);
+  s.store.db.prepare("UPDATE guild_events SET version = version WHERE guild = ? AND id = ?").run(g.guildId, event.id);
+  assert.equal((await get(g)).body.rally, null, "an accepted event write during rollback retires the rally");
+  assert.equal((await putEvent(s, g, g, { ...event, version: 2, note: "Changed event" })).status, 200);
+  assert.equal(count(s, "guild_rallies"), 0);
+});
+
 test("expedition readiness is explicit, revision-scoped and visible only within the guild", async (t) => {
   const s = await boot(MANY_LIVE); t.after(() => s.close());
   const g = await makeGuild(s);
@@ -546,8 +587,8 @@ test("migration: a schema 3 database with data in every table gains the Live tab
 
   for (let pass = 0; pass < 2; pass++) { // twice: the upgrade is idempotent
     store = new Store(tmp.file);
-    assert.equal(SCHEMA_VERSION, 5);
-    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
+    assert.equal(SCHEMA_VERSION, 6);
+    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, SCHEMA_VERSION);
     assert.equal(snapshot(store.db), before, "every row of every older table is exactly as it was");
     for (const tb of LIVE_TABLES) assert.equal(store.db.prepare(`SELECT COUNT(*) AS c FROM ${tb}`).get().c, pass === 0 || tb !== "guilds" && tb !== "guild_members" && tb !== "live_daily" ? 0 : 1, tb);
     if (pass === 0) assert.equal(store.guilds.createGuild(h(1), { realm: REALM, faction: "horde", guildName: "Night Watch", character: who("Abel"), rankIndex: 0 }, G.codeHash(SALT, "BFG-2222-2222"), T0).role, "leader");
@@ -560,7 +601,7 @@ test("migration: a schema 3 database with data in every table gains the Live tab
   raw.exec("DROP TABLE lfg; DROP TABLE live_daily; PRAGMA user_version = 3;");
   raw.close();
   store = new Store(tmp.file);
-  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, SCHEMA_VERSION);
   assert.equal(store.db.prepare("SELECT name FROM guilds").get().name, "Night Watch");
   assert.equal(store.guilds.listListings(REALM, "horde", T0).length, 0);
   assert.equal(snapshot(store.db), before);

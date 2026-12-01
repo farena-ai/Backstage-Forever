@@ -145,11 +145,14 @@ test("live quest pages beat the last save: turned-in quests leave Now and show a
   // No location saved and no live frame: Now still advises (used to crash sorting the log).
   assert.equal(make(null).advise().status, "ok");
   // Live: a was handed in, b is now complete, c was just picked up.
-  const r = make({ level: 16, position: { mapId: 1413, x: 0.5, y: 0.3 }, questLog: [{ id: b, complete: true }, { id: c, complete: false }], turnedIn: [a] }).advise();
+  const frame = { level: 16, position: { mapId: 1413, x: 0.5, y: 0.3 }, quest: { id: c }, questLog: [{ id: b, complete: true }, { id: c, complete: false }], turnedIn: [a] };
+  const r = make(frame).advise();
   assert.deepEqual(r.log.ready.map((x) => x.id), [b]);
   assert.deepEqual(r.log.active.map((x) => x.id), [c]);
   assert.deepEqual(r.log.justDone.map((x) => x.id), [a]);
   assert.equal(r.log.live, true);
+  assert.equal(r.log.trackedQuestId, c);
+  assert.equal(make({ ...frame, questLog: undefined }).advise().log.trackedQuestId, null);
   const offered = r.zones.flatMap((z) => z.quests.map((x) => x.id));
   assert.ok(!offered.includes(a), "a turned-in quest is never offered again");
   // Saved log only: a quest the save already lists as completed is not shown as to-do.

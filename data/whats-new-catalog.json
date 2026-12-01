@@ -8807,6 +8807,84 @@
           "text": "See relevant Forever changes. Get source-linked notices for covered goals and dated encounter notes in Practice Lab."
         }
       ]
+    },
+    {
+      "version": "1.29.13",
+      "channel": "stable",
+      "source": "docs/releases/1.29.13.md",
+      "title": "Backstage Forever 1.29.13 — Live expeditions and adventure replay",
+      "changes": [
+        {
+          "id": "live-expedition-shared-stop",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Set out on a live expedition. Choose a 15-, 30-, or 60-minute route on Now. World Map and Companion follow the same next stop, and confirmed quest progress moves the route forward."
+        },
+        {
+          "id": "legacy-roster-planner",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Plan Legacy milestones across your roster. Assign challenges, confirm earned milestones in WoW, and compare perks for each character."
+        },
+        {
+          "id": "guild-rally-and-arrival",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Meet up for a guild expedition. Officers can share a meeting point and a camp supply list. Signed-up members can share their arrival with linked guildmates."
+        },
+        {
+          "id": "living-resource-atlas",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Find materials for your recipe. The Living Resource Atlas ranks historical spots using your saved gathering skill or selected recipe. Each spot shows the date and build when known."
+        },
+        {
+          "id": "local-voice-field-guide",
+          "kind": "new",
+          "platforms": [
+            "windows"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Ask the field guide out loud. Hold the local voice button in Companion to ask about your next stop, a quest hand-in, or a documented route."
+        },
+        {
+          "id": "cinematic-adventure-replay",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Revisit your adventure. Journey replays recorded visits, quest turn-ins, and group milestones. Open a recorded stop directly on World Map."
+        },
+        {
+          "id": "forever-detection-without-wmi",
+          "kind": "fixed",
+          "platforms": [
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Reduce background work during game detection. BF checks for WoW Forever through the local Windows process API and no longer polls WMI for its executable path."
+        }
+      ]
     }
   ],
   "excluded": [

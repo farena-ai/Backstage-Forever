@@ -192,7 +192,8 @@ class LevelingAdvisor {
       next: next && { ...next, why: this.why(next, p, here) },
       zones: (shown.length ? shown : zones).slice(0, 6),
       training: this.training(p),
-      log: { ...this.log(p), justDone, completed: [...done], liveCompleted: turnedIn, known: logKnown, live: Boolean(liveLog) },
+      log: { ...this.log(p), justDone, completed: [...done], liveCompleted: turnedIn, known: logKnown,
+        live: Boolean(liveLog), trackedQuestId: liveLog && !live?.combat ? live?.quest?.id ?? null : null },
       source: this.pack.source,
     };
   }

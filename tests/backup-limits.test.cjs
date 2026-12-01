@@ -55,6 +55,7 @@ function importHandler({ store, file, filesystem = fs }) {
   const calls = { confirm: 0, disconnect: 0, guidanceInvalidations: 0 };
   const nearbyLoops = new Map([["old-profile", { stops: [] }]]);
   const dismissedNow = new Map([["old-profile", { keys: ["quest:1"] }]]);
+  const expeditions = new Map([["old-profile", { session: { minutes: 15 } }]]);
   const source = fs.readFileSync(
     path.join(__dirname, "../src/main.cjs"),
     "utf8",
@@ -71,6 +72,7 @@ function importHandler({ store, file, filesystem = fs }) {
       store,
       nearbyLoops,
       dismissedNow,
+      expeditions,
       fs: filesystem,
       privateWeekly: new (require("../src/core/private-weekly.cjs").PrivateWeekly)(),
       privateAfterAction: new (require("../src/core/private-after-action.cjs").PrivateAfterAction)(),
@@ -102,7 +104,7 @@ function importHandler({ store, file, filesystem = fs }) {
       },
     },
   );
-  return { handler, calls, nearbyLoops, dismissedNow };
+  return { handler, calls, nearbyLoops, dismissedNow, expeditions };
 }
 test("a large exported completion-history roster restores with journals and credentials intact", (t) => {
   const dir = directory(t);
@@ -127,7 +129,7 @@ test("the actual native-dialog import handler accepts the same larger valid back
   const file = path.join(dir, "backup.json");
   fs.writeFileSync(file, JSON.stringify(state, null, 2));
   const store = new Store(path.join(dir, "target"), safe);
-  const { handler, calls, nearbyLoops, dismissedNow } = importHandler({ store, file });
+  const { handler, calls, nearbyLoops, dismissedNow, expeditions } = importHandler({ store, file });
   await handler();
   assert.deepEqual(store.state, state);
   assert.equal(calls.confirm, 1);
@@ -135,6 +137,7 @@ test("the actual native-dialog import handler accepts the same larger valid back
   assert.equal(calls.guidanceInvalidations, 1);
   assert.equal(nearbyLoops.size, 0);
   assert.equal(dismissedNow.size, 0);
+  assert.equal(expeditions.size, 0);
 });
 test("the native import budget refuses an oversized file before reading or confirming", async () => {
   let read = false;

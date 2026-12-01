@@ -17,6 +17,8 @@ function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day 
   const nodes = { "[data-now]": root, '[data-now] > [data-page-hero="now"]': header, "[data-now-body]": body, "#active-character": active };
   const globals = {
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [day.getTime()])); } },
+    setTimeout,
+    clearTimeout,
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     document: { querySelector: (sel) => nodes[sel] },
     BF_PORTRAITS: ["undead-female-priest"],

@@ -8,7 +8,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const MAX_COUNTER = 1_000_000;
 
 function day(now) { return new Date(now).toISOString().slice(0, 10); }
@@ -216,6 +216,10 @@ COMMIT;`);
     if (v < 5) this.db.exec(`BEGIN;
 ${require("./guilds").EXPEDITIONS_SCHEMA}
 PRAGMA user_version = 5;
+COMMIT;`);
+    if (v < 6) this.db.exec(`BEGIN;
+${require("./guilds").RALLY_SCHEMA}
+PRAGMA user_version = 6;
 COMMIT;`);
   }
 

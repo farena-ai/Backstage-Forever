@@ -232,10 +232,25 @@ window.LiveGuild = (() => {
       : result?.status === "open"
       ? `<p>Your name and role are shown to linked guild members when you share readiness.</p>
         ${result.mine ? `<button type="button" class="lg-answer-btn" data-lg="expedition-ready" ${attrs}${current.busy ? " disabled" : ""}>${result.mine.ready ? "Clear my ready status" : "Share that I’m ready"}</button>` : "<p>Sign up for a role to share readiness.</p>"}
-        ${result.ready.length ? `<ul>${result.ready.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : "<p>Nobody has shared readiness yet.</p>"}`
+        ${result.ready.length ? `<ul>${result.ready.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : "<p>Nobody has shared readiness yet.</p>"}${Object.hasOwn(result, "rally") ? rallyCard(result, attrs, current.busy) : ""}`
       : result?.recap ? `<p>${totals(result.recap)}</p>`
         : result ? `<p>${result.status === "cancelled" ? "This event was called off." : "No shared recap for this run yet."}</p>` : "";
     return `<div class="lg-expedition" data-lg-expedition="${esc(event)}">${refresh}${current ? ` <button type="button" class="lg-answer-btn" data-lg="expedition-close" ${attrs}>Close</button><div aria-live="polite">${current.busy ? "<p>Checking the guild service…</p>" : ""}${current.error ? `<p>${esc(current.error)}</p>` : ""}${readout}</div>` : ""}</div>`;
+  }
+  function campSupplies() {
+    const poi = host.profile?.(guildProfileShown())?.readiness?.workshop?.recipes;
+    const publishedNames = new Set(["basic campfire", "alchemy laboratory", "tanning rack", "sharpening wheel", "faction banner", "incense candle", "camp tent", "enchanted lute", "reagent bot", "camp chair"]);
+    const recipes = (poi?.items || []).filter(recipe => publishedNames.has(recipe.name.toLowerCase()));
+    if (!recipes.length) return "";
+    return `<h5>Camp recipes in this character’s save</h5><ul>${recipes.map(recipe => {
+      const ingredients = recipe.reagentsKnown ? recipe.reagents.map(item => `${item.required} × ${item.name || `Item #${item.itemId}`}`).join(", ") : "";
+      return `<li><strong>${esc(recipe.name)}</strong>${ingredients ? ` · ${esc(ingredients)}` : ""}</li>`;
+    }).join("")}</ul><p>Saved recipe requirements stay on this device. Check live ingredients and cooldowns in WoW.</p>`;
+  }
+  function rallyCard(result, attrs, pending) {
+    const rally = result.rally;
+    const manage = myGuild(S.data)?.canManage;
+    return `<section class="lg-rally" data-lg-rally><h4>Rally point & camp</h4>${rally ? `<p><strong>${esc(rally.place)}</strong>${rally.supplies ? ` · ${esc(rally.supplies)}` : ""}</p>` : "<p>No meeting point shared yet.</p>"}${rally && result.mine ? `<button type="button" data-lg="expedition-arrive" ${attrs}${pending ? " disabled" : ""}>${result.arrived ? "Clear my arrival" : "Share that I’ve arrived"}</button>` : ""}${rally && result.arrivals?.length ? `<ul>${result.arrivals.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : ""}${manage ? `<div class="lg-rally-edit"><label>Meeting point<input type="text" maxlength="80" data-lg-input="rally:place" value="${esc(draft("rally:place", rally?.place || ""))}" placeholder="Zone and landmark"></label><label>Supplies or camp features<input type="text" maxlength="120" data-lg-input="rally:supplies" value="${esc(draft("rally:supplies", rally?.supplies || ""))}" placeholder="Campfire, materials, profession feature"></label><button type="button" data-lg="expedition-rally" ${attrs}${pending ? " disabled" : ""}>${rally ? "Update meeting point" : "Share meeting point"}</button>${rally ? ` <button type="button" data-lg="expedition-clear-rally" ${attrs}${pending ? " disabled" : ""}>Remove meeting point</button>` : ""}</div>` : ""}<details><summary>How to prepare a camp</summary><p>Check your Cooking spellbook for Basic Campfire and check your profession recipes for Camp Features. Each contributor can add one feature to a Basic Campfire, up to three total. Rest or craft at the campsite for one minute to receive its benefits.</p><p>The meeting point, supplies, and arrival names are visible to linked guild members. Share arrival when you reach the meeting point.</p>${campSupplies()}<button type="button" class="subtle" data-link="campGuide">Read Blizzard’s camp guide</button></details></section>`;
   }
   const guildProfileShown = () => document.querySelector("[data-guild-character]")?.value ||
     document.querySelector('[data-lg-root="guild"]')?.dataset.lgProfile || null;
@@ -248,6 +263,9 @@ window.LiveGuild = (() => {
     try {
       x.value = await api.liveExpedition({ profileId: x.profile, guildId: x.guild, eventId: x.event, ...change });
       x.error = "";
+      if (ownsExpedition(x) && change.intent && Object.hasOwn(change.intent, "rally")) {
+        delete S.drafts["rally:place"]; delete S.drafts["rally:supplies"];
+      }
     } catch (error) {
       x.value = null;
       x.error = error?.message || "The expedition could not be loaded. Try Refresh.";
@@ -562,18 +580,33 @@ window.LiveGuild = (() => {
     const b = t.closest("[data-lg]");
     if (!b || b.disabled) return;
     const a = b.dataset.lg, guild = b.dataset.guild, id = host.profileId?.() ?? null, pid = S.loadedFor ?? id;
-    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share"].includes(a)) {
+    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share", "expedition-arrive", "expedition-rally", "expedition-clear-rally"].includes(a)) {
       const profile = guildProfileShown();
       if (host.page() !== "guild" || !profile || S.loadedFor !== profile || myGuild(S.data)?.memberId !== guild) return;
       const event = b.dataset.event || null, past = b.dataset.past === "true", previous = S.expedition;
       if (a === "expedition-close") {
+        delete S.drafts["rally:place"]; delete S.drafts["rally:supplies"];
         S.expedition = null;
         paint();
         return;
       }
       const mine = previous?.value?.mine;
-      if (a === "expedition-ready" && (!mine || previous.guild !== guild || previous.event !== event || previous.busy)) return;
-      const intent = a === "expedition-ready" ? { revision: previous.value.revision, signupVersion: mine.version, signupRole: mine.role, ready: !mine.ready } : undefined;
+      const current = previous?.guild === guild && previous.event === event && !previous.busy ? previous.value : null;
+      let intent;
+      if (a === "expedition-ready" || a === "expedition-arrive") {
+        if (!current || !mine || (a === "expedition-arrive" && !current.rallyRevision)) return;
+        const signup = { revision: current.revision, signupVersion: mine.version, signupRole: mine.role };
+        intent = a === "expedition-ready" ? { ...signup, ready: !mine.ready } : { ...signup, rallyRevision: current.rallyRevision, arrived: !current.arrived };
+      }
+      if (a === "expedition-rally" || a === "expedition-clear-rally") {
+        if (!current || !Object.hasOwn(current, "rally") || !myGuild(S.data)?.canManage) return;
+        const editor = b.closest("[data-lg-rally]");
+        const place = editor.querySelector('[data-lg-input="rally:place"]').value.trim();
+        const supplies = editor.querySelector('[data-lg-input="rally:supplies"]').value.trim();
+        if (a === "expedition-rally" && !place) { editor.querySelector('[data-lg-input="rally:place"]').focus(); return; }
+        intent = { revision: current.revision, rallyRevision: current.rallyRevision, rally: a === "expedition-rally" ? { place, supplies } : null };
+      }
+      if (!current && a === "expedition-read") { delete S.drafts["rally:place"]; delete S.drafts["rally:supplies"]; }
       let recap = null;
       if (a === "expedition-share") {
         try { recap = JSON.parse(b.dataset.recap); } catch { return; }

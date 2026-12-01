@@ -40,10 +40,10 @@ function fixture() {
     body: {},
     activeElement: null,
     hidden: false,
-    addEventListener() {},
+    addEventListener: (type, fn) => (listeners[`document:${type}`] = fn),
     hasFocus: () => false,
   };
-  const window = { addEventListener() {} };
+  const window = { addEventListener: (type, fn) => (listeners[`window:${type}`] = fn) };
   const context = {
     window,
     document,
@@ -101,6 +101,8 @@ function fixture() {
     node,
     ready,
     click,
+    api,
+    trigger: (type, event) => listeners[type](event),
     status: () => control("[data-voice-status]").textContent,
   };
 }
@@ -122,6 +124,25 @@ test("folded initial capability rejection remains discoverable and a successful 
   await settle();
   assert.doesNotMatch(f.summary.textContent, /Needs attention/);
   assert.equal(f.status(), "Ready locally");
+});
+
+test("the field guide discards cancelled capture and answers an intentional release", async () => {
+  const f = fixture();
+  const queries = [];
+  f.api.voiceStart = async () => ({ sessionId: "voice", phase: "listening" });
+  f.api.voiceStop = async () => ({ sessionId: "voice", phase: "stopped", draft: "What is my next stop?" });
+  f.api.fieldGuide = async (id, text) => { queries.push([id, text]); return { profileId: id, text: "Your next stop" }; };
+  f.voice.mounted();
+  f.pending.shift().resolve(f.ready);
+  await settle();
+  const target = { dataset: { voiceHold: "guide" }, setPointerCapture() {} };
+  const press = () => f.trigger("pointerdown", { button: 0, pointerId: 1, preventDefault() {}, target: { closest: () => target } });
+  press(); await settle();
+  f.trigger("window:blur"); await settle();
+  assert.deepEqual(queries, []);
+  press(); await settle();
+  f.trigger("document:pointerup", { pointerId: 1 }); await settle();
+  assert.deepEqual(queries, [["Alpha", "What is my next stop?"]]);
 });
 test("late capability rejection or success cannot mark or clear a replacement owner", async () => {
   for (const outcome of ["reject", "resolve"]) {

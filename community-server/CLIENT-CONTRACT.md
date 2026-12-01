@@ -846,6 +846,9 @@ The guild member header is required for these operations.
 
 - `GET /v1/guilds/{guildId}/events/{id}/expedition` returns the current event revision, the caller's role sign-up, explicitly ready members and an officer's numbers-only recap when the event has finished.
 - `PUT /v1/guilds/{guildId}/events/{id}/expedition` accepts `schema`, `revision`, `signupVersion`, `signupRole` and `ready`. The caller can share or clear only their own readiness. A mismatched event or sign-up returns `409 event_changed` and requires a fresh read. Changes send a guild-scoped `guild.expedition` stream notice with the event ID.
+- Server schema 6 also returns `rally`, `rallyRevision`, `arrivals` and the caller’s `arrived` status. A rally contains `place` (1–80 characters) and `supplies` (0–120 characters). These fields use plain text and are only returned to linked guild members.
+- Officers and leaders use the same `PUT` with `schema: 1`, `revision`, the displayed `rallyRevision` (`null` for a new rally) and `rally`. Send `rally: null` to remove the current meeting point.
+- A signed-up caller uses `schema: 1`, `revision`, `rallyRevision`, `signupVersion`, `signupRole` and `arrived` to share or clear their own arrival. Any accepted change to their sign-up clears this consent. Changing the rally clears all arrivals. Changing the event retires the rally. These operations use the same revision conflict and stream notification as readiness.
 - `GET /v1/guilds/{guildId}/expeditions` lists up to ten recent officer-confirmed recaps. Each includes the event title and time, attendance count, boss count and duration.
 - `POST /v1/guilds/{guildId}/events/{id}/expedition/recap` accepts `schema`, `revision`, `at`, `place`, `attended`, `bosses` and `durationSec` from officers and leaders. It requires a finished, uncancelled server event with the matching revision, time and place. This is separate from the Discord post. Recaps expire after 180 days.
 

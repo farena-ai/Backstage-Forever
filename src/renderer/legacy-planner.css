@@ -1,0 +1,9 @@
+.bf-legacy { margin: 0 0 var(--space, 1rem); border-top: 2px solid #a27b3b; }
+.bf-legacy summary { font-weight: 700; cursor: pointer; }
+.bf-legacy-body { display: grid; gap: .75rem; padding-block-start: 1rem; }
+.bf-legacy-body p { margin: 0; }
+.bf-legacy-body details { padding: .65rem .8rem; border: 1px solid currentColor; border-radius: .4rem; }
+.bf-legacy-budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; align-items: center; }
+.bf-legacy-body ul { list-style: none; padding: .75rem 0 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; }
+.bf-legacy-body li { display: grid; gap: .4rem; padding: .75rem; border-inline-start: 2px solid #a27b3b; background: #80612b14; }
+.bf-legacy-body button { justify-self: start; }
