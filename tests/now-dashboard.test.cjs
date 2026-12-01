@@ -19,6 +19,8 @@ function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day 
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [day.getTime()])); } },
     setTimeout,
     clearTimeout,
+    CustomEvent,
+    dispatchEvent() {},
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     document: { querySelector: (sel) => nodes[sel] },
     BF_PORTRAITS: ["undead-female-priest"],

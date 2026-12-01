@@ -220,11 +220,16 @@ test("a late same-screen status paint preserves deliberately opened connection d
   const nextRoot = path.join(dir, "Fictional replacement client");
   await fs.mkdir(path.join(nextRoot, "WTF"), { recursive: true });
   await fs.writeFile(path.join(nextRoot, ".flavor.info"), "wowf");
+  // This case exercises replacing a prepared folder, without restaging every addon asset during the click.
+  const addon = path.join("Interface", "AddOns", "BackstageForever");
+  await fs.cp(path.join(root, addon), path.join(nextRoot, addon), { recursive: true });
   await app.evaluate(({ dialog }, nextRoot) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [nextRoot] }); }, nextRoot);
   const { beginRendererAction, finishRendererAction } = require("../scripts/renderer-action-fixture.cjs");
   const folderAction = await beginRendererAction(page, page.getByRole("button", { name: "Choose game folder", exact: true }), { attribute: "data-command", value: "game-connect" });
   await finishRendererAction(page, folderAction);
-  await fs.stat(path.join(nextRoot, "Interface/AddOns/BackstageForever/BackstageForever.toc"));
+  await fs.stat(path.join(nextRoot, addon, "BackstageForever.toc"));
+  const connection = JSON.parse(await fs.readFile(path.join(dir, "game-connection.private.json"), "utf8"));
+  assert.equal(connection.root, await fs.realpath(nextRoot), "The folder action adopts the replacement source");
   assert.equal(await checks.evaluate(node => node.open), false, "An explicit same-route folder replacement retires disclosure choices");
   await checks.locator(":scope > summary").click();
   await page.getByRole("button", { name: "Set up my companion", exact: true }).click();

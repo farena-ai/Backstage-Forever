@@ -392,10 +392,10 @@ app.whenReady().then(async () => {
     catalogs.clear(); gameActionEpoch++; knowledge.setContext({}, false);
     resetting = true;
     try {
-      expeditions.clear();
       await game.disconnect(); latestObservation = null; latestObservationRoot = null;
       // A live disconnect alone cannot prevent the saved source reopening next launch.
       store.recovery.disconnectSavedGame();
+      expeditions.clear();
       const result = await operation();
       nearbyLoops.clear(); dismissedNow.clear();
       privateWeekly.clear();
@@ -1691,7 +1691,6 @@ app.whenReady().then(async () => {
     store.recovery.clearRootStages();
     // If retirement cannot be persisted, leave the journal and its related state untouched.
     fieldDispatch.beginReset();
-    expeditions.clear();
     resetting = true;
     nearbyLoops.clear(); dismissedNow.clear();
     recovery.clear();
@@ -1712,6 +1711,7 @@ app.whenReady().then(async () => {
       const knowledgeReset = knowledge.reset();
       await game.reset();
       store.recovery.disconnectSavedGame();
+      expeditions.clear();
       latestObservation = null;
       const updateReset = updater.reset();
       chatgpt.reset();
