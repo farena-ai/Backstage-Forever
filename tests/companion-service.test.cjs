@@ -97,6 +97,9 @@ test('public Forever lore questions get dated Blizzard sources without inference
  f.transport(()=>assert.fail('reviewed lore went to a provider'));
  for(const [question,expected] of [
   ['Who are the Skyborne?',/Zephras Isle.*Windshaper.*Horde.*High Order.*Alliance/s],
+  ['Who are the Windshapers?',/Windshaper.*Horde/s],
+  ['What classes can Skyborne play?',/Both factions.*Druid.*Hunter.*Rogue.*Warrior.*Horde.*Shaman.*Alliance.*Mage/s],
+  ['Can a Windshaper be a Mage in WoW Forever?',/Mage.*High Order.*Alliance.*Windshaper.*Shaman/s],
   ["What's the story behind Shen'dralas?",/centaur.*Dire Maul|Dire Maul.*centaur/s],
   ['What is the story of the Riverglades?',/waterways.*trade roads/s],
   ['Tell me about Mount Hyjal',/Archimonde.*Darkwhisper Gorge/s],
@@ -108,6 +111,18 @@ test('public Forever lore questions get dated Blizzard sources without inference
   assert.match(r.text,expected);
   assert.match(r.text,/Blizzard Entertainment/);
  }
+});
+
+test('lore matching leaves travel, location and leveling questions to their own paths',()=>{
+ const {loreAnswer}=require('../src/core/forever-lore.cjs');
+ for(const question of [
+  'What is the fastest way from Orgrimmar to Zephras Isle?',
+  'What is the location of the Skyborne riding trainer?',
+  'What is the recommended level for the Riverglades?',
+  'Tell me about where to get reputation in the Riverglades',
+  'What is the best Skyborne class for PvP?',
+  'What is the best class for leveling a Skyborne?',
+ ])assert.equal(loreAnswer(question),null,question);
 });
 
 test('explicit dungeon preparation answers offline with no character, model, or credentials',async()=>{
