@@ -6,6 +6,7 @@
 // A boat or zeppelin ride never includes the wait for the next departure: nobody can know it.
 const { MAP_NAMES } = require("./map-names.cjs");
 const { toWorld } = require("./transport-data.cjs");
+const { flightNotice } = require("./forever-hotfixes.cjs");
 
 const RUN_SPEED = 7; // yards per second on foot
 const HEARTH_CAST = 10; // seconds
@@ -357,6 +358,12 @@ function planTrip(pack, { from, to, character = {}, now = Math.floor(Date.now() 
   // from it is shorter than the fastest timed option.
   const rail = tramOption(pack, a, b, allowed, assumed, names, rides, character.faction);
   if (rail && (!result.options.length || rail.seconds < result.options[0].seconds)) result.options.push(rail);
+  for (const option of result.options) {
+    option.legs = option.legs.map(leg => {
+      const notice = leg.kind === "fly" && flightNotice(leg.fromNode, leg.toNode, now * 1000);
+      return notice ? { ...leg, notice } : leg;
+    });
+  }
   if (!result.options.length) {
     result.status = "no-route";
     const apart = a.placed && b.placed && a.instance !== b.instance;

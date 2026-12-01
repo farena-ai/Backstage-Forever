@@ -19,6 +19,7 @@ const BRUNA = { name: "Bruna", realm: "Thunder Hold" }, ABEL = { name: "Abel", r
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 // Fixed moments, so the pictures look the same on every run: Thursday and Friday evening of next week.
 const day = 86400000, base = Math.floor(Date.now() / day) * day + 8 * day;
+const pastAt = Math.floor(Date.now() / 1000) - 2 * 86400;
 const AT1 = iso(base + 19 * 3600000), AT2 = iso(base + day + 19.5 * 3600000);
 const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, editor: BRUNA, at: AT1, place: "mc", title: "Molten Core, first half", note: "Bring fire resistance. Invites 15 minutes before.", roles: { tank: 2, healer: 8, damage: 30 }, cancelled: false, ...over });
 
@@ -36,7 +37,7 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
     // What the game's saved file told the app earlier: both characters are in the guild "Ashen Vanguard".
     const saved = (me, guild = "Ashen Vanguard") => ({ at: Math.floor(Date.now() / 1000) - 3600, on: true, loot: false, me, guild, realmOffset: 60, events: [], members: [],
       // One finished event the character was at, so the after-event summary can be posted.
-      past: me === "Bruna" ? [{ id: "old4zg01", title: "Zul'Gurub, Monday", dungeon: "zg", at: Math.floor(Date.now() / 1000) - 2 * 86400, creator: "Bruna", t: 2, h: 4, d: 14, signups: [{ n: "Bruna", s: "t" }, { n: "Abel", s: "h" }, { n: "Cyra", s: "d" }], present: ["Abel", "Bruna", "Cyra"], loot: [] }] : [] });
+      past: me === "Bruna" ? [{ id: "old4zg01", title: "Zul'Gurub, Monday", dungeon: "zg", at: pastAt, creator: "Bruna", t: 2, h: 4, d: 14, signups: [{ n: "Bruna", s: "t" }, { n: "Abel", s: "h" }, { n: "Cyra", s: "d" }], present: ["Abel", "Bruna", "Cyra"], loot: [] }] : [] });
     await fs.writeFile(path.join(dir, "guild.json"), JSON.stringify({ version: 1, characters: { p1: { name: "Bruna", realm: "Thunder Hold", guild: saved("Bruna") }, p2: { name: "Abel", realm: "Thunder Hold", guild: saved("Abel") }, p3: { name: "Mirel", realm: "Thunder Hold", guild: saved("Mirel", "Night Watch") } }, notes: {} }));
     app = await launch(electron, { args: [path.join(__dirname, "..")], env: { ...process.env, BF_USER_DATA: dir, BF_COMMUNITY_URL: fake.url, BF_TEST_INACTIVE: "1" }, timeout: 20000 });
     const page = await testWindow(app); page.setDefaultTimeout(8000);
@@ -71,7 +72,7 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
     };
     const start = async (lang) => {
       await page.evaluate((lang) => { localStorage.setItem("bf-setup-v4", "manual"); localStorage.setItem("bf-lang-v1", lang); for (const k of Object.keys(localStorage)) if (/tour|onboard|welcome/i.test(k)) localStorage.setItem(k, "done"); }, lang);
-      await page.reload(); await page.locator(".shell").waitFor();
+      await page.reload(); await page.locator(".shell").waitFor({ timeout: 20000 });
       await page.evaluate(() => { document.querySelector(".bf-onboarding [data-tour-skip], .bf-onboarding button")?.click(); document.querySelector("dialog[open]")?.close(); });
     };
     // Every sentence of the new screens must have German, French and Spanish: gathered here in English.
@@ -214,7 +215,20 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       await page.locator('[data-guild-past-event="old4zg01"] [data-lg-note="summary:old4zg01"]').getByText("Posted to your guild's Discord.", { exact: true }).waitFor();
       const sent = fake.guild(guildId).summaries.at(-1);
       assert.deepEqual(sent, { id: "old4zg01", schema: 1, attended: ["Abel", "Bruna", "Cyra"], bosses: 0, durationSec: 0 });
+      assert.equal(fake.guild(guildId).recaps, undefined, "Discord does not share a recap");
       await shotsOf("summary-en", '[data-guild-past-event="old4zg01"]');
+    });
+
+    await check("the guild recap shares counts only, in a separate action", async () => {
+      fake.putEvent(guildId, EVENT({ id: "old4zg01", at: iso(pastAt * 1000), title: "Zul'Gurub, Monday", place: "zg" }));
+      const archive = page.locator('[data-guild-past-event="old4zg01"]');
+      await archive.getByRole("button", { name: "Share recap with guild" }).click();
+      await archive.locator("[data-lg-expedition] [aria-live]").getByText(/3 attended/).waitFor();
+      const sent = fake.requests(`/v1/guilds/${guildId}/events/old4zg01/expedition/recap`).at(-1);
+      assert.deepEqual(sent.body, { schema: 1, revision: "1".padStart(64, "0"), at: iso(pastAt * 1000), place: "zg", attended: 3, bosses: 0, durationSec: 0 });
+      await guildRoot.getByRole("button", { name: "Shared expedition recaps" }).click();
+      await guildRoot.locator("[data-lg-expedition] li").getByText("Zul'Gurub, Monday", { exact: true }).waitFor();
+      await guildRoot.locator("[data-lg-expedition]").getByRole("button", { name: "Close" }).click();
     });
 
     await check("the leader proposes an event from the app; it is on the service within a moment", async () => {
@@ -228,8 +242,9 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       await scan(page, "propose", MINE);
       await card.getByRole("button", { name: "Propose event", exact: true }).click();
       await page.waitForFunction(() => document.querySelectorAll("[data-guild-event]").length === 1);
-      assert.equal(fake.guild(guildId).events.size, 1);
-      const made = [...fake.guild(guildId).events.values()][0];
+      const upcoming = [...fake.guild(guildId).events.values()].filter(event => Date.parse(event.at) > Date.now());
+      assert.equal(upcoming.length, 1);
+      const [made] = upcoming;
       assert.deepEqual([made.title, made.place, made.version, made.creator, made.roles], ["Molten Core, first half", "mc", 1, BRUNA, { tank: 2, healer: 8, damage: 30 }]);
       // Replace it by the fixture event so the pictures are the same on every run.
       fake.removeEvent(guildId, made.id); fake.putEvent(guildId, EVENT());
@@ -287,6 +302,14 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       await event.locator("[data-guild-mine]").getByText("You signed up as healer.", { exact: true }).waitFor();
       const put = fake.requests(`/v1/guilds/${guildId}/events/mc7k2m9q/signups/Abel`)[0];
       assert.deepEqual(put.body, { who: ABEL, answer: "healer", version: 1, via: "desktop" });
+      await event.getByRole("button", { name: "Expedition readiness" }).click();
+      await event.getByRole("button", { name: "Share that I’m ready" }).click();
+      await event.getByRole("button", { name: "Clear my ready status" }).waitFor();
+      const expedition = event.locator("[data-lg-expedition]");
+      assert.match(await expedition.innerText(), /Abel · Healer/);
+      await expedition.getByRole("button", { name: "Clear my ready status" }).click();
+      await expedition.getByText("Nobody has shared readiness yet.").waitFor();
+      await expedition.getByRole("button", { name: "Close" }).click();
       fake.putSignup(guildId, "mc7k2m9q", { who: BRUNA, answer: "tank", version: 1, via: "discord" });
       fake.putSignup(guildId, "mc7k2m9q", { who: CYRA, answer: "damage", version: 1, via: "game" });
       await event.locator(".gld-role-t").getByText("1 of 2", { exact: true }).waitFor();

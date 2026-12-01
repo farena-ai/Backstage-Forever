@@ -28,7 +28,7 @@ const seed = () => ({
     },
   ],
 });
-function setup() {
+function setup(travelReference) {
   assert.ok(
     fs.existsSync(path.join(__dirname, "../src/core/adventure-coach-ipc.cjs")),
     "Read-only coach endpoint missing",
@@ -36,10 +36,21 @@ function setup() {
   let state = seed();
   const handlers = {};
   require("../src/core/adventure-coach-ipc.cjs").registerAdventureCoachHandlers(
-    { handle: (n, f) => (handlers[n] = f), getState: () => state },
+    { handle: (n, f) => (handlers[n] = f), getState: () => state, travelReference },
   );
   return { handlers, state };
 }
+test("coach comparison receives the reviewed travel pack from main rather than the renderer", () => {
+  const f = setup(require("../data/forever-travel/pack.json"));
+  const p = f.state.profiles[0];
+  p.faction = "Horde";
+  p.location = { zone: "Orgrimmar", mapId: 1454 };
+  p.quests = [{ id: 10, title: "Visit Thunder Bluff", complete: true, objectives: [], destination: { mapId: 1456, x: 0.4, y: 0.5 } }];
+  p.readiness.workshop = { professions: { observedAt: p.source.updatedAt, complete: true, items: [{ skillLineId: 171, professionId: 4, name: "Alchemy", rank: 75, maxRank: 75 }] } };
+  const { comparison } = f.handlers.adventureCoach("p", {});
+  assert.equal(comparison.quest.route.destination, "Thunder Bluff");
+  assert.throws(() => f.handlers.adventureCoach("p", { travelReference: {} }));
+});
 test("strict coach endpoint rejects forged inputs and requires current main-owned saved profile", () => {
   const f = setup(),
     read = f.handlers.adventureCoach;

@@ -16,6 +16,79 @@ const api = async (s, method, p, body, headers) => answer(await call(s.base, met
 const putEvent = (s, g, m, e) => api(s, "PUT", `/v1/guilds/${g.guildId}/events/${e.id}`, e, m.H);
 const putSignup = (s, g, m, eventId, body) => api(s, "PUT", `/v1/guilds/${g.guildId}/events/${eventId}/signups/${encodeURIComponent(body.who.name)}`, body, m.H);
 
+test("expedition readiness is explicit, revision-scoped and visible only within the guild", async (t) => {
+  const s = await boot(MANY_LIVE); t.after(() => s.close());
+  const g = await makeGuild(s);
+  const member = await joinGuild(s, g, "Bea");
+  const outsider = await makeGuild(s, { guildName: "Other Watch", leader: "Cy" });
+  const event = eventBody("abcd1234", g.name);
+  assert.equal((await putEvent(s, g, g, event)).status, 200);
+  const url = `/v1/guilds/${g.guildId}/events/${event.id}/expedition`;
+  const get = who => api(s, "GET", url, undefined, who.H);
+  const put = (who, v) => api(s, "PUT", url, v, who.H);
+  assert.equal((await get(outsider)).status, 404);
+  assert.equal((await putSignup(s, g, member, event.id, signupBody(member.name, "healer"))).status, 200);
+  const view = (await get(member)).body;
+  assert.equal(view.status, "open");
+  assert.deepEqual(view.ready, []);
+  const intent = { schema: 1, revision: view.revision, signupVersion: view.mine.version, signupRole: "healer", ready: true };
+  assert.equal((await put(member, { ...intent, name: g.name })).status, 400);
+  assert.equal((await put(member, intent)).status, 200);
+  assert.deepEqual((await get(g)).body.ready, [{ name: "Bea", role: "healer" }]);
+  assert.equal((await putSignup(s, g, member, event.id, signupBody(member.name, "damage", 2))).status, 200);
+  assert.deepEqual((await get(g)).body.ready, []);
+  assert.equal((await put(member, intent)).status, 409);
+  assert.equal((await put(member, { ...intent, signupVersion: 2 })).status, 409);
+  const second = { ...intent, signupVersion: 2, signupRole: "damage" };
+  assert.equal((await put(member, second)).status, 200);
+  assert.equal((await putEvent(s, g, g, { ...event, version: 2, note: "New meeting point" })).status, 200);
+  assert.equal((await put(member, second)).status, 409);
+  const revised = (await get(member)).body;
+  assert.deepEqual(revised.ready, []);
+  assert.equal((await put(member, { ...second, revision: revised.revision })).status, 200);
+  s.store.db.prepare("UPDATE guild_events SET version = 3 WHERE guild = ? AND id = ?").run(g.guildId, event.id);
+  assert.deepEqual((await get(g)).body.ready, [], "a write from an older server during rollback still retires readiness");
+  assert.equal((await api(s, "POST", `/v1/guilds/${g.guildId}/leave`, undefined, member.H)).status, 200);
+  assert.equal((await get(member)).status, 404);
+  assert.deepEqual((await get(g)).body.ready, []);
+});
+
+test("members can read an officer's numbers-only recap after the expedition ends", async (t) => {
+  const s = await boot(MANY_LIVE); t.after(() => s.close());
+  const g = await makeGuild(s);
+  const member = await joinGuild(s, g, "Bea");
+  const e = eventBody("abcd5678", g.name);
+  await putEvent(s, g, g, e);
+  s.clock.t = Date.parse(e.at) + 4 * HOUR + 1000;
+  const base = `/v1/guilds/${g.guildId}/events/${e.id}`;
+  const get = () => api(s, "GET", base + "/expedition", undefined, member.H);
+  assert.equal((await get()).body.recap, null);
+  assert.equal((await api(s, "POST", base + "/summary", { schema: 1, attended: ["Bea", "Abel"], bosses: 3, durationSec: 1800 }, g.H)).status, 200);
+  assert.equal((await get()).body.recap, null, "a Discord post does not also opt in to the guild board");
+  const counts = { schema: 1, at: e.at, place: e.place, revision: (await get()).body.revision, attended: 2, bosses: 3, durationSec: 1800 };
+  const share = (actor, input) => api(s, "POST", base + "/expedition/recap", input, actor.H);
+  assert.equal((await share(member, counts)).status, 403);
+  assert.equal((await share(g, { ...counts, at: new Date(Date.parse(e.at) - HOUR).toISOString().replace(".000Z", "Z") })).status, 409);
+  assert.equal((await share(g, { ...counts, place: "zg" })).status, 409);
+  assert.equal((await share(g, { ...counts, revision: "f".repeat(64) })).status, 409);
+  assert.equal((await share(g, counts)).status, 200);
+  const recap = (await get()).body;
+  assert.equal(recap.status, "finished");
+  assert.deepEqual(recap.recap, { attended: 2, bosses: 3, durationSec: 1800 });
+  assert.doesNotMatch(JSON.stringify(recap), /Bea|Abel/);
+  const list = `/v1/guilds/${g.guildId}/expeditions`;
+  assert.equal((await api(s, "GET", list)).status, 404);
+  assert.deepEqual((await api(s, "GET", list, undefined, member.H)).body, { ok: true, recaps: [
+    { eventId: e.id, title: e.title, at: e.at, attended: 2, bosses: 3, durationSec: 1800 },
+  ] });
+  const cancelled = await putEvent(s, g, g, { ...e, version: e.version + 1, cancelled: true });
+  assert.ok(cancelled.body.accepted);
+  s.clock.t = Date.parse(e.at) + 15 * 24 * HOUR;
+  s.live.guilds.expire(s.clock.t);
+  assert.equal((await get()).status, 404);
+  assert.deepEqual((await api(s, "GET", list, undefined, member.H)).body, { ok: true, recaps: [] });
+});
+
 test("G1-G5: link a guild, join with the code, roles, thresholds, a new code, leaving", async (t) => {
   const s = await boot(MANY_LIVE); t.after(() => s.close());
   const g = await makeGuild(s);
@@ -473,8 +546,8 @@ test("migration: a schema 3 database with data in every table gains the Live tab
 
   for (let pass = 0; pass < 2; pass++) { // twice: the upgrade is idempotent
     store = new Store(tmp.file);
-    assert.equal(SCHEMA_VERSION, 4);
-    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 4);
+    assert.equal(SCHEMA_VERSION, 5);
+    assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
     assert.equal(snapshot(store.db), before, "every row of every older table is exactly as it was");
     for (const tb of LIVE_TABLES) assert.equal(store.db.prepare(`SELECT COUNT(*) AS c FROM ${tb}`).get().c, pass === 0 || tb !== "guilds" && tb !== "guild_members" && tb !== "live_daily" ? 0 : 1, tb);
     if (pass === 0) assert.equal(store.guilds.createGuild(h(1), { realm: REALM, faction: "horde", guildName: "Night Watch", character: who("Abel"), rankIndex: 0 }, G.codeHash(SALT, "BFG-2222-2222"), T0).role, "leader");
@@ -487,7 +560,7 @@ test("migration: a schema 3 database with data in every table gains the Live tab
   raw.exec("DROP TABLE lfg; DROP TABLE live_daily; PRAGMA user_version = 3;");
   raw.close();
   store = new Store(tmp.file);
-  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 4);
+  assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, 5);
   assert.equal(store.db.prepare("SELECT name FROM guilds").get().name, "Night Watch");
   assert.equal(store.guilds.listListings(REALM, "horde", T0).length, 0);
   assert.equal(snapshot(store.db), before);

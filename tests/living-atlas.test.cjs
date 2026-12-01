@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const { create } = require("../src/renderer/living-atlas.js");
 
 function fixture() {
@@ -41,4 +43,72 @@ test("a restart, disconnect or long gap breaks a trail, and points stay bounded"
   assert.equal(reopened.points("hunter", 1411).length, 300);
   reopened.clear();
   assert.equal(reopened.enabled("hunter"), false);
+});
+
+test("the visit timeline preserves observed breaks after reopening and clearing a character", () => {
+  const { storage, atlas } = fixture();
+  atlas.enable("hunter", true);
+  atlas.enable("mage", true);
+  atlas.record("hunter", 1411, { x: 0.4, y: 0.4 }, 3000);
+  atlas.record("hunter", 1411, { x: 0.41, y: 0.4 }, 5000);
+  atlas.record("hunter", 1429, { x: 0.3, y: 0.3 }, 8000);
+  atlas.record("hunter", 1411, { x: 0.41, y: 0.4 }, 12000);
+  atlas.record("mage", 1438, { x: 0.4, y: 0.4 }, 13000);
+  const reopened = create(storage);
+  assert.deepEqual(reopened.visitTimeline("hunter"), [
+    { mapId: 1411, firstAt: 12000, lastAt: 12000 },
+    { mapId: 1429, firstAt: 8000, lastAt: 8000 },
+    { mapId: 1411, firstAt: 3000, lastAt: 5000 },
+  ]);
+  assert.deepEqual(reopened.visitTimeline("unknown"), []);
+  reopened.enable("hunter", false);
+  assert.equal(reopened.visitTimeline("hunter").length, 3);
+  reopened.clear("hunter");
+  assert.deepEqual(reopened.visitTimeline("hunter"), []);
+  assert.deepEqual(reopened.visitTimeline("mage"), [{ mapId: 1438, firstAt: 13000, lastAt: 13000 }]);
+});
+
+test("the timeline is bounded and uses the oldest retained point when a segment is trimmed", () => {
+  const { atlas } = fixture();
+  atlas.enable("hunter", true);
+  for (let i = 0; i < 301; i++) atlas.record("hunter", 1411, { x: i % 2 ? 0.45 : 0.5, y: 0.5 }, i * 1000);
+  assert.deepEqual(atlas.visitTimeline("hunter"), [{ mapId: 1411, firstAt: 1000, lastAt: 300000 }]);
+  for (let i = 1; i <= 20; i++) {
+    atlas.breakTrail();
+    atlas.record("hunter", 1411, { x: 0.5, y: 0.5 }, 300000 + i * 1000);
+  }
+  assert.equal(atlas.visitTimeline("hunter").length, 12);
+  assert.equal(atlas.visitTimeline("hunter")[0].lastAt, 320000);
+  assert.equal(atlas.visitTimeline("hunter").at(-1).firstAt, 309000);
+});
+
+test("Journey renders dated private visits with the existing zone map action for the selected character", () => {
+  const { atlas } = fixture();
+  atlas.enable("hunter", true);
+  atlas.record("hunter", 1411, { x: 0.4, y: 0.4 }, 3000);
+  atlas.record("hunter", 1411, { x: 0.41, y: 0.4 }, 5000);
+  atlas.record("hunter", 9999, { x: 0.3, y: 0.3 }, 8000);
+  let profile = { id: "hunter", source: { kind: "wow-addon" } };
+  let pending = false;
+  const context = vm.createContext({ window: { LivingAtlas: atlas }, PageHero: { render: () => "", classCrest: () => "" } });
+  for (const script of ["zone-art.js", "journey.js"]) {
+    vm.runInContext(fs.readFileSync(require.resolve(`../src/renderer/${script}`), "utf8"), context);
+  }
+  const journey = context.window.JourneyView;
+  journey.init(() => profile, () => pending);
+  const page = journey.page();
+  assert.match(page, /<h2[^>]*>Living Atlas<\/h2>/);
+  assert.match(page, /Observed visits/);
+  assert.match(page, /data-map-zone="1411"[^>]*>Durotar<\/button>/);
+  assert.match(page, /data-map-zone="9999"[^>]*>Map 9999<\/button>/);
+  assert.match(page, /datetime="1970-01-01T00:00:03\.000Z"/);
+  assert.match(page, /datetime="1970-01-01T00:00:05\.000Z"/);
+  pending = true;
+  assert.doesNotMatch(journey.page(), /data-journey-atlas/);
+  pending = false;
+  profile = { id: "mage", source: { kind: "wow-addon" } };
+  assert.match(journey.page(), /data-nav="world-map"[^>]*>Open World Map<\/button>/);
+  assert.doesNotMatch(journey.page(), /Durotar/);
+  profile = { id: "hunter", source: { kind: "manual" } };
+  assert.doesNotMatch(journey.page(), /data-journey-atlas/);
 });

@@ -120,6 +120,54 @@ test('explicit dungeon preparation answers offline with no character, model, or 
  assert.match(r.text,/Use my active character/);assert.equal(f.seen.length,0);
 });
 
+test('official Forever dungeon briefings answer offline using the reviewed preview and exact titles',async(t)=>{
+ const f=fixture();f.state.activeProfileId=null;f.state.profiles=[];f.state.provider.model='';
+ f.store.getKey=()=>assert.fail('official briefing read credentials');
+ f.service.dungeonEvidence={encounters:()=>assert.fail('official briefing read encounter observations')};
+ const fetch=t.mock.method(globalThis,'fetch',()=>assert.fail('official briefing accessed the network'));
+ for(const [prompt,expected] of [
+  ['Where is the Hall of Thanes?',/13–18.*Below Ironforge.*Horde groups must cross Alliance territory/s],
+  ['Dungeon prep for Ruins of Lordaeron',/15–20.*Undercity.*Alliance groups must cross Horde territory/s],
+  ['Where is the Excavation Site dungeon?',/24–29.*Thelgen Rock and Dun Algaz/s],
+  ['What is the attunement for the City of Dalaran?',/28–33.*Alterac Mountains.*An Alarming Request.*Emissary Jacques.*Southshore.*Key to the City.*Prison Break-In.*Magus Wordeen Voidglare.*Tarren Mill/s],
+  ['How do I get to the Drowned City in WoW Forever?',/35–40.*Stranglethorn Vale.*west of Grom’gol.*underwater/s],
+  ["What level is Krol'dok Stronghold?",/40–45.*Riverglades/s],
+  ['What is the story behind Alcaz Prison?',/48–53.*Dustwallow Marsh.*Defias Brotherhood.*naga/s],
+  ['Can I run Blackmaw Hold at level 50?',/55–60.*Azshara.*eligibility/s],
+  ['Tell me about Shaper’s Terrace',/58–60.*Un’Goro Crater.*Power crystals/s],
+ ]){
+  const r=await f.ask(prompt,{shareProfile:false});
+  assert.equal(r.kind,'quick',prompt);assert.equal(r.topic,'official-dungeon',prompt);
+  assert.match(r.text,expected,prompt);
+  assert.match(r.text,/Blizzard Entertainment.*reviewed 2026-12-01.*\nhttps:\/\/news\.blizzard\.com\/en-us\/article\/24301455\//i);
+  assert.doesNotMatch(r.text,/build \d|map #\d|encounter #\d|ready to enter|minimum level/i);
+ }
+ assert.equal(fetch.mock.callCount(),0);assert.equal(f.seen.length,0);
+ assert.equal(f.service.session.status().turns,0);
+});
+
+test('official briefing only answers the named instance and keeps evidence out of Memory and providers',async()=>{
+ const f=fixture();
+ const preview=await f.ask('How do I unlock City of Dalaran?');
+ assert.equal(preview.topic,'official-dungeon');assert.match(preview.text,/Attunement is required/);
+ const attunement=await f.ask('How do I get attuned to City of Dalaran?');
+ assert.equal(attunement.topic,'official-dungeon');assert.match(attunement.text,/Attunement is required/);
+ assert.equal(f.memory.draft('Alpha'),null);assert.equal(f.service.session.status().turns,0);
+ const wrongEdition=await f.ask('Where is the Hall of Thanes in Retail?');
+ assert.equal(wrongEdition.topic,'official-dungeon');assert.match(wrongEdition.text,/only covers World of Warcraft: Forever/);
+ assert.doesNotMatch(wrongEdition.text,/Ironforge|Blizzard Entertainment/);
+ const roster=await f.ask('What bosses are in the City of Dalaran?');
+ assert.equal(roster.topic,'official-dungeon');assert.match(roster.text,/boss roster.*unverified/i);
+ assert.equal(f.seen.length,0);
+ for(const prompt of ['Where is the Excavation Site?', 'Where is Dalaran?', 'Where is Krol’dok Stronghold Annex?', 'Where is the bank in Hall of Thanes?', 'Where is Hall of Thanes and Alcaz Prison?', 'Where is Hall of Thanes from Ironforge by tram?', 'Where do I turn in An Alarming Request for City of Dalaran?']){
+  const r=await f.ask(prompt);
+  assert.notEqual(r.topic,'official-dungeon',prompt);
+  assert.doesNotMatch(r.text,/Blizzard Entertainment.*Dungeon preview/i,prompt);
+ }
+ await f.ask('Tell me some lore about the Titans.');
+ assert.doesNotMatch(f.seen.at(-1).prompt,/How do I unlock City of Dalaran|Attunement is required|reviewed 2026-12-01/);
+});
+
 test('dungeon prep never guesses a partial name or turns a clarification into a provider request',async()=>{
  const f=fixture();
  for(const prompt of ['Dungeon preparation','Dungeon prep for DM?','Dungeon prep for #dm-extra?','Dungeon prep for Blackrock Spire?']){

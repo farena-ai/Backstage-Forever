@@ -10,7 +10,7 @@ const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer}=require('
 const {isBoardingQuestion}=require('./travel.cjs');
 const {loreAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
-const {dungeonQuestion,dungeonAnswer,dungeonFactsQuestion,dungeonFactsAnswer}=require('./companion-dungeon.cjs');
+const {dungeonQuestion,dungeonAnswer,dungeonFactsQuestion,dungeonFactsAnswer,officialDungeonAnswer}=require('./companion-dungeon.cjs');
 const {resolve:resolveIntent}=require('./companion-intents.cjs');
 const {resolveTalentQuestion,talentBlock,talentQuickAnswer,TALENT_MAX}=require('./talent-context.cjs');
 const { matchingLiveFrame, characterContext } = require('./character-freshness.cjs');
@@ -64,8 +64,10 @@ class CompanionService {
       };
       // Preparation and instance facts stay offline and out of conversation history and Memory.
       const workshop=!refusal&&workshopQuestion(input.prompt);
-      const dungeon=!refusal&&dungeonQuestion(input.prompt);
       if(workshop)return finishPrivateQuick(workshopAnswer(workshop,{state,profile,shareProfile:input.shareProfile,acquisitionPack:this.acquisitionPack}),'profession-materials');
+      const officialDungeon=!refusal&&officialDungeonAnswer(input.prompt);
+      if(officialDungeon)return finishPrivateQuick(officialDungeon,'official-dungeon');
+      const dungeon=!refusal&&dungeonQuestion(input.prompt);
       if(dungeon)return finishPrivateQuick(dungeonAnswer(dungeon,{...this.dungeonEvidence,profile,shareProfile:input.shareProfile}),'dungeon-prep');
       const dungeonFacts=!refusal&&dungeonFactsQuestion(input.prompt);
       if(dungeonFacts)return finishPrivateQuick(dungeonFactsAnswer(dungeonFacts,this.dungeonEvidence),'dungeon-facts');

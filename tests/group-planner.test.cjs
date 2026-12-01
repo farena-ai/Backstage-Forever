@@ -257,7 +257,17 @@ test("the hub: one character's context, candidates for the planner, the panel's 
     await assert.rejects(calls.liveBoard({ action: "on" }), /Invalid guild request/, "the board is not switched on without the agreement");
     await assert.rejects(calls.liveBoard({ action: "post", listing: { kind: "lfg", roles: ["tank"], place: "sm", who: { name: "Other", realm: R }, level: 60 } }), /Invalid guild request/, "name and level never come from the form");
     await assert.rejects(calls.liveGuildDelete({ guildId: "../etc", typed: "x" }), /Invalid guild request/);
-    assert.deepEqual(Object.keys(calls).filter((k) => k.startsWith("live")).sort(), ["liveBoard", "liveCopy", "liveDiscord", "liveEvent", "liveGuildAllow", "liveGuildCreate", "liveGuildDecline", "liveGuildDelete", "liveGuildJoin", "liveGuildLeave", "liveGuildRefresh", "liveGuildRemoveMember", "liveGuildRotate", "liveGuildState", "livePanel", "livePlan", "livePrivacy", "liveRegularNote", "liveRegulars"]);
+    const membership = hub.state("p2").guildId;
+    const expedition = service.expedition;
+    service.expedition = async (id, event) => ({ id, event });
+    try {
+      state.activeProfileId = "p1";
+      await assert.rejects(calls.liveExpedition({ profileId: "p1", guildId: membership, eventId: "mc7k2m9q" }), /Invalid guild request/);
+      assert.deepEqual(await calls.liveExpedition({ profileId: "p2", guildId: membership, eventId: "mc7k2m9q" }), { id: membership, event: "mc7k2m9q" });
+      state.activeProfileId = "p2";
+      await assert.rejects(calls.liveExpedition({ profileId: "unknown", guildId: membership, eventId: "mc7k2m9q" }), /Invalid guild request/);
+    } finally { service.expedition = expedition; }
+    assert.deepEqual(Object.keys(calls).filter((k) => k.startsWith("live")).sort(), ["liveBoard", "liveCopy", "liveDiscord", "liveEvent", "liveExpedition", "liveGuildAllow", "liveGuildCreate", "liveGuildDecline", "liveGuildDelete", "liveGuildJoin", "liveGuildLeave", "liveGuildRefresh", "liveGuildRemoveMember", "liveGuildRotate", "liveGuildState", "livePanel", "livePlan", "livePrivacy", "liveRegularNote", "liveRegulars"]);
     const preload = read("src/preload.cjs");
     for (const name of Object.keys(calls).filter((k) => k.startsWith("live"))) assert.match(preload, new RegExp(`invoke\\("${name}"`), `the window can reach ${name}`);
   } finally { service.stop(); }

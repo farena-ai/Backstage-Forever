@@ -12,6 +12,20 @@ window.JourneyView = (() => {
   const dur = (s) => { if (!Number.isFinite(s)) return "?"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`; };
   const stamp = (v, kind) => (window.I18n?.when ? window.I18n.when(v, kind) : new Date(v).toLocaleString()); // one date format, in the shown language (i18n.js)
   const day = (t) => stamp(t * 1000, "date");
+  function atlasCard() {
+    const p = selected(), atlas = window.LivingAtlas;
+    if (!atlas || selectionPending() || p?.source?.kind !== "wow-addon") return "";
+    const timeline = atlas.visitTimeline(p.id);
+    const time = at => `<time datetime="${new Date(at).toISOString()}">${esc(stamp(at))}</time>`;
+    return `<section class="jr-card" data-journey-atlas aria-labelledby="journey-atlas-title"><h2 id="journey-atlas-title">Living Atlas</h2>
+      ${timeline.length ? `<p>Observed visits from this character’s saved trails. Gaps in observation appear as separate visits.</p>
+        <ol class="jr-sessions">${timeline.map(({ mapId, firstAt, lastAt }) => {
+          const name = window.ZoneArt?.nameFor(mapId) || `Map ${mapId}`;
+          return `<li><button type="button" data-map-zone="${mapId}" aria-label="Show ${esc(name)} on World Map">${esc(name)}</button>
+            <span>${time(firstAt)}${lastAt > firstAt ? ` – ${time(lastAt)}` : ""}</span></li>`;
+        }).join("")}</ol>` : `<p>No saved visits for this character. Use Keep my trail on World Map while Live Link is connected.</p>
+        <button type="button" data-nav="world-map">Open World Map</button>`}</section>`;
+  }
   function dungeonDefeats(evidence) {
     const date = value => `<time datetime="${esc(value.toISOString())}">${esc(stamp(value))}</time>`;
     return `<section class="jr-card" data-journey-defeats><h2>Personal dungeon boss defeats</h2>${evidence ? `
@@ -209,6 +223,7 @@ ${esc(draft?.improvement)}</textarea>
     return `<section class="journey-page" data-journey>${PageHero.render({ art: "journey", eyebrow: "Characters · Journey", title: esc(data?.name || "Your journey"), crest: PageHero.classCrest(cls), subtitle: "Badges you've earned, how fast each level went, and your rested bonus." })}
       ${window.JourneyExtras ? JourneyExtras.tabs(view) : ""}
       ${view !== "overview" && window.JourneyExtras ? `<div data-journey-extra="${esc(view)}">${selected() ? JourneyExtras.render(view) : `<p class="jr-empty">Choose a character in Characters.</p>`}</div></section>` : `<section class="jr-card" aria-labelledby="journey-newcomer-title"><h2 id="journey-newcomer-title">Newcomer dungeon run</h2><p>Plan a relaxed first run with a volunteer mentor. The template opens in Party and does not copy your journal.</p><button type="button" data-journey-newcomer>Use newcomer/mentor template</button></section>
+      ${atlasCard()}
       <div data-journey-body>${body()}</div></section>`}`;
   }
   function sizes(root) {
@@ -290,6 +305,6 @@ ${esc(draft?.improvement)}</textarea>
     check: () => api.journey?.().then(d => { if (d?.id === selected()?.id) announce(d); }).catch(() => {}),
     invalidate: () => {
       scope = data = week = request = manual = saving = null; resetDebrief(); error = ""; window.JourneyExtras?.invalidate();
-      document.querySelectorAll("[data-private-weekly], [data-private-after-action]").forEach(panel => panel.remove());
+      document.querySelectorAll("[data-private-weekly], [data-private-after-action], [data-journey-atlas]").forEach(panel => panel.remove());
     }, _state: () => ({ data, view }), _show: show, openView: (next) => { if (window.JourneyExtras?.VIEWS.some(([id]) => id === next)) view = next; } };
 })();

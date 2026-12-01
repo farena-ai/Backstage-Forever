@@ -45,9 +45,11 @@ function paintGuidance(directorOnly = false) {
   const region = root.querySelector('[aria-label="Your next steps"]');
   if (page !== "adventure" || !region) return;
   const focusedOption = document.activeElement?.dataset.planOption;
-  region.outerHTML = CommandCenter.steps(guidance, CommandCenter.options(state.activeProfileId), esc);
+  const focusedDiscovery = document.activeElement?.id === "adventure-discovery-mode";
+  region.outerHTML = CommandCenter.steps(guidance, state.activeProfileId, esc);
   Director.paint();
   if (focusedOption) root.querySelector(`[data-plan-option="${focusedOption}"]`)?.focus();
+  if (focusedDiscovery) root.querySelector("#adventure-discovery-mode")?.focus({ preventScroll: true });
 }
 function briefChrome(brief) {
   if (!brief) return null;
@@ -432,6 +434,14 @@ function invalidateCharacterSelection() {
   Director.invalidate(); Preparation.invalidate(); Party.invalidate();
   root.querySelector("[data-helper-owner]")?.remove();
   JourneyView.invalidate();
+  globalThis.TravelPlannerView?.invalidate?.();
+  const preview = root.querySelector("[data-companion-quest-preview]");
+  if (preview) {
+    preview.replaceChildren();
+    delete preview.dataset.previewState;
+    delete preview.dataset.questProfile;
+    delete preview.dataset.questSource;
+  }
   // Talents belong to one character: without this the page kept showing the previous one.
   globalThis.TalentsView?.invalidate();
   fieldbookTrip = null;
@@ -545,7 +555,7 @@ function paintCharacterFreshness() {
     const description = frame?.position && frame.zone ? `${translate("Live location")} · ${frame.zone}` : saved?.zone ? `${translate("Saved location")} · ${saved.zone}${saved.subZone ? " · " + saved.subZone : ""}` : translate("Location not yet received");
     if (location.textContent !== description) location.textContent = description;
     const live = kind === "live" ? window.LiveLink.status().questPreview : null;
-    paintCompanionQuestPreview(current?.quests, live);
+    paintCompanionQuestPreview(current, live);
   }
 }
 window.addEventListener("bf-live-status", () => {
@@ -555,9 +565,10 @@ window.addEventListener("bf-live-status", () => {
   if (state && live?.liveProfileId && live.liveProfileId !== state.activeProfileId) void refreshGameSnapshot();
 });
 
-function paintCompanionQuestPreview(saved, live) {
+function paintCompanionQuestPreview(current, live) {
   const panel = root.querySelector("[data-companion-quest-preview]");
   if (!panel) return;
+  const saved = current?.quests;
   const source = live ? "live" : Array.isArray(saved) ? "saved" : "unknown";
   const savedReady = source === "saved" ? saved.filter((quest) => quest.complete) : [];
   const preview = live || (source === "saved" ? {
@@ -566,12 +577,18 @@ function paintCompanionQuestPreview(saved, live) {
   } : null);
   const label = live ? "Live" : preview ? "Last saved" : "";
   const rows = preview?.entries.map((quest) => [quest.title, quest.complete]) || [];
-  const signature = JSON.stringify([source, preview?.count, preview?.ready, rows]);
+  const owner = current?.id || "";
+  const discovery = CommandCenter.discoveryEnabled(owner);
+  const wasOpen = panel.dataset.questProfile === owner && panel.querySelector("details")?.open;
+  const signature = JSON.stringify([owner, discovery, source, preview?.count, preview?.ready, rows]);
   if (panel.dataset.previewState === signature) return;
   panel.dataset.previewState = signature;
   panel.dataset.questSource = source;
+  panel.dataset.questProfile = owner;
   const summary = !preview ? "No quest log received yet." : preview.count === 0 ? "Your quest log is empty." : `${preview.count} quests · ${preview.ready} ready to turn in`;
-  panel.innerHTML = `<h3>Quest log${label ? ` <span class="companion-quest-source">${label}</span>` : ""}</h3><p>${summary}</p>${rows.length ? `<ul>${rows.map(([title, complete]) => `<li><strong>${esc(title)}</strong><small>${complete ? "Ready to turn in" : "In progress"}</small></li>`).join("")}</ul>` : ""}`;
+  const quests = rows.length ? `<ul>${rows.map(([title, complete]) => `<li><strong>${esc(title)}</strong><small>${complete ? "Ready to turn in" : "In progress"}</small></li>`).join("")}</ul>` : "";
+  const details = discovery && quests ? `<details${wasOpen ? " open" : ""}><summary>Reveal quest titles</summary>${quests}</details>` : quests;
+  panel.innerHTML = `<h3>Quest log${label ? ` <span class="companion-quest-source">${label}</span>` : ""}</h3><p>${summary}</p>${details}`;
 }
 
 async function recoverCharacterConnection(button) {
@@ -955,7 +972,7 @@ function adventure() {
     subtitle: facts || "Connect the game and log in once: your quests, goals and professions turn into next steps here." });
   if (!p) return `<div class="bf-page adventure-page">${hero}${LivingSetup.empty(gameStatus, esc)}${AdventureCoach.render()}${PlayerNavigation.disclosure("coach-quest-plan", "Quest plan & session details", Director.panel(null))}</div>`;
   const goalCard = `<section class="bf-card adventure-journal"><h2>Your goals <small>${done} / ${goals.length} complete</small></h2>${goals.length ? goals.map((g) => `<div class="goal"><label class="${g.done ? "done" : ""}"><input type="checkbox" data-goal="${esc(g.id)}" ${g.done ? "checked" : ""}><span>${esc(g.text)}</span></label><button data-remove-goal="${esc(g.id)}" aria-label="Delete goal: ${esc(g.text)}">×</button></div>`).join("") : `<p>Write down what you want from this character: a profession at 150, your first mount at 40, a dungeon with friends. Tick them off as you go.</p>`}<form id="goal-form" class="inline goal-form"><label>New goal<input name="goal" maxlength="1000" placeholder="e.g. Reach 150 in Tailoring" required></label><button type="submit" aria-label="Add goal">+ Add</button></form></section>`;
-  return `<div class="bf-page adventure-page">${hero}${LivingSetup.coverage(gameStatus, esc)}<div class="bf-grid"><div class="bf-col">${AdventureCoach.render()}${CommandCenter.steps(plan, CommandCenter.options(p.id), esc)}${PlayerNavigation.disclosure("coach-quest-plan", "Quest plan & session details", Director.panel(plan?.director || null))}</div><div class="bf-col">${goalCard}${CommandCenter.readiness(brief, esc)}</div></div>${situationCards()}${PlayerNavigation.disclosure("voice", "Voice · optional local reading", Voice.markup("plan"))}</div>`;
+  return `<div class="bf-page adventure-page">${hero}${LivingSetup.coverage(gameStatus, esc)}<div class="bf-grid"><div class="bf-col">${AdventureCoach.render()}${CommandCenter.steps(plan, p.id, esc)}${PlayerNavigation.disclosure("coach-quest-plan", "Quest plan & session details", Director.panel(plan?.director || null))}</div><div class="bf-col">${goalCard}${CommandCenter.readiness(brief, esc)}</div></div>${situationCards()}${PlayerNavigation.disclosure("voice", "Voice · optional local reading", Voice.markup("plan"))}</div>`;
 }
 function characters() {
   const p = profile();
@@ -1333,13 +1350,16 @@ Memory.init({api, root, esc,
 window.ObjectiveView?.init(() => state);
 LedgerView.init(() => state?.activeProfileId, characterSelectionPending);
 JourneyView.init(profile, characterSelectionPending);
+globalThis.TravelPlannerView?.init?.({ profile, selectionPending: characterSelectionPending });
 QuestGuide.init({ api, root, esc, portrait, selectedMemoryIds: () => Memory.selectedIds(), ready: () => companionReady, notify: toast, onStatus: value => { questStatusRequest++;knowledgeStatus = value; } });
-AdventureCoach.init({api,root,esc,profile,active:()=>page === "adventure" && !setupOpen && Boolean(state?.onboarded)});
+const adventureDiscoveryEnabled = () => CommandCenter.discoveryEnabled(state?.activeProfileId);
+AdventureCoach.init({api,root,esc,profile,discoveryEnabled:adventureDiscoveryEnabled,active:()=>page === "adventure" && !setupOpen && Boolean(state?.onboarded)});
 Director.init({
   root, esc,
   active: () => page === "adventure" && !setupOpen && Boolean(state?.onboarded),
   profileId: () => state?.activeProfileId,
   options: () => CommandCenter.options(state?.activeProfileId),
+  discoveryEnabled: adventureDiscoveryEnabled,
   model: () => guidanceProfileId === state?.activeProfileId ? guidance?.director : null,
   mutate: (id, options, valid) => {
     const generation = autosaveGeneration;
@@ -1769,10 +1789,10 @@ root.addEventListener("click", (event) => {
         break;
       }
       case "explain-plan": {
-        if (guidanceProfileId !== state.activeProfileId || !guidance?.steps?.length) break;
+        if (adventureDiscoveryEnabled() || guidanceProfileId !== state.activeProfileId || !guidance?.steps?.length) break;
         const draft = shareCharacter ? CommandCenter.draft(guidance, CommandCenter.options(state.activeProfileId)) : "Explain how to plan a quest session in general. Character sharing is off; ask me for any details you need.";
         const selectedId=state.activeProfileId,chosenGuidance=guidance;
-        void openQuestionDraft(draft,()=>page==="adventure"&&selectedId===state.activeProfileId&&guidance===chosenGuidance);
+        void openQuestionDraft(draft,()=>page==="adventure"&&selectedId===state.activeProfileId&&guidance===chosenGuidance&&!adventureDiscoveryEnabled());
         break;
       }
       case "setup-open":
@@ -2101,6 +2121,20 @@ root.addEventListener("change", (event) =>
   action(async () => {
     if (event.target.closest("[data-company],[data-preparation],[data-party],[data-view-presets]")) return;
     if (event.target.id === "active-character" || event.target.id === "access-method") retireCompanion();
+    if (event.target.id === "adventure-discovery-mode") {
+      const id = state.activeProfileId;
+      if (page !== "adventure" || !id || event.target.value !== id || characterSelectionPending()) {
+        event.target.checked = adventureDiscoveryEnabled();
+        return;
+      }
+      if (!CommandCenter.setDiscovery(id, event.target.checked)) {
+        event.target.checked = adventureDiscoveryEnabled();
+        toast("Discovery Mode could not be saved for this character.", true);
+        return;
+      }
+      render();
+      return;
+    }
     if (event.target.dataset.planOption && state.activeProfileId) {
       const selected = CommandCenter.options(state.activeProfileId);
       const key = event.target.dataset.planOption;

@@ -47,10 +47,22 @@ window.PracticeLabView = (() => {
       const evidence = document.createElement('span');
       name.textContent = encounter.name;
       evidence.className = 'practice-lab-muted';
-      evidence.textContent = encounter.evidence === 'classic-reference'
-        ? 'Reviewed Classic reference. Forever mechanics unverified.' : 'No reviewed encounter material.';
+      if (encounter.evidence === 'forever-hotfix') {
+        const { instance, date } = encounter.source;
+        evidence.textContent = `Blizzard Forever hotfix · ${instance} · ${date}. Client build applicability unverified.`;
+      } else {
+        evidence.textContent = encounter.evidence === 'classic-reference'
+          ? 'Reviewed Classic reference. Forever mechanics unverified.' : 'No reviewed encounter material.';
+      }
       row.append(name, evidence);
       if (encounter.cue) row.append(encounter.cue);
+      if (encounter.evidence === 'forever-hotfix') {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.dataset.link = 'forever-hotfixes';
+        link.textContent = 'Read Blizzard’s hotfix notes';
+        row.append(link);
+      }
       return row;
     }));
   }

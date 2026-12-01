@@ -177,6 +177,25 @@ function shortPath(target) {
     await page.waitForFunction(selector=>document.querySelector(selector)===document.activeElement,targetSelector);
     assert.equal((await currentControlState(page,targetSelector,{disclosure:true})).open,true,'Settled current guidance retains the same semantic disclosure');
     console.log('Final R2: settled physical Space/Enter/click, ordinary guidance/root paints, newer focus, replaced quest and same-options held guidance continuity PASS');
+    const discoveryToggle = page.getByRole("checkbox", { name: "Discovery Mode", exact: true });
+    const questPlan = page.getByRole("region", { name: "Your next steps" });
+    assert.equal(await discoveryToggle.isChecked(), false);
+    assert.match(await questPlan.innerText(), /Game-provided marker.*45\.0, 55\.0/);
+    await discoveryToggle.focus();
+    await page.keyboard.press("Space");
+    await questPlan.getByRole("button", { name: "Review quest hints" }).waitFor();
+    assert.equal(await discoveryToggle.isChecked(), true);
+    assert.equal(await discoveryToggle.evaluate(node => node === document.activeElement), true);
+    assert.doesNotMatch(await questPlan.innerText(), /Observed objective|Game-provided marker|Explain my plan/);
+    assert.doesNotMatch(await page.locator("[data-adventure-coach]").innerText(), /Observed objective/);
+    assert.equal(await evidenceSummary.isVisible(), false, "Opting in closes a previously revealed target");
+    await questPlan.getByRole("button", { name: "Review quest hints" }).click();
+    await hintSummary.click();
+    assert.doesNotMatch(await primaryQuest.innerText(), /Game-provided marker|45\.0%|55\.0%/);
+    await evidenceSummary.click();
+    assert.match(await primaryQuest.innerText(), /Game-provided marker/);
+    await discoveryToggle.uncheck();
+    await questPlan.getByRole("button", { name: "Explain my plan" }).waitFor();
     await page.getByLabel("Session length",{exact:true}).selectOption("30");
     await page.waitForFunction(()=>document.querySelectorAll("[data-director-choice]").length===3);
     await app.evaluate(({ipcMain})=>{

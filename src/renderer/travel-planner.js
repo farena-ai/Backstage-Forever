@@ -6,8 +6,32 @@ window.TravelPlannerView = (() => {
   const api = window.backstage;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’‘']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-  let view = null, error = "", loading = false, mountedFor = null;
-  let from = "saved", to = null, query = "", plan = null, planning = false, planError = "";
+  let selected = () => null, selectionPending = () => false;
+  let view = null, error = "", mountedFor = null, scope, placeRequest = null;
+  let from = "saved", to = null, query = "", plan = null, revealed = null, tripRequest = null, planError = "";
+  const discovery = () => window.CommandCenter?.discoveryEnabled?.(selected()?.id) === true;
+  function owner() {
+    if (selectionPending()) return null;
+    const p = selected();
+    return JSON.stringify([p?.id, p?.source, p?.clientBuild, p?.faction, p?.location, p?.travel, p?.ledger?.money, discovery()]);
+  }
+  function resetTrip() {
+    plan = revealed = tripRequest = null;
+    planError = "";
+  }
+  function resetModel() {
+    view = placeRequest = null;
+    error = "";
+    resetTrip();
+  }
+  function syncOwner() {
+    const next = owner();
+    if (next !== scope) {
+      scope = next;
+      resetModel();
+    }
+    return next;
+  }
 
   function time(seconds) {
     seconds = Math.max(0, Math.round(seconds));
@@ -28,6 +52,7 @@ window.TravelPlannerView = (() => {
   const GLYPH = { walk: "➜", fly: "➶", hearth: "⌂", wait: "◷" };
   const KIND = { walk: "On foot", flight: "Flight", hearth: "Hearthstone" };
   const MODE = { boat: "Boat", zeppelin: "Zeppelin", airship: "Airship", tram: "Tram" };
+  const TRAVEL_HINTS = [KIND.walk, KIND.flight, ...Object.values(MODE), KIND.hearth];
   const TAKE = { boat: "Take the boat from", zeppelin: "Take the zeppelin from", airship: "Take the airship from", tram: "Take the tram from" };
   function matches() {
     const places = view?.places || [];
@@ -47,7 +72,9 @@ window.TravelPlannerView = (() => {
     if (!c) return `<p class="tp-fact">No character is chosen, so every flight point counts and the start has to be picked by hand.</p>`;
     const lines = [];
     lines.push(c.knownFlightPoints === null ? "Flight points: not saved yet. Open any flight map in game, then /reload; until then routes say “if you know these flight points”." : `Flight points: ${c.knownFlightPoints} learned, as saved by the addon.`);
-    lines.push(c.hearth ? `Hearthstone: ${esc(c.hearth.name)}${c.hearth.readyIn === null ? ", cooldown not known" : c.hearth.readyIn > 0 ? `, ready in ${time(c.hearth.readyIn)}` : ", ready"}${c.hearth.placed ? "" : ". Its spot on the map is not recorded yet"}.` : "Hearthstone: not in the saved data yet.");
+    if (!c.hearth) lines.push("Hearthstone: not in the saved data yet.");
+    else if (discovery()) lines.push("Hearthstone: recorded in the saved data.");
+    else lines.push(`Hearthstone: ${esc(c.hearth.name)}${c.hearth.readyIn === null ? ", cooldown not known" : c.hearth.readyIn > 0 ? `, ready in ${time(c.hearth.readyIn)}` : ", ready"}${c.hearth.placed ? "" : ". Its spot on the map is not recorded yet"}.`);
     const t = view.transports;
     if (t?.known) lines.push(t.gameFiles ? `Boats and zeppelins: ${t.read} of ${t.known} have their stops in your game files.` : "Boats and zeppelins: where they stop is read from your game files. Connect your game folder to plan them.");
     if (view.gameFiles?.names) lines.push("Flight point names, and the places and prices nobody recorded, come from your own game files.");
@@ -67,7 +94,8 @@ window.TravelPlannerView = (() => {
       : l.kind === "fly" ? `Fly from <strong>${esc(l.from)}</strong> to <strong>${esc(l.to)}</strong>`
       : l.kind === "hearth" ? `Use your Hearthstone to <strong>${esc(l.to)}</strong>`
       : `Wait for your Hearthstone`;
-    return `<li class="tp-leg tp-leg-${l.kind}"><span class="tp-leg-glyph" aria-hidden="true">${GLYPH[l.kind]}</span><span class="tp-leg-words">${words}</span><span class="tp-leg-time">${right}</span></li>`;
+    const notice = l.notice ? `<small>${esc(l.notice.detail)} · ${esc(l.notice.date)} <button type="button" class="subtle" data-link="forever-hotfixes">Read the hotfix notes ↗</button></small>` : "";
+    return `<li class="tp-leg tp-leg-${l.kind}"><span class="tp-leg-glyph" aria-hidden="true">${GLYPH[l.kind]}</span><span class="tp-leg-words">${words}${notice}</span><span class="tp-leg-time">${right}</span></li>`;
   }
   function card(o, i) {
     const price = o.cost === null ? `<span class="tp-price">price not recorded</span>` : o.cost === 0 ? `<span class="tp-price">free</span>` : `<span class="tp-price">${o.costEstimated ? "about " : ""}${coins(o.cost)}</span>`;
@@ -77,17 +105,29 @@ window.TravelPlannerView = (() => {
       ${o.notes.length ? `<ul class="tp-notes">${o.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     </article>`;
   }
-  function output() {
-    if (!to) return `<div class="tp-empty"><strong>Pick where you want to go.</strong><p>Choose a flight point or a zone on the left. The planner compares going on foot, flying, boats and zeppelins and your Hearthstone, with the time and the price of each.</p></div>`;
-    if (planning && !plan) return `<div class="tp-empty"><p>Working out the trip…</p></div>`;
-    if (planError) return `<div class="tp-empty"><strong>The trip could not be planned.</strong><p>${esc(planError)}</p></div>`;
-    if (!plan) return "";
+  function itinerary() {
     const head = plan.from && plan.to ? `<h2 class="tp-trip">${esc(plan.from.label)} <span aria-hidden="true">→</span> ${esc(plan.to.label)}</h2>` : "";
     const cards = plan.options.length ? plan.options.map(card).join("") : `<div class="tp-empty"><strong>No way found.</strong></div>`;
     const notes = plan.notes.length ? `<ul class="tp-notes tp-plan-notes">${plan.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
     return `${head}<div class="tp-cards">${cards}</div>${notes}${plan.coverage ? `<p class="tp-coverage">${esc(plan.coverage)}</p>` : ""}${plan.transportNote ? `<p class="tp-coverage">${esc(plan.transportNote)}</p>` : ""}`;
   }
+  function output() {
+    if (!to) return `<div class="tp-empty"><strong>Pick where you want to go.</strong><p>Choose a flight point or a zone on the left. The planner compares going on foot, flying, boats and zeppelins and your Hearthstone, with the time and the price of each.</p></div>`;
+    if (tripRequest) return `<div class="tp-empty"><p>Working out the trip…</p></div>`;
+    if (planError) return `<div class="tp-empty"><strong>The trip could not be planned.</strong><p>${esc(planError)}</p></div>`;
+    if (!plan) return "";
+    if (!discovery()) return itinerary();
+    const options = new Set(plan.options.map(option => option.kind === "ride" ? MODE[option.mode] : KIND[option.kind]));
+    // List modes in a fixed order so the hint cannot reveal the timing-based ranking.
+    const modes = TRAVEL_HINTS.filter(mode => options.has(mode));
+    const open = revealed === plan;
+    const button = modes.length ? "itinerary" : "planning details";
+    return `<div class="tp-empty">${modes.length ? `<strong>Possible travel modes</strong><p>${esc(modes.join(", "))}</p>` : "<strong>No travel option found.</strong>"}
+      <button type="button" data-tp-reveal aria-expanded="${open}" aria-controls="travel-itinerary">${open ? "Hide" : "Reveal"} ${button}</button></div>
+      <div id="travel-itinerary"${open ? ' class="tp-out"' : " hidden"}>${open ? itinerary() : ""}</div>`;
+  }
   function body() {
+    if (selectionPending()) return `<div class="tp-empty"><p>Switching characters…</p></div>`;
     if (error) return `<div class="tp-empty"><p>${esc(error)}</p></div>`;
     if (!view) return `<div class="tp-empty"><p>Reading the flight map…</p></div>`;
     if (!view.available) return `<div class="tp-empty"><strong>The travel planner is off for this game patch.</strong><p>${esc(view.reason || "")}</p></div>`;
@@ -105,42 +145,75 @@ window.TravelPlannerView = (() => {
     <p class="tp-source">${esc(view.attribution)} ${view.counts.nodes} flight points and ${view.counts.edges} connections seen by players; ${view.counts.timedEdges} connections have a recorded flight time. ${view.note ? esc(view.note) : ""}</p>`;
   }
   function page() {
+    syncOwner();
     return `<section class="travel-page" data-travel>${PageHero.render({ art: "adventure", eyebrow: "Adventure · Travel", title: "Travel planner", subtitle: "On foot, by flight, by boat or zeppelin, or by Hearthstone: the time and the price of each, fastest first." })}
       <div data-travel-body>${body()}</div></section>`;
   }
   const paint = (selector, html) => { const n = document.querySelector(selector); if (n) n.innerHTML = html; };
   async function run() {
-    if (!to) return;
-    planning = true; planError = ""; plan = null; paint("[data-tp-out]", output());
-    const asked = `${from}|${to}`;
-    try { const r = await api.travelPlan({ from, to }); if (asked === `${from}|${to}`) plan = r; }
-    catch (e) { if (asked === `${from}|${to}`) planError = e.message || "The planner is unavailable."; }
-    planning = false;
+    if (!to || !view?.available || scope === null || owner() !== scope) return;
+    resetTrip();
+    const request = tripRequest = { scope, from, to };
+    const current = () => tripRequest === request && owner() === request.scope;
+    paint("[data-tp-out]", output());
+    try {
+      const result = await api.travelPlan({ from: request.from, to: request.to });
+      if (!current()) return;
+      plan = result;
+    } catch (e) {
+      if (!current()) return;
+      planError = e.message || "The planner is unavailable.";
+    }
+    tripRequest = null;
     paint("[data-tp-out]", output());
   }
   async function load() {
-    if (loading) return; loading = true;
+    if (placeRequest || scope === null) return;
+    const request = placeRequest = { scope };
+    const current = () => placeRequest === request && owner() === request.scope;
     try {
-      view = await api.travelPlaces(); error = "";
-      if (view.available && from === "saved" && !view.character?.hasPosition) from = view.places.find((p) => p.kind === "flight")?.id || "saved";
-      if (to && !view.places?.some((p) => p.id === to)) { to = null; plan = null; }
-    } catch (e) { error = e.message || "The travel planner is unavailable."; }
-    loading = false;
+      const result = await api.travelPlaces();
+      if (!current()) return;
+      view = result;
+      if (view.available) {
+        if (from !== "saved" && !view.places.some(p => p.id === from)) from = "saved";
+        if (from === "saved" && !view.character?.hasPosition) from = view.places.find(p => p.kind === "flight")?.id || "saved";
+        if (to && !view.places.some(p => p.id === to)) to = null;
+      }
+    } catch (e) {
+      if (!current()) return;
+      error = e.message || "The travel planner is unavailable.";
+    }
+    placeRequest = null;
     const root = document.querySelector("[data-travel]");
     if (root) { root.outerHTML = page(); mountedFor = null; mounted(); }
   }
   function mounted() {
     const root = document.querySelector("[data-travel]");
-    if (!root || mountedFor === root) return;
+    if (!root) { mountedFor = revealed = null; return; }
+    if (mountedFor === root) return;
     mountedFor = root;
     root.addEventListener("input", (e) => { if (e.target.matches("[data-tp-search]")) { query = e.target.value; paint("[data-tp-list]", results()); } });
     root.addEventListener("change", (e) => { if (e.target.matches("[data-tp-from]")) { from = e.target.value; run(); } });
     root.addEventListener("click", (e) => {
+      if (e.target.closest("[data-tp-reveal]")) {
+        if (!plan || !discovery() || owner() !== scope) return;
+        revealed = revealed === plan ? null : plan;
+        paint("[data-tp-out]", output());
+        root.querySelector("[data-tp-reveal]")?.focus({ preventScroll: true });
+        return;
+      }
       const b = e.target.closest("[data-tp-to]");
       if (!b) return;
       to = b.dataset.tpTo; paint("[data-tp-list]", results()); run();
     });
-    if (!view && !loading) load();
+    if (!view && !error) void load();
+    if (view?.available && to && !plan && !tripRequest && !planError) void run();
   }
-  return { page, mounted, invalidate: () => { view = null; plan = null; }, _format: { time, rough } };
+  function invalidate() {
+    scope = undefined;
+    resetModel();
+    paint("[data-travel-body]", body());
+  }
+  return { page, mounted, invalidate, init: ({ profile, selectionPending: pending }) => { selected = profile; selectionPending = pending; }, _format: { time, rough } };
 })();

@@ -15,6 +15,7 @@ window.WorldMapView = (() => {
   // The busy reference layers stay off until asked for, so the default map is not cluttered.
   const OFF_BY_DEFAULT = new Set(["npc", "otherFaction", "nodes", "chest", "mailbox", "c-npc", "c-object"]);
   const COMMUNITY_LAYERS = ["c-herb", "c-ore", "c-chest", "c-object", "c-npc", "c-vendor"];
+  const QUEST_LAYERS = new Set(LAYER_GROUPS.Questing.map(([kind]) => kind));
   // Community spots your character's skill cannot gather yet are hidden when this is on.
   let onlyGatherable = false;
   // "Seen in the last N days": 0 shows every community spot. Spots whose pack row carries no day always show.
@@ -35,6 +36,14 @@ window.WorldMapView = (() => {
   };
   let canvas, ctx, parchment, results = null, loading = false, lastLive = null, dragging = null, mountedFor = null, error = "";
   let characterEpoch = 0;
+  let questReveal = null;
+  const discoveryEnabled = () => window.CommandCenter?.discoveryEnabled(profile()?.id);
+  const questTarget = (point, goal) => QUEST_LAYERS.has(point?.kind) || ["turnin", "objective"].includes(point?.kind) ||
+    Boolean(point?.scopedQuest || point?.objectivePoint || point?.questId || goal?.questId);
+  const questDetailsHidden = () => discoveryEnabled() &&
+    (characterSelectionPending() || !questReveal || questReveal.profileId !== profile()?.id || questReveal.mapId !== model?.mapId);
+  const visibleQuestTarget = (point, hidden = questDetailsHidden()) => !hidden || !questTarget(point, focused?.pin === point ? focused.goal : null) ||
+    (focused?.pin === point && focused.direct && focused.profileId === profile()?.id && !characterSelectionPending());
   // 1.5 (J19): the route to a dialed-in target flows toward it and the target pulses; footprints
   // mark your trail. Still pictures for players who ask their system for less motion.
   let flow = 0, anim = null, lastFrame = 0;
@@ -91,20 +100,25 @@ window.WorldMapView = (() => {
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
   const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination, step.evidence, step.detail]) : null;
-  function nextActionMarkup(step) {
+  function nextActionMarkup(step, hideQuestDetails = false) {
     if (!step) return "";
     const where = step.where;
     const freshness = step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
+    const button = where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : "";
+    if (hideQuestDetails && questTarget(step)) {
+      return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p>${where ? button : goalEvidence(step.evidence === "missing-location" ? step.evidence : null)}</div>`;
+    }
     const place = where && esc(where.mapName || `Map ${where.mapId}`);
     const point = where && step.kind !== "turnin" ? `${pct(where.x)}, ${pct(where.y)}` : null;
-    return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : ""}</div>`;
+    return `<div class="wm-guide"><h3>Do this next</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
   }
 
   function paintQuestLoop() {
     const box = document.querySelector("[data-wm-quest-loop]");
     if (!box) return;
     const loop = shownQuestLoop();
-    const markup = nextActionMarkup(shownNextAction()) + (loop ? questLoopMarkup(loop) : "");
+    const hidden = questDetailsHidden();
+    const markup = nextActionMarkup(shownNextAction(), hidden) + (loop && !hidden ? questLoopMarkup(loop) : "");
     box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
     const active = box.contains(document.activeElement) && document.activeElement;
@@ -150,6 +164,7 @@ window.WorldMapView = (() => {
         </div>
         <aside class="wm-side" aria-label="Map details and layers">
           <section class="wm-card" data-wm-card tabindex="-1" aria-label="Map selection"></section>
+          <div class="wm-card" data-wm-discovery hidden><button type="button" data-wm-act="quest-spoilers" aria-pressed="false">Reveal quest locations on this map</button></div>
           <section class="wm-quest-loop" data-wm-quest-loop aria-label="Next action and nearby quest loop" hidden></section>
           <section class="wm-results" data-wm-results tabindex="-1" aria-label="Map search results" hidden></section>
           <div class="wm-legend" data-wm-legend>${layerControls()}</div>
@@ -317,7 +332,10 @@ window.WorldMapView = (() => {
     const here = ["herb", "ore", "chest"].filter((k) => t[k]).map((k) => `<span class="wm-heat-chip wm-heat-${k}"><i aria-hidden="true"></i>${esc(words(t[k], k))}</span>`).join("");
     box.innerHTML = `<h3>Your gathering heat</h3><p class="wm-heat-here">${here || "Nothing remembered on this map yet."}</p><ol>${zones.slice(0, 8).map((z) => `<li><button type="button" data-wm-heat-zone="${z.mapId}" ${z.mapId === model.mapId ? 'aria-current="true"' : ""}><strong>${esc(z.mapName)}</strong><span class="wm-heat-bars">${["herb", "ore", "chest"].filter((k) => z[k]).map((k) => `<span class="wm-heat-chip wm-heat-${k}"><i aria-hidden="true"></i>${z[k]}</span>`).join("")}</span></button></li>`).join("")}</ol><small>Spots you gathered or opened chests, remembered by the addon (up to 500). Past spots, not live nodes. In game: /bf nodes.</small>`;
   }
-  function visibleAreas() { return layers["objective-area"] === false ? [] : (model?.areas || []); }
+  function visibleAreas() {
+    if (layers["objective-area"] === false) return [];
+    return questDetailsHidden() ? (model?.areas || []).filter(point => visibleQuestTarget(point, true)) : (model?.areas || []);
+  }
   // Map-fraction radius as screen ellipse radii (zone maps are wider than tall).
   const areaRadii = (a) => [a.radius * canvas.width * view.zoom, a.radius * canvas.height * view.zoom];
   const areaText = (a) => { const t = a.target ? `${a.target}${a.levels ? ` ${a.levels}` : ""}` : a.label; return t.length > 34 ? t.slice(0, 33) + "…" : t; };
@@ -393,7 +411,9 @@ window.WorldMapView = (() => {
   // ---------- drawing ----------
   // The Community finds switch hides every community pin, including NPCs the bundled data lacks.
   function visiblePins() {
+    const hidden = questDetailsHidden();
     return (model?.pins || []).filter((p) => {
+      if (hidden && !visibleQuestTarget(p, true)) return false;
       if (p.kind === "town") return true;
       if (p.community) return layers[p.layer] !== false && !(onlyGatherable && p.gatherable === false) && !tooOld(p);
       return layers[p.kind] !== false && (!p.reference || layers.nodes) && (!p.otherFaction || layers.otherFaction);
@@ -405,11 +425,12 @@ window.WorldMapView = (() => {
     ctx.clearRect(0, 0, w, h);
     const [ox, oy] = toScreen(0, 0), [ex, ey] = toScreen(1, 1);
     const art = arts.get(model?.mapId)?.bitmap;
+    const questHidden = questDetailsHidden();
     if (art) { ctx.fillStyle = "#1a1008"; ctx.fillRect(0, 0, w, h); ctx.imageSmoothingQuality = "high"; ctx.drawImage(art, ox, oy, ex - ox, ey - oy); }
     else ctx.drawImage(parchment, ox, oy, ex - ox, ey - oy);
     // Ink washes where the world is known: a soft sense of settlements and roads (parchment only).
     ctx.save(); ctx.globalCompositeOperation = "multiply"; if (art) ctx.globalAlpha = 0;
-    for (const p of model?.pins || []) { const [sx, sy] = toScreen(p.x, p.y); const r = 26 * Math.max(1, view.zoom * 0.7); const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, "rgba(120,90,50,0.10)"); g.addColorStop(1, "rgba(120,90,50,0)"); ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
+    for (const p of model?.pins || []) { if (!visibleQuestTarget(p, questHidden)) continue; const [sx, sy] = toScreen(p.x, p.y); const r = 26 * Math.max(1, view.zoom * 0.7); const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, "rgba(120,90,50,0.10)"); g.addColorStop(1, "rgba(120,90,50,0)"); ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, 2 * r, 2 * r); }
     ctx.restore();
     // Places you have travelled with the live link on: your own roads.
     const savedHistory = atlas?.points(atlasProfile(), model?.mapId) || [];
@@ -464,8 +485,8 @@ window.WorldMapView = (() => {
       ctx.beginPath(); ctx.moveTo(sx, ty + 11); ctx.lineTo(sx, sy - 6); ctx.strokeStyle = "#6b4a1c"; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 5, sy); ctx.closePath(); ctx.fillStyle = "#7a1f14"; ctx.fill();
     }
-    if (focused && focused.pin.mapId === model?.mapId) drawFocus(focused);
-    if (selected && selected.kind !== "objective-area") { const [sx, sy] = toScreen(selected.x, selected.y); ctx.beginPath(); ctx.arc(sx, sy, 18, 0, 7); ctx.strokeStyle = "#fff6d0"; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = "#a0701a"; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (focused && focused.pin.mapId === model?.mapId && visibleQuestTarget(focused.pin, questHidden)) drawFocus(focused);
+    if (selected && selected.kind !== "objective-area" && visibleQuestTarget(selected, questHidden)) { const [sx, sy] = toScreen(selected.x, selected.y); ctx.beginPath(); ctx.arc(sx, sy, 18, 0, 7); ctx.strokeStyle = "#fff6d0"; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = "#a0701a"; ctx.lineWidth = 1.5; ctx.stroke(); }
     if (layers.journey !== false && journey && journey.mapId === model?.mapId) drawJourney(journey);
     drawQuestLoop();
     // Player: saved marker, live trail, live arrow.
@@ -485,6 +506,7 @@ window.WorldMapView = (() => {
   }
   // Offset overlapping badges so two quests for one NPC still have separate visible stops.
   function questLoopMarkers(loop) {
+    if (questDetailsHidden()) return [];
     const markers = [];
     loop?.stops.forEach((stop, index) => {
       const [x, y] = toScreen(stop.where.x, stop.where.y);
@@ -727,13 +749,16 @@ window.WorldMapView = (() => {
   }
   function legend() {
     const box = document.querySelector("[data-wm-legend]"); if (!box) return;
+    const hidden = questDetailsHidden();
     // Live trail refreshes update counts without replacing a focused checkbox.
     for (const input of box.querySelectorAll("[data-wm-layer]")) {
       const k = input.dataset.wmLayer, row = input.parentElement;
       const count = k === "journey" ? (journey?.mapId === model?.mapId ? journey?.points?.length || 0 : 0) : model?.counts?.[k] || 0;
       if (k === "otherFaction") row.hidden = !count;
+      if (QUEST_LAYERS.has(k)) input.disabled = hidden;
       const badge = row.querySelector("small");
-      if (badge.textContent !== String(count)) badge.textContent = count;
+      const label = hidden && QUEST_LAYERS.has(k) ? "–" : String(count);
+      if (badge.textContent !== label) badge.textContent = label;
     }
     paintIcons(box);
   }
@@ -804,11 +829,12 @@ window.WorldMapView = (() => {
   function npcSections(d) {
     if (!d) return "";
     const parts = [];
+    const showQuests = !questDetailsHidden();
     const side = d.sides?.length ? `<span class="wm-faction wm-f-${d.otherFaction ? "other" : "ok"}">${esc(d.sides.join(" & "))}${d.otherFaction ? " · not your faction" : ""}</span>` : "";
     parts.push(`<p class="wm-roles">${esc(d.roles.join(" · ") || "NPC")} ${side}</p>`);
     if (d.flight) parts.push(`<p class="wm-note">Flight master for <strong>${esc(d.flight.town)}</strong>. Talk to them to learn this flight path.</p>`);
-    if (d.questsGiven.length) parts.push(`<section class="wm-sec"><h4>Quests given (${d.questsGiven.length})</h4>${questRows(d.questsGiven)}</section>`);
-    if (d.questsTurnedIn.length) parts.push(`<section class="wm-sec"><h4>Quests handed in here (${d.questsTurnedIn.length})</h4>${questRows(d.questsTurnedIn, "Hand in here")}</section>`);
+    if (showQuests && d.questsGiven.length) parts.push(`<section class="wm-sec"><h4>Quests given (${d.questsGiven.length})</h4>${questRows(d.questsGiven)}</section>`);
+    if (showQuests && d.questsTurnedIn.length) parts.push(`<section class="wm-sec"><h4>Quests handed in here (${d.questsTurnedIn.length})</h4>${questRows(d.questsTurnedIn, "Hand in here")}</section>`);
     if (d.trainer) {
       const sv = d.trainer.services;
       if (d.trainer.kind === "class-trainer" && d.trainer.forYou === false) {
@@ -825,7 +851,10 @@ window.WorldMapView = (() => {
     if (elsewhere.length) parts.push(`<p class="wm-note">Also seen in ${elsewhere.map((p) => `${esc(p.mapName)} ${pct(p.x)}, ${pct(p.y)}`).join("; ")}.</p>`);
     if (d.communityRecipes?.length) parts.push(`<section class="wm-sec"><h4>Recipes · community (${d.communityRecipes.length})</h4><ul class="wm-items">${d.communityRecipes.map((r) => r.itemId ? `<li data-card-item="${r.itemId}">Recipe item #${r.itemId}</li>` : `<li>${r.source === "trainer" ? "Teaches" : "Sells"} spell #${r.spellId}</li>`).join("")}</ul></section>`);
     if (d.communityNotes?.length) parts.push(`<p class="wm-note wm-community-note">${d.communityNotes.map(esc).join("<br>")}</p>`);
-    if (!d.questsGiven.length && !d.questsTurnedIn.length && !d.trainer && !d.vendor && !d.flight && !d.communityRecipes?.length) parts.push(`<p class="wm-note">No quests, training or wares are recorded for this NPC yet.</p>`);
+    if (!d.trainer && !d.vendor && !d.flight && !d.communityRecipes?.length) {
+      if (!showQuests) parts.push('<p class="wm-note">No training or wares are recorded for this NPC yet.</p>');
+      else if (!d.questsGiven.length && !d.questsTurnedIn.length) parts.push('<p class="wm-note">No quests, training or wares are recorded for this NPC yet.</p>');
+    }
     return parts.join("");
   }
   // A community spot: who reported it and what it gave them (names fill in from the game install).
@@ -875,7 +904,7 @@ window.WorldMapView = (() => {
   }
   function card() {
     const box = document.querySelector("[data-wm-card]"); if (!box) return;
-    if (!selected) { box.innerHTML = `<div class="wm-card-empty"><h3>Map selection</h3>Pick a pin or a place from the lists to see its details and coordinates. Use <em>Find</em> to search every zone.</div>`; return; }
+    if (!selected || !visibleQuestTarget(selected)) { box.innerHTML = `<div class="wm-card-empty"><h3>Map selection</h3>Pick a pin or a place from the lists to see its details and coordinates. Use <em>Find</em> to search every zone.</div>`; return; }
     const p = selected;
     if (p.scopedQuest && !routeOwner(p)) { clearRoutePin(); card(); return; }
     if (p.scopedQuest) {
@@ -931,7 +960,7 @@ window.WorldMapView = (() => {
   // Elite and boss-level objective creatures on this map, as plain warnings.
   function campsList() {
     const box = document.querySelector("[data-wm-camps]"); if (!box) return;
-    const camps = layers["objective-area"] === false ? [] : model?.camps || [];
+    const camps = layers["objective-area"] === false || questDetailsHidden() ? [] : model?.camps || [];
     box.hidden = !camps.length;
     box.innerHTML = camps.length ? `<h3>Dangerous here</h3><ul>${camps.map((c, i) => `<li><button type="button" data-wm-camp="${i}">${'<span class="wm-camp-mark" aria-hidden="true">☠</span>'}<span><strong>${esc(c.name)}${c.levels ? ` · ${esc(c.levels)}` : ""}</strong><small>${esc(c.warning || "")}</small><small>For: ${esc(c.quests.map((q) => q.title).join(", "))}</small></span></button></li>`).join("")}</ul>` : "";
   }
@@ -942,7 +971,7 @@ window.WorldMapView = (() => {
     return { zoom: Math.max(1.6, Math.min(4, 0.15 / Math.max(a.radius, 0.02))), cx: a.x, cy: a.y };
   }
   function dialArea(a) {
-    if (!a) return;
+    if (!a || !visibleQuestTarget(a)) return;
     focused = { pin: a, goal: { title: `Objective: ${a.questTitle}`, questId: a.questId, steps: [a.label, ...(a.warning ? [a.warning] : []), "Your quest log shows how many you still need."] } };
     selected = a;
     view = frameArea(a, model?.player);
@@ -967,7 +996,8 @@ window.WorldMapView = (() => {
     const box = document.querySelector("[data-wm-results]"); if (!box) return;
     box.hidden = !results;
     if (!results) { box.innerHTML = ""; return; }
-    box.innerHTML = `<h3>Found ${results.results.length} for “${esc(results.query)}”</h3>` + (results.results.length ? `<ol>${results.results.map((r, i) => `<li><button type="button" data-wm-result="${i}">${ico(r.kind, r.gather ? `data-gather="${esc(r.gather)}"` : "")}<span><strong${r.npcId ? ` data-card-npc="${esc(r.npcId)}"` : ""}>${esc(r.label)}</strong><small>${esc(r.sub || "")}${r.sub ? " · " : ""}${esc(r.mapName)} ${pct(r.x)}, ${pct(r.y)}</small></span></button></li>`).join("")}</ol>` : `<p>Nothing in the local reference matches. Coverage grows as you and others play.</p>`) + `<button type="button" class="subtle" data-wm-act="clear">Clear search</button>`;
+    const matches = results.results.map((row, index) => ({ row, index })).filter(({ row }) => visibleQuestTarget(row));
+    box.innerHTML = `<h3>Found ${matches.length} for “${esc(results.query)}”</h3>` + (matches.length ? `<ol>${matches.map(({ row: r, index }) => `<li><button type="button" data-wm-result="${index}">${ico(r.kind, r.gather ? `data-gather="${esc(r.gather)}"` : "")}<span><strong${r.npcId ? ` data-card-npc="${esc(r.npcId)}"` : ""}>${esc(r.label)}</strong><small>${esc(r.sub || "")}${r.sub ? " · " : ""}${esc(r.mapName)} ${pct(r.x)}, ${pct(r.y)}</small></span></button></li>`).join("")}</ol>` : `<p>Nothing in the local reference matches. Coverage grows as you and others play.</p>`) + `<button type="button" class="subtle" data-wm-act="clear">Clear search</button>`;
     paintIcons(box);
   }
   // Nearest useful places to your live (or saved) position.
@@ -985,7 +1015,14 @@ window.WorldMapView = (() => {
     box._near = near.map((n) => n.p);
     paintIcons(box);
   }
-  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); legend(); communityCard(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
+  function paintQuestVisibility() {
+    const control = document.querySelector("[data-wm-discovery]");
+    if (control) {
+      control.hidden = !discoveryEnabled() || !model || characterSelectionPending();
+      control.querySelector("button").setAttribute("aria-pressed", String(!questDetailsHidden()));
+    }
+  }
+  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
   // What the gathering loop and rare panels (world-finders.js) may ask of this page.
   const finderHooks = {
     mapId: () => model?.mapId ?? null, redraw: () => draw(),
@@ -1008,6 +1045,7 @@ window.WorldMapView = (() => {
     if (model?.mapId === id) { attrib(); draw(); }
   }
   function fitQuestLoop() {
+    if (questDetailsHidden()) return;
     const loop = shownQuestLoop();
     if (!loop) return;
     const points = loop.stops.map((stop) => stop.where);
@@ -1020,6 +1058,7 @@ window.WorldMapView = (() => {
     draw();
   }
   function showQuestStop(index, { automatic = false } = {}) {
+    if (questDetailsHidden()) return;
     const stop = shownQuestLoop()?.stops[index];
     if (!stop) return;
     const where = stop.where;
@@ -1087,7 +1126,7 @@ window.WorldMapView = (() => {
         return;
       }
       if (pendingFocus && wanted !== pendingFocus) return;
-      if (m.mapId !== model?.mapId || m.profileId !== model?.profileId) { selected = null; focused = null; stopReplay(); }
+      if (m.mapId !== model?.mapId || m.profileId !== model?.profileId) { questReveal = null; selected = null; focused = null; stopReplay(); }
       if (m.mapId !== model?.mapId) view = { zoom: 1, cx: 0.5, cy: 0.5 };
       model = m; mapId = m.mapId; error = "";
       if (pendingFocus && pendingFocus.mapId === m.mapId) {
@@ -1097,7 +1136,7 @@ window.WorldMapView = (() => {
           const near = (a) => Math.hypot(a.x - f.x, a.y - f.y);
           const area = (model.areas || []).filter((a) => a.questId === f.questId && (f.index == null || a.index === f.index)).sort((a, b) => near(a) - near(b))[0];
           if (area) {
-            pendingFocus = null; selected = area; focused = { pin: area, goal: f.goal || null };
+            pendingFocus = null; selected = area; focused = { pin: area, goal: f.goal || null, direct: true, profileId: m.profileId };
             view = frameArea(area, m.player);
           } else {
             pendingFocus = { ...f, kind: "quest-objective", objectivePoint: true };
@@ -1107,16 +1146,19 @@ window.WorldMapView = (() => {
       if (pendingFocus && pendingFocus.mapId === m.mapId) {
         // Prefer the real pin (an NPC from another page); otherwise mark the spot itself.
         const f = pendingFocus;
+        const quest = questTarget(f, f.goal);
+        const automatic = Boolean(f.fitLoop && !questDetailsHidden());
         const real = f.npcId && !f.advisorKey ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
         const pin = real || { id: "focus", kind: f.kind || (f.npcId ? "npc" : "instance"), npcId: f.npcId || undefined, label: f.label, sub: f.sub || null, mapId: m.mapId, x: f.x, y: f.y, source: f.source || (f.kind || f.npcId ? "From your advisor" : "Classic-era baseline (approximate entrance)"),
-          ...(f.objectivePoint ? { objectivePoint: true, questId: f.questId, source: "From your quest page" } : {}),
+          ...(quest ? { questId: f.questId || f.goal?.questId } : {}),
+          ...(f.objectivePoint ? { objectivePoint: true, source: "From your quest page" } : {}),
           ...(f.routeBuild ? { questId: f.questId, profileId: f.profileId, routeBuild: f.routeBuild, routeSource: f.routeSource } : {}),
           ...(f.advisorKey ? { advisorPin: true } : {}),
           ...(f.scopedQuest ? { scopedQuest: f.scopedQuest } : {}),
           ...(f.goal?.reference === "workshop-material" ? { workshopMaterial: true } : {}) };
         if (!real && !pin.workshopMaterial) model.pins.push(pin);
         selected = pin; pendingFocus = null;
-        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, questLoop: Boolean(f.fitLoop), ...(f.fitLoop ? { automatic: true } : {}) };
+        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
         revealRoute = Boolean(f.routeBuild);
         revealGoal = Boolean(f.revealGoal && f.goal);
         // Frame you and the target together when you're on this map, else zoom in on the target.
@@ -1302,12 +1344,12 @@ window.WorldMapView = (() => {
       const r = e.target.closest("[data-wm-result]");
       if (r) {
         const hit = results?.results[Number(r.dataset.wmResult)];
-        if (!hit) return;
+        if (!hit || !visibleQuestTarget(hit)) return;
         follow = false;
         const toggle = root.querySelector("[data-wm-follow]");
         if (toggle) toggle.checked = false;
         await load(hit.mapId);
-        if (!ownsMap() || model?.mapId !== hit.mapId) return;
+        if (!ownsMap() || model?.mapId !== hit.mapId || !visibleQuestTarget(hit)) return;
         selected = model.pins.find((p) => p.id === hit.id) || { ...hit };
         view = { zoom: 2.2, cx: hit.x, cy: hit.y }; card(); draw(); reveal("[data-wm-card]");
         return;
@@ -1323,6 +1365,20 @@ window.WorldMapView = (() => {
         return;
       }
       const act = e.target.closest("[data-wm-act]")?.dataset.wmAct; if (!act) return;
+      if (act === "quest-spoilers") {
+        const profileId = profile()?.id;
+        if (!discoveryEnabled() || characterSelectionPending() || !profileId || model?.profileId !== profileId) return;
+        if (questDetailsHidden()) questReveal = { profileId, mapId: model.mapId };
+        else {
+          questReveal = null;
+          if (questTarget(pendingFocus, pendingFocus?.goal)) pendingFocus = null;
+          pendingLoopFit = null;
+          clearQuestSelection();
+          tip.hidden = true;
+        }
+        paintAll();
+        return;
+      }
       if (act === "show-next-action") {
         focusNextAction(shownNextAction(), profile()?.id);
         return;
@@ -1348,13 +1404,13 @@ window.WorldMapView = (() => {
       if (act === "in" || act === "out") { view.zoom = Math.min(8, Math.max(1, view.zoom * (act === "in" ? 1.5 : 1 / 1.5))); if (view.zoom === 1) { view.cx = 0.5; view.cy = 0.5; } draw(); }
       if (act === "reset") { view = { zoom: 1, cx: 0.5, cy: 0.5 }; draw(); }
       if (act === "focus-area" && selected?.kind === "objective-area") dialArea(selected);
-      if (act === "unfocus") { if (selected?.routeBuild) clearRoutePin(); if (selected?.workshopMaterial) selected = null; focused = null; view = { zoom: 1, cx: 0.5, cy: 0.5 }; card(); draw(); }
+      if (act === "unfocus") { if (selected?.routeBuild) clearRoutePin(); if (selected?.workshopMaterial || (questDetailsHidden() && questTarget(selected, focused?.goal))) selected = null; focused = null; view = { zoom: 1, cx: 0.5, cy: 0.5 }; card(); draw(); }
       if (act === "me") { const me = model?.player?.live || model?.player?.saved; if (me) { view = { zoom: Math.max(view.zoom, 2.5), cx: me.x, cy: me.y }; draw(); } }
       if (act === "clear") { results = null; resultsList(); root.querySelector("[data-wm-search] input").focus(); }
       if (act === "radar") { try { await api.openRadar(); } catch {} }
       if (act === "replay") { await loadJourney(true); if (ownsMap()) startReplay("session", journey?.mapId === model?.mapId ? journey.points : null); }
       if (act === "share") { await loadJourney(true); if (ownsMap()) await sharePicture(); }
-      if (selected?.workshopMaterial && (act === "track" || act === "way")) return;
+      if ((selected?.workshopMaterial || (selected && !visibleQuestTarget(selected))) && (act === "track" || act === "way")) return;
       if (act === "track" && selected) { try { await api.setRadarTarget({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label, sub: selected.sub || null, kind: selected.kind }); await api.openRadar(); e.target.textContent = "Tracking on radar"; } catch (err) { e.target.textContent = err.message; } }
       if (act === "way" && selected) { try { const t = await api.copyWaypoint({ mapId: model.mapId, x: selected.x, y: selected.y, label: selected.label }); window.toast?.(t.message); e.target.textContent = "Copied — paste in WoW chat"; } catch (err) { e.target.textContent = err.message; } }
     });
@@ -1367,6 +1423,8 @@ window.WorldMapView = (() => {
     if (!root) {
       atlas?.breakTrail();
       stopReplay();
+      questReveal = null;
+      if (discoveryEnabled()) clearQuestSelection();
       if (pendingFocus?.goal?.reference === "workshop-material") pendingFocus = null;
       if (selected?.workshopMaterial) { selected = null; focused = null; }
       mountedFor = null;
@@ -1375,6 +1433,7 @@ window.WorldMapView = (() => {
       return;
     }
     if (mountedFor === root) return;
+    if (!mountedFor && discoveryEnabled()) clearQuestSelection();
     mountedFor = root; bind(); load();
     if (api.questLoop && !loopPoll) loopPoll = setInterval(refreshQuestLoop, 3000);
   }
@@ -1392,8 +1451,18 @@ window.WorldMapView = (() => {
     if (selected?.routeBuild) selected = null;
     if (focused?.pin?.routeBuild) focused = null;
   }
+  function clearQuestSelection() {
+    if (questTarget(selected, focused?.goal)) selected = null;
+    if (questTarget(focused?.pin, focused?.goal)) {
+      focused = null;
+      view = { zoom: 1, cx: 0.5, cy: 0.5 };
+    }
+    if (questTarget(hover)) hover = null;
+    if (model) model.pins = model.pins.filter(pin => !(pin.id === "focus" && questTarget(pin)));
+  }
   function retireRouteFocus() {
     characterEpoch++;
+    questReveal = null;
     atlas?.breakTrail();
     questLoop = null; nextAdvice = null; loopRequest = null; pendingLoopFit = null;
     model = null; selected = null; focused = null; pendingFocus = null;

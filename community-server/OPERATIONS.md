@@ -344,6 +344,8 @@ The deploy script does this by itself in the one case where it switches back on 
 health check after the restart fails): it notes the schema number before the restart and sets it
 back before starting the previous release.
 
+Schema 5 adds the `guild_expedition_ready` and `guild_expedition_recaps` tables and recap-retirement triggers. The standard deployment takes a pre-deploy backup and records the prior schema version. A rollback to schema 4 can leave the additive tables and triggers in place. The readiness reader only displays rows that match the current event revision and role sign-up version. The triggers retire recaps when a run is moved, cancelled, or replaced, including edits written by the older service.
+
 ### 9.2 The web server
 
 `deploy/htaccess-snippet.conf` now forwards three things to the service, HTTPS only: `/v1/`,

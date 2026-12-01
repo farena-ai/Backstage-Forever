@@ -30,6 +30,8 @@ window.AdventureCoach = (() => {
       p?.id,
       p?.source,
       p?.clientBuild,
+      p?.faction,
+      p?.location?.mapId,
       p?.quests,
       p?.readiness,
       preference(),
@@ -87,14 +89,37 @@ window.AdventureCoach = (() => {
     "materials-needed": { art: "art/pins/herb.png", label: "Open Professions", nav: "preparation", extra: '<button type="button" data-nav="world-map">Find herbs and ore on the map</button>' },
   };
   const kindOf = (kind) => KIND[kind] || { art: "art/steps/quest.png", label: "Open Quests", nav: "quest-guide" };
+  function comparisonCard(comparison, discovery) {
+    if (!comparison) return "";
+    const { quest, profession } = comparison;
+    const phase = quest.phase === "turn-in" ? "Your saved quest log shows this quest ready to turn in." : "Your saved quest log has unfinished objectives.";
+    const map = {
+      "same-map": "The saved quest target is on your last saved map.",
+      "other-map": "The saved quest target is on a different map from your last saved position.",
+      unknown: "The save does not establish a map comparison for this quest.",
+    }[quest.mapRelation];
+    const trip = quest.route;
+    const travel = trip
+      ? `Reviewed travel from ${trip.origin} to ${trip.destination} · ${trip.options.join(" or ")}. Confirm access and the remaining leg in game. Travel time is unknown.`
+      : "Route and travel time are unconfirmed.";
+    return `<section data-coach-comparison aria-labelledby="coach-comparison-title"><h3 id="coach-comparison-title">What if I quest or work on a profession?</h3>
+      <div class="coach-alternatives"><div class="bf-row"><div><h4>${esc(quest.title)}</h4><p>${esc(phase)}</p>${discovery ? "" : `<p>${esc(map)} ${esc(travel)}</p>`}</div></div>
+        <div class="bf-row"><div><h4>${esc(profession.title)}</h4><p>${esc(profession.reason)}</p><p>${esc(profession.detail)}</p><small>${esc(profession.evidence)}${profession.observedAt ? ` · ${esc(CommandCenter.savedTime(profession.observedAt))}` : ""}</small></div></div></div>
+    </section>`;
+  }
   function content() {
     const primary = model?.recommendation,
       alternatives = model?.alternatives || [];
     if (!primary)
       return `<div class="coach-empty bf-row"><img class="coach-crest" src="art/steps/quest.png" alt="" width="52" height="52"><div><h3>${loading ? "Reading your saved trail…" : error ? "Your coaching could not be read." : "Your next step appears after your first save."}</h3><p>${esc(error || "Log in with the addon on and type /reload once (or log out). Quests you carry and professions you open in game then turn into advice here.")}</p><div class="bf-actions">${error ? "<button data-coach-retry>Try again</button>" : '<button data-coach-action data-nav="game">Open Game connection</button>'}</div></div></div>`;
     const k = kindOf(primary.kind);
+    const discovery = host.discoveryEnabled?.();
+    const hideQuestDetails = card => discovery && card.kind === "quest";
+    const reason = card => hideQuestDetails(card)
+      ? card.questStep?.kind === "turn-in" ? "Ready to turn in according to your saved quest log." : "Your saved quest log has unfinished objectives."
+      : card.reason;
     const action = k.director ? `<button data-coach-action data-coach-director>${k.label}</button>` : `<button data-coach-action data-nav="${k.nav}">${k.label}</button>`;
-    return `<div class="coach-path"><article class="bf-row first" data-coach-primary data-coach-kind="${esc(primary.kind)}"><img class="coach-crest" src="${k.art}" alt="" width="52" height="52"><div><span class="eyebrow">Your next step</span><h3>${esc(primary.title)}</h3><p class="coach-reason">${esc(primary.reason)}</p>${primary.detail ? `<p class="coach-detail">${esc(primary.detail)}</p>` : ""}<div class="bf-actions">${action}${k.extra || ""}</div></div></article>${alternatives.length ? `<div class="coach-alternatives" aria-label="Other useful paths">${alternatives.map((a) => `<div class="bf-row"><img class="coach-crest" src="${kindOf(a.kind).art}" alt="" width="40" height="40"><div><span class="eyebrow">Also worth doing</span><h3>${esc(a.title)}</h3><p>${esc(a.reason)}</p></div></div>`).join("")}</div>` : ""}</div>`;
+    return `<div class="coach-path"><article class="bf-row first" data-coach-primary data-coach-kind="${esc(primary.kind)}"><img class="coach-crest" src="${k.art}" alt="" width="52" height="52"><div><span class="eyebrow">Your next step</span><h3>${esc(primary.title)}</h3><p class="coach-reason">${esc(reason(primary))}</p>${primary.detail && !hideQuestDetails(primary) ? `<p class="coach-detail">${esc(primary.detail)}</p>` : ""}<div class="bf-actions">${action}${k.extra || ""}</div></div></article>${alternatives.length ? `<div class="coach-alternatives" aria-label="Other useful paths">${alternatives.map((a) => `<div class="bf-row"><img class="coach-crest" src="${kindOf(a.kind).art}" alt="" width="40" height="40"><div><span class="eyebrow">Also worth doing</span><h3>${esc(a.title)}</h3><p>${esc(reason(a))}</p></div></div>`).join("")}</div>` : ""}${comparisonCard(model.comparison, discovery)}</div>`;
   }
   const savedLine = () => (model?.source?.updatedAt ? "From your save · " + CommandCenter.savedTime(model.source.updatedAt) : "No save read yet") + (model?.freshness?.status === "stale" ? " · older than 15 minutes" : "");
   function render() {
@@ -155,7 +180,7 @@ window.AdventureCoach = (() => {
         PlayerNavigation.reveal(host.root, "coach-quest-plan");
         const node = host.root.querySelector("[data-director]");
         node?.scrollIntoView({ block: "start" });
-        node?.querySelector("summary")?.focus({ preventScroll: true });
+        (node?.querySelector("summary") || node?.closest("details")?.querySelector("summary"))?.focus({ preventScroll: true });
       }
     });
   }

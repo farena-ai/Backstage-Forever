@@ -194,6 +194,7 @@ window.GuildView = (() => {
       if (article.bfSummary === html) continue;
       article.bfSummary = html;
       article.querySelector("[data-lg-summary-row]")?.remove();
+      article.querySelector("[data-lg-expedition]")?.remove();
       if (html) article.insertAdjacentHTML("beforeend", html);
     }
     const line = document.querySelector("[data-guild-honest-live]");

@@ -3,12 +3,14 @@ window.Director = (() => {
   let host,guard,generation=0,pending=false,error="",painting=false,view=null,focusRevision=0;
   const active=()=>host?.active();
   const esc=value=>host.esc(value);
+  const discoveryEnabled=()=>host.discoveryEnabled?.() === true;
+  const renderContext=()=>JSON.stringify([host.profileId()??null,generation,discoveryEnabled()]);
   const controls=()=>[...host.root.querySelectorAll('[data-director] summary[data-interaction-key],[data-director] [data-plan-option],[data-director] [data-director-start],[data-director] [data-nav]')];
   const controlKey=n=>n?.dataset.interactionKey?"summary:"+n.dataset.interactionKey:n?.dataset.planOption?"option:"+n.dataset.planOption:n?.dataset.directorControl?"action:"+n.dataset.directorControl:n?.dataset.nav?"nav:"+n.dataset.nav:null;
   function beginRender(){
     const node=host.root.querySelector("[data-director]");
     view=null;
-    if(active()&&node?.dataset.directorContext===JSON.stringify([host.profileId()??null,generation])){
+    if(active()&&node?.dataset.directorContext===renderContext()){
       const nodes=controls(),focused=nodes.find(n=>n===document.activeElement);
       view={generation,profileId:host.profileId(),revision:focusRevision,key:controlKey(focused),disclosures:new Map(nodes.filter(n=>n.tagName==="SUMMARY").map(n=>[controlKey(n),n.parentElement.open]))};
     }
@@ -108,10 +110,16 @@ window.Director = (() => {
       facts.push(`<li>Reference reports ${esc(record.sides.join(" / "))}${esc(faction)}</li>`);
     }
     const required = knowledge?.prerequisites?.find(fact => fact.kind === "needs")?.quests ?? [];
-    for (const quest of required) {
+    const prerequisites = required.map(quest => {
       const completion = quest.done === true ? "completed in saved history" : quest.done === false ? "completion absent from saved history" : "completion unknown";
-      facts.push(`<li>Reported prerequisite ${esc(quest.title)} · ${completion}</li>`);
+      return `<li>Reported prerequisite ${esc(quest.title)} · ${completion}</li>`;
+    });
+    if (discoveryEnabled() && prerequisites.length) {
+      const eligibility = facts.length ? `<ul>${facts.join("")}</ul>` : "<p>Reference eligibility is unknown.</p>";
+      const identity = required.map(quest => [quest.title, quest.done]);
+      return `${eligibility}<details>${summary("Reveal prerequisites", choice.questId, "what-if-prerequisites", identity)}<ul>${prerequisites.join("")}</ul></details>`;
     }
+    facts.push(...prerequisites);
     return facts.length ? `<ul>${facts.join("")}</ul>` : "<p>Reference eligibility and prerequisites are unknown.</p>";
   }
   function whatIf(model) {
@@ -134,7 +142,7 @@ window.Director = (() => {
     const empty = `<div class="director-empty"><p>${esc(model?.headline || "Open a character or connect a saved game snapshot to see your next quest choices.")}</p><p>${live ? "" : "Quest choices come from your saved quest log. "}You can still write your own checklist in Plans.</p><button data-nav="company">Plan it yourself in Plans →</button></div>${session}`;
     const choices = primary ? `<div class="director-choices"><div class="director-main">${choiceCard(primary,true,0,model.character)}${session}</div><div class="director-alternatives">${(model.alternatives||[]).map((c,i)=>choiceCard(c,false,i,model.character)).join("")}</div></div>${whatIf(model)}` : empty;
     const freshness = model?.freshness?.message || (live ? "Quest status comes from the live log. Targets use saved or qualified public evidence." : "Desktop choices reflect your last saved game snapshot.");
-    return `<section class="director" data-director data-director-context="${esc(JSON.stringify([host.profileId()??null,generation]))}" aria-label="Adventure Director"><header class="director-heading"><div><span class="eyebrow">Quest session</span><h2>${title}</h2></div><span class="director-compass" aria-hidden="true">✧</span></header>${choices}${error?`<div class="director-error" role="alert"><p>${esc(error)}</p><button data-director-start data-director-control="retry">Retry quest session</button></div>`:""}${model?.preparation?`<p class="director-preparation">◈ ${esc(model.preparation.message)}</p>`:""}${model?.privateGoals?.length?`<details class="director-private">${summary(`${model.privateGoals.length} private ${model.privateGoals.length===1?"goal":"goals"} · only on this computer`,"private-goals")}<ul>${model.privateGoals.map(g=>`<li>${esc(g.text)}</li>`).join("")}</ul><p>These previews are never added to Explain my plan or tracked quest steps.</p></details>`:""}<p class="director-footnote">${esc(freshness)} You choose every action. Session length limits how many choices are tracked.</p></section>`;
+    return `<section class="director" data-director data-director-context="${esc(renderContext())}" aria-label="Adventure Director"><header class="director-heading"><div><span class="eyebrow">Quest session</span><h2>${title}</h2></div><span class="director-compass" aria-hidden="true">✧</span></header>${choices}${error?`<div class="director-error" role="alert"><p>${esc(error)}</p><button data-director-start data-director-control="retry">Retry quest session</button></div>`:""}${model?.preparation?`<p class="director-preparation">◈ ${esc(model.preparation.message)}</p>`:""}${model?.privateGoals?.length?`<details class="director-private">${summary(`${model.privateGoals.length} private ${model.privateGoals.length===1?"goal":"goals"} · only on this computer`,"private-goals")}<ul>${model.privateGoals.map(g=>`<li>${esc(g.text)}</li>`).join("")}</ul><p>These previews are never added to Explain my plan or tracked quest steps.</p></details>`:""}<p class="director-footnote">${esc(freshness)} You choose every action. Session length limits how many choices are tracked.</p></section>`;
   }
   async function start() {
     if(pending||!active()||!host.model()?.session?.available)return;

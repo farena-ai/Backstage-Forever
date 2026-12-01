@@ -14,6 +14,7 @@ const { defaultState } = require("../src/core/validation.cjs");
   try {
     const savedAt = new Date(Date.now() - 20 * 60000).toISOString();
     const initial = { ...defaultState(), onboarded: true, activeProfileId: "Alpha", profiles: [{ id: "Alpha", name: "Alpha", className: "Warrior", realm: "Synthetic", level: 12, race: "Orc", faction: "Horde", goals: [], notes: "PRIVATE_NOTE_CANARY", source: { kind: "wow-addon", id: "synthetic-alpha", updatedAt: savedAt }, location: { zone: "Orgrimmar", mapId: 1454, x: 0.5, y: 0.6 } }], provider: { id: "ollama", model: "fixture", endpoint: "http://127.0.0.1:11434" } };
+    initial.profiles[0].quests = [{ id: 93739, title: "Exploring the Horde", complete: false, objectives: [] }];
     await fs.writeFile(path.join(dir, "state.json"), JSON.stringify(initial));
     const repo = path.resolve(__dirname, "..");
     await fs.writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "backstage-forever-tools-fixture", version: "0.13.6", main: "fixture-main.cjs" }));
@@ -90,6 +91,19 @@ const { defaultState } = require("../src/core/validation.cjs");
     await app.evaluate(() => { freshnessFixture.signal = 'minimized'; });
     await page.waitForFunction(() => document.querySelector('[data-character-freshness]')?.textContent.startsWith('Last saved'));
     assert.equal(await page.locator("[data-companion-character-location]").innerText(), "Saved location · Orgrimmar");
+    await page.evaluate(() => localStorage.setItem("bf-guidance-v1:Alpha", JSON.stringify({ minutes: 30, focus: "balanced", discovery: true })));
+    await navigate(page, "adventure");
+    await navigate(page, "assistant");
+    const preview = page.locator("[data-companion-quest-preview]");
+    await preview.getByText("Last saved", { exact: true }).waitFor();
+    const quest = preview.getByText("Exploring the Horde", { exact: true });
+    assert.equal(await quest.isVisible(), false);
+    await preview.getByText("Reveal quest titles", { exact: true }).click();
+    await quest.waitFor();
+    await navigate(page, "adventure");
+    await navigate(page, "assistant");
+    await preview.getByText("Reveal quest titles", { exact: true }).waitFor();
+    assert.equal(await quest.isVisible(), false);
     await page.screenshot({ path: path.join(capture, "companion-tools-answer.png"), fullPage: false });
     console.log("Companion tools smoke passed");
   } finally {

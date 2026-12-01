@@ -260,6 +260,26 @@ function validateEventsQuery(params) {
   return since;
 }
 
+function validateExpedition(body) {
+  const keys = ["schema", "revision", "signupVersion", "signupRole", "ready"];
+  plainObject(body, "", keys, keys);
+  schema1(body);
+  if (typeof body.revision !== "string" || !/^[a-f0-9]{64}$/.test(body.revision)) fail("revision", "invalid event revision");
+  if (typeof body.ready !== "boolean") fail("ready", "must be a boolean");
+  return { revision: body.revision, signupVersion: intRange(body.signupVersion, "signupVersion", 1, LIVE_LIMITS.version),
+    signupRole: oneOf(body.signupRole, "signupRole", ["tank", "healer", "damage"]), ready: body.ready };
+}
+
+function validateExpeditionRecap(body) {
+  const keys = ["schema", "revision", "at", "place", "attended", "bosses", "durationSec"];
+  plainObject(body, "", keys, keys);
+  schema1(body);
+  if (typeof body.revision !== "string" || !/^[a-f0-9]{64}$/.test(body.revision)) fail("revision", "invalid event revision");
+  return { revision: body.revision, at: isoTime(body.at, "at"), place: place(body.place, "place"),
+    attended: intRange(body.attended, "attended", 0, LIVE_LIMITS.attended),
+    bosses: intRange(body.bosses, "bosses", 0, 99), durationSec: intRange(body.durationSec, "durationSec", 0, 86400) };
+}
+
 function validateSummary(body) {
   const keys = ["schema", "attended", "bosses", "durationSec"];
   plainObject(body, "", keys, keys);
@@ -328,7 +348,7 @@ function validateLfgQuery(params) {
 
 module.exports = {
   validateSession, validateStreamQuery, validateGuildCreate, validateGuildJoin, validateGuildPatch, validateEmpty, validateInstallOnly,
-  validateEvent, validateSignup, validateEventsQuery, validateSummary, validateDiscordLink, validateListing, validateLfgQuery,
+  validateEvent, validateSignup, validateEventsQuery, validateExpedition, validateExpeditionRecap, validateSummary, validateDiscordLink, validateListing, validateLfgQuery,
   memberSegment, guildIdSegment, memberToken, linkCode, plainLine, linky, isoTime, asciiLower, realmKey, nameKey, character,
   TOKEN, GUILD_ID, EVENT_ID, LISTING_ID, LINK_CODE, DISCORD_CODE, CODE_ALPHABET, SNOWFLAKE, CHARACTER, REALM, GUILD_NAME, PLACE,
   FACTIONS, ANSWERS, ROLES, CLIENT_VIA, LFG_KINDS, LIVE_LIMITS,

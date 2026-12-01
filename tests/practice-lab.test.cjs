@@ -68,11 +68,39 @@ test('a Deadmines rehearsal pairs the selected role drill with reviewed Classic 
   assert.equal(createAttempt(rehearsal.drillId).drill.evidence, 'simulated');
   assert.deepEqual(rehearsal.encounters, [
     { name: 'Mr. Smite', evidence: 'classic-reference', cue: 'Expect a group stun as Smite changes weapons. Deal with the guards first.' },
-    { name: 'Sneed', evidence: 'unsupported', cue: null },
+    { name: 'Sneed', evidence: 'forever-hotfix', cue: 'Sneed ejects when his Shredder reaches zero health, even if the Shredder is stunned.',
+      source: { instance: 'The Deadmines', date: '2026-11-13' } },
     { name: 'A Forever encounter', evidence: 'unsupported', cue: null },
   ]);
   assert.equal(createRehearsal(deadmines, 'tank').drillId, 'tank-first-pull');
   assert.equal(createRehearsal(deadmines, 'damage').drillId, 'opener');
+});
+
+test('the bundled Atlas resolves exact official hotfix cues across the three simulated role drills', () => {
+  const { buildAtlas, loadEncounters } = require('../src/core/dungeon-atlas.cjs');
+  const { entries } = buildAtlas({ encounters: loadEncounters() });
+  for (const [id, name, source, cue] of [
+    ['dm', 'Sneed', { instance: 'The Deadmines', date: '2026-11-13' }, /ejects.*zero health.*stunned/],
+    ['mara', 'Princess Theradras', { instance: 'Maraudon', date: '2026-11-06' }, /Zaetar’s Spirit appears after Princess Theradras is defeated/],
+    ['forever-2959', 'Shade of the Archmage', { instance: 'City of Dalaran', date: '2026-11-19' }, /immediate despawn when combat begins/],
+  ]) {
+    const entry = entries.find(row => row.id === id);
+    for (const role of ['tank', 'healer', 'damage']) {
+      const plan = createRehearsal(entry, role);
+      const row = plan.encounters.find(row => row.name === name);
+      assert.equal(row.evidence, 'forever-hotfix', name);
+      assert.deepEqual(row.source, source);
+      assert.match(row.cue, cue);
+      assert.equal(createAttempt(plan.drillId).drill.evidence, 'simulated');
+    }
+  }
+  const elsewhere = { id: 'forever-2970', kind: 'dungeon', name: 'Unreviewed', foreverOriginal: true,
+    bosses: [{ name: 'Shade of the Archmage', observedInForever: true }, { name: 'Deathless Guardians', observedInForever: true }] };
+  assert.ok(createRehearsal(elsewhere, 'tank').encounters.every(row => row.evidence === 'unsupported'));
+  const nearName = { ...elsewhere, id: 'forever-2959', bosses: [{ name: 'Shade of the Archmages', observedInForever: true }] };
+  assert.ok(createRehearsal(nearName, 'tank').encounters.every(row => row.evidence === 'unsupported'));
+  const noObservation = { ...nearName, bosses: [{ name: 'Shade of the Archmage' }] };
+  assert.ok(createRehearsal(noObservation, 'tank').encounters.every(row => row.evidence === 'unsupported'));
 });
 
 test('a rehearsal refuses to transfer evidence across instances or promote a community observation', () => {

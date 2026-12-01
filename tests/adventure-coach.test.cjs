@@ -51,7 +51,7 @@ function profile() {
     },
   };
 }
-function build(p, o) {
+function build(p, o, dependencies) {
   assert.ok(
     fs.existsSync(
       require
@@ -60,8 +60,92 @@ function build(p, o) {
     ),
     "Coach policy is not implemented",
   );
-  return require("../src/core/adventure-coach.cjs").buildAdventureCoach(p, o);
+  return require("../src/core/adventure-coach.cjs").buildAdventureCoach(p, o, dependencies);
 }
+
+test("what-if can compare saved quest work against a dated craft even outside the three ranked cards", () => {
+  const p = profile();
+  p.quests = [42, 43, 44].map(id => ({
+    id, title: `Quest ${id}`, complete: true, objectives: [],
+    destination: { mapId: 1413, x: 0.4, y: 0.5 },
+  }));
+  const { comparison, alternatives } = build(p, { mode: "questing" });
+  assert.ok(alternatives.every(row => row.kind !== "craft-ready"));
+  assert.deepEqual(comparison.quest, { title: "Quest 42", phase: "turn-in", mapRelation: "same-map", route: null });
+  assert.equal(comparison.profession.title, "Try Potion");
+  assert.match(comparison.profession.reason, /complete|cover one learned/i);
+  assert.match(comparison.profession.reason, /Check training before expecting rank progress/);
+  assert.match(comparison.profession.detail, /not guaranteed/);
+  assert.equal(comparison.profession.observedAt, at);
+  delete p.quests[0].destination;
+  p.quests = p.quests.slice(0, 1);
+  delete p.readiness.workshop.materials;
+  const comparisonWithoutCounts = build(p).comparison;
+  assert.equal(comparisonWithoutCounts.quest.mapRelation, "unknown");
+  assert.equal(comparisonWithoutCounts.profession.title, "Check Alchemy training");
+  assert.match(comparisonWithoutCounts.profession.detail, /not established/);
+  delete p.readiness.workshop;
+  assert.equal(build(p).comparison, null);
+});
+
+test("what-if only surfaces existing directed travel options for a saved game destination", () => {
+  const p = profile();
+  const travelReference = require("../data/forever-travel/pack.json");
+  p.faction = "Horde";
+  p.location = { zone: "Orgrimmar", mapId: 1454 };
+  p.quests[0].destination = { mapId: 1456, x: 0.4, y: 0.5, text: "Quest target" };
+  const getQuest = () => build(p, {}, { travelReference }).comparison.quest;
+  assert.equal(getQuest().mapRelation, "other-map");
+  assert.deepEqual(getQuest().route, {
+    origin: "Orgrimmar", destination: "Thunder Bluff", options: ["Check the flight master", "Documented road itinerary"],
+  });
+  assert.doesNotMatch(JSON.stringify(getQuest()), /seconds|yards|Quest target|PRIVATE_/);
+  p.clientBuild = "1.61.0.71800";
+  assert.deepEqual(getQuest().route?.options, ["Documented road itinerary"]);
+  p.faction = "Alliance";
+  assert.equal(getQuest().route, null);
+  p.faction = "Horde";
+  p.location = { zone: "Thunder Bluff", mapId: 1456 };
+  p.quests[0].destination.mapId = 1454;
+  assert.equal(getQuest().route, null, "no reverse itinerary is inferred");
+  delete p.quests[0].destination;
+  const knowledge = { details: () => null, followUps: () => [], destination: () => ({ mapId: 1454, x: 0.4, y: 0.5 }) };
+  const approximate = build(p, {}, { travelReference, knowledge }).comparison.quest;
+  assert.equal(approximate.mapRelation, "unknown");
+  assert.equal(approximate.route, null);
+});
+
+test("the Coach comparison keeps saved travel details out of Discovery Mode", async () => {
+  const vm = require("node:vm");
+  const p = profile();
+  p.faction = "Horde";
+  p.location = { zone: "Orgrimmar", mapId: 1454 };
+  p.quests[0].destination = { mapId: 1456, x: 0.4, y: 0.5 };
+  const travelReference = require("../data/forever-travel/pack.json");
+  let discovery = false;
+  const context = vm.createContext({
+    window: {}, InteractionGuard: { create: () => ({ defer: () => false }) },
+    CommandCenter: { savedTime: value => value },
+  });
+  vm.runInContext(fs.readFileSync(require.resolve("../src/renderer/adventure-coach.js"), "utf8"), context);
+  const coach = context.window.AdventureCoach;
+  coach.init({
+    root: { addEventListener() {}, querySelector: () => null }, active: () => true,
+    esc: value => String(value ?? ""), profile: () => p, discoveryEnabled: () => discovery,
+    api: { adventureCoach: async () => build(p, {}, { travelReference }) },
+  });
+  coach.sync();
+  await new Promise(resolve => setImmediate(resolve));
+  const html = coach.render();
+  assert.match(html, /What if I quest or work on a profession/);
+  assert.match(html, /Reviewed travel from Orgrimmar to Thunder Bluff/);
+  assert.match(html, /Check the flight master/);
+  assert.match(html, /Confirm access and the remaining leg/);
+  assert.match(html, /2026-11-11T12:00:00\.000Z/);
+  discovery = true;
+  assert.match(coach.render(), /Saved quest log has unfinished objectives/i);
+  assert.doesNotMatch(coach.render(), /Orgrimmar|Thunder Bluff|Check the flight master|different map|Find things/i);
+});
 test("coach ranks bag pressure, bounds/detaches public opportunities", () => {
   const p = profile(),
     before = structuredClone(p),

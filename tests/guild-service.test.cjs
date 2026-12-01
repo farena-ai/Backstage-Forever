@@ -40,6 +40,22 @@ async function leaderGuild(fake) {
 }
 const stateFile = (d) => fs.readFileSync(path.join(d.dir, "live", "guild-state.json"), "utf8");
 
+test("expedition forwards only the displayed revision and rejects a response after leaving", async () => {
+  const service = new GuildService();
+  const guild = { guildId: "g_ashen", character: ABEL, member: "private-fixture-token" };
+  const id = G.memberId(guild), revision = "a".repeat(64);
+  service.state.guilds.push(guild);
+  const calls = [];
+  const response = { status: "open", revision, mine: { role: "healer", version: 2, ready: true }, ready: [{ name: "Abel", role: "healer", private: "discard" }], recap: null, token: "discard" };
+  service.guildCall = async (owner, method, route, body) => { calls.push([owner, method, route, body]); return response; };
+  assert.deepEqual(await service.expedition(id, "event01", { revision, signupVersion: 2, signupRole: "healer", ready: true, character: BRUNA }),
+    { status: "open", revision, mine: response.mine, ready: [{ name: "Abel", role: "healer" }], recap: null });
+  assert.deepEqual(calls[0], [guild, "PUT", "/events/event01/expedition", { schema: 1, revision, signupVersion: 2, signupRole: "healer", ready: true }]);
+  await assert.rejects(() => service.expedition(id, "../bad"), { code: "invalid" });
+  service.guildCall = async () => { service.state.guilds = []; return response; };
+  await assert.rejects(() => service.expedition(id, "event01"), { code: "gone" });
+});
+
 test("payloads are built from fixed lists: nothing extra can ride along", () => {
   const e = G.eventShape({ ...EVENT(), secret: "x", account: "WoW1", signups: [1], roles: { tank: 2, healer: 8, damage: 30, extra: 1 }, creator: { ...BRUNA, account: "me", guid: "Player-1" } });
   assert.deepEqual(Object.keys(e), ["id", "version", "creator", "editor", "at", "place", "title", "note", "roles", "cancelled"]);

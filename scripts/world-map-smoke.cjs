@@ -8,7 +8,7 @@ const { defaultState } = require("../src/core/validation.cjs");
 (async () => {
   const root = await fs.realpath(os.tmpdir()), dir = await fs.mkdtemp(path.join(root, "forever-worldmap-"));
   let app;
-  const capture = path.join(__dirname, "..", ".superpowers", "sdd", "world-map-captures");
+  const capture = path.resolve(process.env.BF_SMOKE_CAPTURE_ROOT || path.join(__dirname, "..", ".superpowers", "sdd", "world-map-captures"));
   await fs.mkdir(capture, { recursive: true });
   const watchdog = setTimeout(() => { console.error("World map fixture exceeded 240 seconds"); app?.process().kill(); process.exitCode = 1; }, 240000);
   try {
@@ -454,8 +454,52 @@ const { defaultState } = require("../src/core/validation.cjs");
     await app.evaluate(() => { fixtureQuestLoop.loop.stops[0].done = true; fixtureQuestLoop.loop.currentIndex = 1; });
     await stops.locator('[data-wm-quest-stop="1"][aria-current="step"]').getByText("Continue Hidden Enemies").waitFor();
     assert.match(await stops.locator('[data-wm-quest-stop="0"]').innerText(), /Completed/);
+    const spoilers = page.getByRole("button", { name: "Reveal quest locations on this map" });
+    assert.equal(await spoilers.count(), 0, "Characters without Discovery Mode get the usual map");
+    await app.evaluate(() => {
+      fixtureQuestLoop.nextAction = {
+        kind: "turnin", questId: 96, title: "Hand in Call of Water", destination: "Fixture quest finisher",
+        where: { mapId: 1413, mapName: "The Barrens", x: .47, y: .4 }, detail: "Fixture directions at 47.0, 40.0",
+      };
+    });
+    await page.evaluate(() => {
+      CommandCenter.setDiscovery("Alpha", true);
+      render();
+    });
+    await spoilers.waitFor();
+    const questLayer = page.locator('[data-wm-layer="quest-turnin"]');
+    assert.equal(await questLayer.isDisabled(), true);
+    assert.equal(await page.locator('[data-wm-layer="flight"]').isEnabled(), true);
+    const hiddenPins = await page.evaluate(() => WorldMapView._state().visible);
+    assert.ok(hiddenPins > 0, "Other map layers remain visible");
+    const nextStep = stops.getByRole("button", { name: "Show next step on map" });
+    await nextStep.waitFor();
+    assert.doesNotMatch(await stops.innerText(), /Fixture directions|47\.0|Nearby quest loop/);
+    await nextStep.click();
+    await page.locator("[data-wm-card]").getByText("Fixture quest finisher", { exact: true }).waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "A direct request does not reveal the entire map");
+    await spoilers.click();
+    await stops.getByText("Nearby quest loop", { exact: true }).waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "true");
+    assert.equal(await questLayer.isEnabled(), true);
+    assert.ok(await page.evaluate(() => WorldMapView._state().visible) > hiddenPins);
+    await spoilers.click();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false");
+    assert.doesNotMatch(await page.locator("[data-wm-card]").innerText(), /Fixture quest finisher|47\.0/);
+    await spoilers.click();
+    await app.evaluate(() => { delete fixtureQuestLoop.nextAction; });
     await page.evaluate(() => WorldMapView.focusZone(1411));
     await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "Changing zones retires the previous zone's reveal");
+    await spoilers.click();
+    await navigate(page, "adventure");
+    await navigate(page, "world-map");
+    await spoilers.waitFor();
+    assert.equal(await spoilers.getAttribute("aria-pressed"), "false", "Returning to World Map requires a fresh reveal");
+    await page.evaluate(() => {
+      CommandCenter.setDiscovery("Alpha", false);
+      render();
+    });
     await stops.waitFor({ state: "hidden" });
     const atlasPanel = page.locator("[data-wm-living-atlas]");
     await atlasPanel.locator("summary").click();
@@ -493,9 +537,31 @@ const { defaultState } = require("../src/core/validation.cjs");
     assert.deepEqual(await page.evaluate(() => LivingAtlas.points("Alpha", 1411).map(point => point[3])), [true, true]);
     await atlasPanel.getByRole("button", { name: "Replay saved trail" }).click();
     await atlasPanel.getByRole("combobox", { name: "Visited zones" }).getByRole("option", { name: "Durotar" }).waitFor({ state: "attached" });
+
+    await app.evaluate(() => {
+      liveFixture.bridge.signal = "minimized";
+      liveFixture.bridge.emit();
+    });
+    await page.waitForFunction(() => window.LiveLink.status().signal === "minimized" && !WorldMapView._state().model.player.live);
+    await page.evaluate(() => WorldMapView.focusZone(1413));
+    await page.locator("[data-wm-title]").getByText("The Barrens").waitFor();
+    await navigate(page, "journey");
+    const timeline = page.locator("[data-journey-atlas]");
+    const observedVisits = timeline.getByRole("button", { name: "Show Durotar on World Map" });
+    await observedVisits.first().waitFor();
+    assert.equal(await observedVisits.count(), 2, "the interrupted Durotar trail appears as two visits");
+    assert.deepEqual(await timeline.locator("time").evaluateAll(rows => rows.map(row => row.dateTime)),
+      await page.evaluate(() => LivingAtlas.points("Alpha", 1411).map(point => new Date(point[2]).toISOString()).reverse()),
+      "the timeline dates come from recorded observations");
+    await observedVisits.first().click();
+    await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
+    if (!(await atlasPanel.evaluate(panel => panel.open))) await atlasPanel.locator("summary").click();
+    await atlasPanel.getByText(/2 observed points/).waitFor();
     await page.evaluate(() => { window.confirm = () => true; });
     await atlasPanel.getByRole("button", { name: "Clear saved trails" }).click();
     await atlasPanel.getByText("No saved trail for this zone yet.").waitFor();
+    await navigate(page, "journey");
+    await timeline.getByText(/No saved visits for this character/).waitFor();
     assert.deepEqual(pageErrors, [], "no uncaught errors in the main renderer");
     console.log("World map smoke passed");
   } finally {

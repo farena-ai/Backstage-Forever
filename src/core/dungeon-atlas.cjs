@@ -203,4 +203,4 @@ function buildAtlas({ profile = null, encounters = null, knowledgePack = null } 
     caution: "Baseline levels, entrances and bosses come from the original game era; World of Warcraft: Forever may differ. Observed Forever encounters are marked.",
   };
 }
-module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE, OFFICIAL_FOREVER_DUNGEONS_URL };
+module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE, OFFICIAL_FOREVER_DUNGEONS_URL, OFFICIAL_FOREVER_BRIEFINGS };

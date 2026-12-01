@@ -403,7 +403,6 @@ app.whenReady().then(async () => {
     saveState: (next) => store.saveState(next),
     knowledge,
   });
-  registerAdventureCoachHandlers({ handle, getState: () => store.state, knowledge });
   registerProfessionCoachHandlers({ handle, getState: () => store.state });
   registerPreparationHandlers({
     handle,
@@ -768,6 +767,7 @@ app.whenReady().then(async () => {
   let travelReference;
   let worldMap = null;
   try { travelReference = loadTravelReference(fs.readFileSync(path.join(__dirname, "..", "data", "forever-travel", "pack.json"))); } catch { travelReference = null; }
+  registerAdventureCoachHandlers({ handle, getState: () => store.state, knowledge, travelReference });
   const travel = new TravelCompanion({store, context: companionContext, reference: travelReference, openExternal: url => shell.openExternal(url), writeClipboard: text => clipboard.writeText(text)});
   handle("copyTravelGuidance", (...args) => travel.copyGuidance(...args));
   handle("createTravelPlan", (...args) => travel.createPlan(...args));

@@ -5,7 +5,7 @@ const {
 } = require("./adventure-coach.cjs");
 const { validateState, str } = require("./validation.cjs");
 const { snapshotFreshness } = require("./guidance.cjs");
-function registerAdventureCoachHandlers({ handle, getState, knowledge }) {
+function registerAdventureCoachHandlers({ handle, getState, knowledge, travelReference }) {
   handle("adventureCoach", (...args) => {
     if (args.length !== 2 || args[1] === undefined)
       throw Error("Invalid adventure coach request.");
@@ -24,6 +24,7 @@ function registerAdventureCoachHandlers({ handle, getState, knowledge }) {
     return {
       ...buildAdventureCoach(profile, options, {
         knowledge: knowledge?.index(profile),
+        travelReference,
       }),
       source: { kind: "wow-addon", updatedAt: profile.source.updatedAt },
       freshness: snapshotFreshness(profile),

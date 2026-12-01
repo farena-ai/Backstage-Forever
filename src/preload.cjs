@@ -240,6 +240,7 @@ contextBridge.exposeInMainWorld(
     liveGuildRemoveMember: (input) => invoke("liveGuildRemoveMember", input),
     liveDiscord: (input) => invoke("liveDiscord", input),
     liveEvent: (input) => invoke("liveEvent", input),
+    liveExpedition: (...args) => invoke("liveExpedition", ...args),
     liveBoard: (input) => invoke("liveBoard", input),
     livePlan: (input) => invoke("livePlan", input),
     liveRegulars: (profileId = null) => invoke("liveRegulars", profileId),

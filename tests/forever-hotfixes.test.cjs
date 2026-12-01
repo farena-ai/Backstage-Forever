@@ -32,3 +32,16 @@ test("an updated escort note supersedes the earlier publisher notice", () => {
   assert.equal(notice.date, "2026-11-23");
   assert.match(notice.detail, /near the end/);
 });
+
+test("profession and reputation notes require the exact pinned skill or faction", () => {
+  const profession = { ...objective, kind: "profession", questId: undefined, skillLineId: 202 };
+  const reputation = { ...objective, kind: "reputation", questId: undefined, factionId: 47 };
+  assert.match(notices(profile, profession, now)[0].detail, /Goblin Mortar/);
+  assert.match(notices(profile, { ...profession, skillLineId: 165 }, now)[0].detail, /Centaur Hoofwarmers/);
+  assert.match(notices(profile, reputation, now)[0].detail, /Uncovering the Past/);
+  assert.match(notices(profile, { ...reputation, factionId: 609 }, now)[0].detail, /intentionally unavailable/);
+  assert.deepEqual(notices(profile, { ...profession, skillLineId: 47 }, now), []);
+  assert.deepEqual(notices(profile, { ...reputation, factionId: 202 }, now), []);
+  assert.deepEqual(notices(profile, { ...profession, baselineAt: "2026-11-24T00:00:00.000Z" }, now), []);
+  assert.deepEqual(notices(profile, { ...reputation, completion: { at: now } }, now), []);
+});

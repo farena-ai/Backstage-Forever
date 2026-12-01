@@ -2,6 +2,7 @@
 (() => {
   const KEY = "bf-living-atlas-v1";
   const MAX_PROFILES = 20, MAX_MAPS = 16, MAX_POINTS = 300;
+  const MAX_TIMELINE_VISITS = 12;
   const GAP_MS = 60000, MIN_MOVEMENT = 0.004;
   const validId = id => typeof id === "string" && id.length > 0 && id.length <= 100;
   const validMap = id => Number.isSafeInteger(id) && id > 0;
@@ -79,7 +80,21 @@
       return save(profiles.map(entry => entry === row ? { ...row, maps } : entry));
     }
     const visits = id => (profile(id)?.maps || []).filter(map => map.points.length).slice().reverse().map(map => map.id);
-    return { enabled, enable, clear, remove, record, points, visits, breakTrail: () => { previous = null; } };
+    function visitTimeline(id) {
+      const timeline = [];
+      for (const map of profile(id)?.maps || []) {
+        let segment;
+        for (const [, , at, startsSegment] of map.points) {
+          // A capped trail can start midway through a segment.
+          if (!segment || startsSegment) {
+            segment = { mapId: map.id, firstAt: at, lastAt: at };
+            timeline.push(segment);
+          } else segment.lastAt = at;
+        }
+      }
+      return timeline.sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_TIMELINE_VISITS);
+    }
+    return { enabled, enable, clear, remove, record, points, visits, visitTimeline, breakTrail: () => { previous = null; } };
   }
 
   if (typeof module === "object" && module.exports) module.exports = { create };

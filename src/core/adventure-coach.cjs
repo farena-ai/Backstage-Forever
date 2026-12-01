@@ -8,6 +8,7 @@ const {
 } = require("./profession-coach.cjs");
 const { defaultState } = require("./validation.cjs");
 const { createHash } = require("node:crypto");
+const { originForMap, planTravel } = require("./travel.cjs");
 function validateCoachOptions(value = {}) {
   if (
     !value ||
@@ -40,11 +41,43 @@ function directorPool(profile, guidance) {
   }
   return steps;
 }
+
+function reviewedTrip(reference, profile, fromMap, toMap) {
+  if (!reference) return null;
+  const origin = originForMap(fromMap), destination = originForMap(toMap);
+  if (!origin || !destination) return null;
+  const trip = planTravel(reference, {
+    status: "ready", originId: origin.id, destinationId: destination.id, originSource: "saved-location",
+  }, { profile });
+  if (trip.status !== "route") return null;
+  return { origin: trip.origin.label, destination: trip.destination.label, options: trip.options.map(option => option.title) };
+}
+
+function compareChoices(rows, profile, workshop, travelReference) {
+  const quest = rows.find(row => row.value.kind === "quest")?.value;
+  const profession = rows.find(row => ["craft-ready", "materials-needed", "profession-cap"].includes(row.value.kind))?.value;
+  if (!quest || !profession) return null;
+  const from = profile.location?.mapId, to = quest.questStep.destination?.mapId;
+  let mapRelation = "unknown";
+  if (Number.isSafeInteger(from) && from > 0 && to !== undefined) mapRelation = from === to ? "same-map" : "other-map";
+  return {
+    quest: {
+      title: quest.title, phase: quest.questStep.kind, mapRelation,
+      route: mapRelation === "other-map" ? reviewedTrip(travelReference, profile, from, to) : null,
+    },
+    profession: {
+      title: profession.title, reason: profession.reason,
+      detail: profession.kind === "materials-needed" ? "Check current supplies and available sources in game." : profession.detail,
+      evidence: profession.evidence,
+      observedAt: (profession.kind === "profession-cap" ? workshop?.professions : workshop?.materials)?.observedAt || null,
+    },
+  };
+}
 /** Public normalized facts only. No journal goals, source IDs, commands or providers. */
 function buildAdventureCoach(
   profile,
   options = {},
-  { knowledge, guidanceOptions = {} } = {},
+  { knowledge, guidanceOptions = {}, travelReference } = {},
 ) {
   const { mode } = validateCoachOptions(options),
     p = profile || {},
@@ -55,6 +88,7 @@ function buildAdventureCoach(
     mode,
     recommendation: null,
     alternatives: [],
+    comparison: null,
     limitations: [
       "Desktop guidance uses last saved observations, not live game inventory.",
       "Open your own profession normally to observe learned recipes and carried materials.",
@@ -291,6 +325,7 @@ function buildAdventureCoach(
       : "empty";
   result.recommendation = visible[0]?.value || null;
   result.alternatives = visible.slice(1).map((r) => r.value);
+  result.comparison = compareChoices(rows, p, w, travelReference);
   return structuredClone(result);
 }
 module.exports = { buildAdventureCoach, validateCoachOptions };
