@@ -120,16 +120,24 @@ function shortPath(target) {
     assert.equal(await currentControlState(page,targetSelector,{disclosure:true}).then(({open,focused})=>open&&focused),true,"Settled physical click disclosure survives region and root paints");
     await page.getByLabel("New goal",{exact:true}).focus();await page.evaluate(()=>{Director.paint();render();});
     assert.equal((await currentControlState(page,targetSelector)).focused,false,"An ordinary paint never restores older evidence focus over a newer control");
+    const originalTargetKey=await evidenceSummary.getAttribute("data-interaction-key");
+    const waitForEvidenceKey=key=>page.waitForFunction(({selector,key})=>
+      document.querySelector(selector)?.dataset.interactionKey===key,{selector:targetSelector,key});
     await page.evaluate(()=>{window.retainedDirectorGuidance=guidance;guidance={...guidance,director:{...guidance.director,primary:{...guidance.director.primary,questId:909090}}};Director.paint();});
+    await waitForEvidenceKey(JSON.stringify(JSON.parse(originalTargetKey).map((part,index)=>index===1?909090:part)));
     assert.equal((await currentControlState(page,targetSelector,{disclosure:true})).open,false,"A replacement quest receives no obsolete disclosure state");
     await page.evaluate(()=>{guidance=window.retainedDirectorGuidance;Director.paint();});
+    await waitForEvidenceKey(originalTargetKey);
     assert.equal((await currentControlState(page,targetSelector,{disclosure:true})).open,false,"A removed quest cannot resurrect an older disclosure when it returns");
     await hintSummary.click();await evidenceSummary.click();
+    await page.waitForFunction(selector=>document.querySelector(selector)?.parentElement.open,targetSelector);
     await page.evaluate(()=>{const model=guidance.director;guidance={...guidance,director:{...model,primary:{...model.primary,destination:{...model.primary.destination,text:"New spoiler target"}}}};Director.paint();});
+    await page.waitForFunction(selector=>document.querySelector(selector)?.dataset.interactionKey.includes("New spoiler target"),targetSelector);
     assert.equal(await evidenceSummary.isVisible(),true,"The hint stays open when the same quest's target changes");
     assert.equal((await currentControlState(page,targetSelector,{disclosure:true})).open,false,"A new target needs its own reveal");
     assert.doesNotMatch(await primaryQuest.innerText(),/New spoiler target/);
     await page.evaluate(()=>{guidance=window.retainedDirectorGuidance;Director.paint();});
+    await waitForEvidenceKey(originalTargetKey);
     const activeState=await savedState();
     const activeCharacter=activeState.profiles.find(profile=>profile.id===activeState.activeProfileId);
     const liveDirector=await app.evaluate(({app},profile)=>{
