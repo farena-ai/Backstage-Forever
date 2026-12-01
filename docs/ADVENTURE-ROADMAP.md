@@ -1,6 +1,15 @@
 # Backstage Forever next release roadmap
 
-The next release builds on the eight adventure features in v1.29.12 and adds live expeditions and five follow-on workflows. Each uses the current views and character store and provides an offline path wherever its evidence permits.
+The live expedition and five follow-on workflows shipped in 1.29.13. The next build focuses on Companion guidance that arrives as the player makes progress.
+
+## Proactive Companion
+
+1. **Live quest hand-in cue.** Show a small cue above the chat when a quest moves from in progress to ready in consecutive complete live logs for the selected character. Use the shared advisor for a verified map action. Keep it local, preserve the chat draft, and let the player dismiss it. Suppress cues in Discovery Mode and start fresh when the connection or character changes.
+2. **Explain expedition changes.** When a confirmed turn-in advances an expedition, show what just finished and why the next stop was chosen. Use the shared route decision and preserve explicit pins and saved-state labels.
+3. **Extend Field Watch with useful opportunities.** Bring opted-in trainer and profession watches into Companion, prioritized by the current zone and the player’s verified or saved skill. Show observation dates for materials and qualify availability.
+4. **Broaden Forever evidence.** Build on real questions and repeated gaps in quest hand-ins, NPC locations, and walking routes. Verify new facts against applicable Forever builds and keep source notes available on demand.
+
+For the first milestone, feed the Companion’s existing refresh with the shared leveling advice. Test live progress, initial and reconnect baselines, character switching, unknown destinations, dismissal, and typing through a live cue. Verify the cue and map action with the existing isolated Windows game-bridge fixture.
 
 ## Core release scope
 

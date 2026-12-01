@@ -380,6 +380,32 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 12, questLogHash: 0, questLog: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
 
+    await frame({ seq: 13, questLog: [{ id: 845, complete: true }, { id: 844, complete: false }] });
+    await navigate(page, "assistant");
+    await page.waitForFunction(() => companionCueHistory?.active.has(844));
+    const cue = page.locator("[data-companion-cue-body]");
+    assert.equal(await cue.isVisible(), false, "Opening a ready log establishes a quiet baseline");
+    const draft = page.locator('#chat-form [name="prompt"]');
+    await draft.fill("My question in progress");
+    await draft.evaluate(el => el.setSelectionRange(3, 8));
+    await frame({ seq: 14, questLog: ready });
+    await cue.getByText(/is ready to turn in/).waitFor();
+    assert.deepEqual(await draft.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, document.activeElement === el]),
+      ["My question in progress", 3, 8, true]);
+    await cue.getByRole("button", { name: "Show hand-in on map" }).click();
+    await page.waitForFunction(() => WorldMapView._state().focused?.pin?.questId === 844);
+    await navigate(page, "assistant");
+    await page.waitForFunction(() => companionCueHistory?.active.size === 0);
+    assert.equal(await cue.isVisible(), false, "Returning to Companion does not replay the previous cue");
+    await frame({ seq: 15, questLog: [{ id: 844, complete: true }, { id: 845, complete: false }] });
+    await page.waitForFunction(() => companionCueHistory?.active.has(845));
+    await frame({ seq: 16, questLog: ready });
+    await cue.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await frame({ seq: 17, questLog: ready });
+    assert.equal(await cue.isVisible(), false);
+    await draft.fill("");
+    await navigate(page, "now");
+
     // The expedition shares exactly one live decision across all three views.
     await frame({ seq: 19, questLog: ready, turnedIn: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.ready?.some(q => q.id === 844));

@@ -8885,6 +8885,24 @@
           "text": "Reduce background work during game detection. BF checks for WoW Forever through the local Windows process API and no longer polls WMI for its executable path."
         }
       ]
+    },
+    {
+      "version": "1.29.14",
+      "channel": "stable",
+      "source": "docs/releases/1.29.14.md",
+      "title": "Backstage Forever 1.29.14 — Live quest cues",
+      "changes": [
+        {
+          "id": "companion-live-hand-in-cue",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "See when a quest is ready to turn in. Keep Companion open while you play. When the live quest log reports that a quest you were working on is ready, a small cue appears above the chat. Open a documented hand-in on World Map or dismiss the cue. It works locally and leaves your draft intact."
+        }
+      ]
     }
   ],
   "excluded": [
