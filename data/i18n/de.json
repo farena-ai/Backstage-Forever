@@ -5,6 +5,8 @@
  "machineTranslated": true,
  "note": "German, machine-translated with the local model qwen3.8:27b and spot-checked; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Historical material observation": "Historische Materialbeobachtung",
+  "Approximate historical observation. Check current availability in game.": "Ungefähre historische Beobachtung. Prüfe die aktuelle Verfügbarkeit im Spiel.",
   "Open Party planning": "Gruppenplanung öffnen",
   "Backstage Forever update": "Backstage Forever-Update",
   "Open Releases to read the release notes.": "Die Versionshinweise findest du unter Releases.",

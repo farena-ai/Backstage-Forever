@@ -69,6 +69,29 @@ test('Workshop source disclosure uses only the active character’s desktop pres
  assert.equal(sourcesOpen(),true);
 });
 
+test('Workshop only opens current qualified material observations at their exact map point',async()=>{
+ const {c,host,events}=fixture(),opened=[];
+ const m=model();let profileId='a',sourceRevision=0;
+ host.profileId=()=>profileId;host.sourceSignature=()=>sourceRevision;host.openMap=target=>opened.push(target);
+ const observation={referenceName:'Briarthorn',kind:'gathered-object-loot',qualification:'qualified-historical',reason:'Matching-build historical observation.',clientBuild:'1.60.1.70862',observedOn:'2026-11-09',contributingFiles:2,context:[],positions:[{mapId:1413,x:.2,y:.3}]};
+ m.shoppingRows[0].acquisition={sources:[observation,{...observation,qualification:'browse-only',positions:[{mapId:1411,x:.4,y:.5}]}]};
+ host.api.professionCoach=async()=>m;
+ c.Preparation.init(host);c.Preparation.mounted();await new Promise(resolve=>setImmediate(resolve));
+ const buttons=[...c.Preparation.page().matchAll(/data-preparation-source-map="([^"]+)"/g)];
+ assert.equal(buttons.length,1,'Only the qualified historical point gets a map action');
+ const button={dataset:{preparationSourceMap:buttons[0][1]},closest:s=>s==='[data-preparation-source-map]'?button:null};
+ const click=()=>events.click.forEach(fn=>fn({target:button}));
+ click();assert.equal(opened.length,1);
+ const [target]=opened;assert.equal(target.mapId,1413);assert.equal(target.x,.2);assert.equal(target.y,.3);
+ assert.match(target.source,/Historical.*2026-11-09/);
+ assert.match(target.goal.steps.join(' '),/Approximate/);
+ assert.match(target.goal.steps.join(' '),/Matching-build historical observation/);
+ sourceRevision++;
+ click();assert.equal(opened.length,1,'A newer source retires the painted point');
+ profileId='b';
+ click();assert.equal(opened.length,1,'The point cannot open for an alt');
+});
+
 test('rapid native choice changes preserve the newest recipe while its read is pending',async()=>{
  const {c,host,events}=fixture();host.sourceSignature=()=>'';host.api.professionCoach=async(_id,opts)=>({...model(),selection:{recipeId:opts.recipeId??100,crafts:opts.crafts}});c.Preparation.init(host);c.Preparation.mounted();await new Promise(r=>setImmediate(r));
  host.api.professionCoach=()=>new Promise(()=>{});
