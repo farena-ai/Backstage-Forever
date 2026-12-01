@@ -91,6 +91,8 @@ const { defaultState } = require("../src/core/validation.cjs");
     await app.evaluate(() => { freshnessFixture.signal = 'minimized'; });
     await page.waitForFunction(() => document.querySelector('[data-character-freshness]')?.textContent.startsWith('Last saved'));
     assert.equal(await page.locator("[data-companion-character-location]").innerText(), "Saved location · Orgrimmar");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1050, 780));
+    await page.waitForFunction(() => matchMedia("(max-width:1180px)").matches);
     await page.evaluate(() => localStorage.setItem("bf-guidance-v1:Alpha", JSON.stringify({ minutes: 30, focus: "balanced", discovery: true })));
     await navigate(page, "adventure");
     await navigate(page, "assistant");

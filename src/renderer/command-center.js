@@ -16,7 +16,7 @@ window.CommandCenter = (() => {
   function write(id, selection, discovery) {
     if (!id) return false;
     try {
-      localStorage.setItem(prefix + id, JSON.stringify({ minutes: selection.minutes, focus: selection.focus, discovery }));
+      localStorage.setItem(prefix + id, JSON.stringify({ minutes: selection.minutes, focus: selection.focus, ...(discovery ? { discovery: true } : {}) }));
       return true;
     } catch { return false; }
   }
