@@ -8885,6 +8885,94 @@
           "text": "Reduce background work during game detection. BF checks for WoW Forever through the local Windows process API and no longer polls WMI for its executable path."
         }
       ]
+    },
+    {
+      "version": "1.29.14",
+      "channel": "stable",
+      "source": "docs/releases/1.29.14.md",
+      "title": "Backstage Forever 1.29.14 — Live guidance and session recovery",
+      "changes": [
+        {
+          "id": "single-timely-next-action",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Get a timely cue on Now, World Map, or Companion. BF surfaces the same next step when your quest becomes ready nearby or you approach its verified hand-in. The cue pauses in combat and remembers dismissals for the current desktop session."
+        },
+        {
+          "id": "resume-expedition",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Resume your expedition. Reopen BF before the session timer ends to pick up an unfinished expedition for the same character. BF rebuilds the next stop from available game data and keeps your explicit quest pin."
+        },
+        {
+          "id": "nearby-errand-group",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See other stops nearby. Open the live cue’s nearby list for another ready hand-in, a relevant class trainer, or a historical gathering spot for an opted-in skill. Open the destination you choose on World Map."
+        },
+        {
+          "id": "compact-compass-quest-objectives",
+          "kind": "improved",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Check objectives in WoW. The compact Compass shows the watched or pinned quest. Open Objectives for its remaining steps and current-map destination status. Use the waypoint button when you want to place a verified marker."
+        },
+        {
+          "id": "named-quest-pickup-and-riding",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Ask where a quest starts or how to recover class riding. Companion uses recorded Forever quest givers and cites Blizzard’s guidance for recovering Journeyman Riding after eligible Paladin or Warlock quests."
+        },
+        {
+          "id": "expedition-progress-explanations",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "See why your expedition moved on. Companion shows the last confirmed turn-in, whether it came from live play or your last save, and why the shared plan chose the next stop."
+        },
+        {
+          "id": "companion-nearby-watches",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Find useful stops in your zone. Open Nearby Watches to opt in to local trainers or historical gathering spots ranked by your saved skill. Watched Workshop materials appear here too, with observation dates where available."
+        },
+        {
+          "id": "forever-eastbound-and-field-notes",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Get more sourced Forever answers. Ask how to walk from Thunder Bluff to Orgrimmar or from Mulgore to the Crossroads, where to turn in Exploring the Horde, or what Blizzard reported about Toron Rockhoof’s forge and Dunston Checks Out."
+        }
+      ]
     }
   ],
   "excluded": [

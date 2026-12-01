@@ -85,6 +85,8 @@ if type(BackstageForeverLocaleLoad)=='function' then BackstageForeverLocaleLoad(
 %d days ago	il y a %d jours
 %d h ago	il y a %d h
 %d min ago	il y a %d min
+%d more objective	%d autre objectif
+%d more objectives	%d autres objectifs
 %d notes, flights and spots added.	%d notes, vols et emplacements ajoutés.
 %d of %d shown	%d sur %d affichés
 %d rare enemies are known by name. The World Map in the desktop app shows the few with a known place.	%d ennemis rares sont connus par leur nom. La carte du monde de l'app montre les quelques-uns dont l'endroit est connu.
@@ -263,6 +265,7 @@ Danger warnings	Alertes de danger
 Day	Jour
 Dec	déc.
 Demonic Figurine	Figurine démoniaque
+Destination verified on this map.	Destination vérifiée sur cette carte.
 Detour handed in. Back to your plan.	Détour rendu. Retour à ton plan.
 Detour:	Détour :
 Dismiss before-you-leave tip	Ignorer le rappel avant de partir
@@ -407,6 +410,7 @@ Hidden by mistake? /bf chat filter off stops it, and Report a problem in the des
 Hidden gold-seller lines since you logged in: %d (%d in all). Newest first:	Lignes de vendeurs d'or masquées depuis votre connexion : %d (%d en tout). Les plus récentes d'abord :
 Hidden gold-seller lines so far: %d. /bf chat filtered shows them.	Lignes de vendeurs d'or masquées jusqu'ici : %d. /bf chat filtered les affiche.
 Hidden gold-seller lines so far: %d. None since you logged in.	Lignes de vendeurs d'or masquées jusqu'ici : %d. Aucune depuis votre connexion.
+Hide objectives	Masquer les objectifs
 Hides chat lines that sell gold for real money. /bf chat filtered shows them. Never friends or guild.	Masque les lignes du chat qui vendent de l'or contre de l'argent réel. /bf chat filtered les affiche. Jamais les amis ni la guilde.
 Higher observed stats	Stats observées plus hautes
 Higher observed stats:	Stats observées plus hautes :
@@ -617,6 +621,7 @@ now	maintenant
 NPC	PNJ
 Object	Objet
 Objective hints	Indices d'objectifs
+Objectives	Objectifs
 Oct	oct.
 of	sur
 of this patch, in use. Places rarely move between builds.	de ce patch, utilisée. Les lieux bougent rarement entre les builds.
@@ -748,6 +753,7 @@ Quest reward reasons	Raisons des récompenses
 Quest rewards unranked: no verified same-slot comparison for all choices.	Récompenses de quête non classées : pas de comparaison vérifiée au même emplacement pour tous les choix.
 Quest text appears at once instead of scrolling in.	Le texte de quête s'affiche d'un coup au lieu de défiler.
 Quest tracker	Suivi des quêtes
+Quest waypoint	Repère de quête
 Quests	Quêtes
 Quests by distance	Quêtes par distance
 Quests to bring	Quêtes à apporter

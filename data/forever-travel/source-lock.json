@@ -185,10 +185,20 @@
       "scope": "published-forever-guidance-prelaunch",
       "license": "Original factual curation only",
       "reviewedOn": "2026-11-30"
+    },
+    {
+      "product": "wowf",
+      "id": "E14",
+      "publisher": "Daily Respawn",
+      "url": "https://dailyrespawn.com/article/wow-forever-horde-leveling-route-levels-12-20-step-by-step",
+      "publishedOn": "2026-11-20",
+      "scope": "published-forever-guidance",
+      "license": "Original factual curation only",
+      "reviewedOn": "2026-12-01"
     }
   ],
   "compiled": {
-    "bytes": 21862,
-    "sha256": "bd0ad7f76e056aa83fff3cb2c422ef6124b2b85939dbcf783edd991a056ff5f0"
+    "bytes": 23089,
+    "sha256": "7c426e5ec322ebe7c08eb2bc49106f35a019ba10cf82516a83b6f90c9ff942ca"
   }
 }

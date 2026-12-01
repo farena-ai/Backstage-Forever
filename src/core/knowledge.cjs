@@ -1311,19 +1311,26 @@ class KnowledgeIndex {
       query.length > 120 ||
       /[\x00-\x1f\x7f]/.test(query) ||
       !object(options) ||
-      Object.keys(options).some((k) => k !== "includeReferenceOnly") ||
+      Object.keys(options).some((k) => k !== "includeReferenceOnly" && k !== "exactTitle") ||
       (options.includeReferenceOnly !== undefined &&
-        typeof options.includeReferenceOnly !== "boolean")
+        typeof options.includeReferenceOnly !== "boolean") ||
+      (options.exactTitle !== undefined && typeof options.exactTitle !== "boolean")
     )
       fail();
     if (p.clientBuild && !buildCompat.usable(this.pack.build, p.clientBuild)) return [];
+    const titleKey = options.exactTitle
+      ? text => text.toLocaleLowerCase("en-US").replace(/[’‘']/g, "").replace(/\s+/g, " ").trim()
+      : text => text.toLocaleLowerCase("en-US").trim();
     const active = new Map(p.quests?.map((q) => [q.id, q]) || []),
-      needle = query.trim().toLocaleLowerCase("en-US");
+      needle = titleKey(query);
     const currentTitle = (q) => active.get(q.id)?.title || q.title;
+    const matches = options.exactTitle
+      ? title => titleKey(title) === needle
+      : title => titleKey(title).includes(needle);
     const score = (q) =>
       Number(active.has(q.id)) * 4 +
       Number(String(q.id) === needle) * 2 +
-      Number(currentTitle(q).toLowerCase() === needle);
+      Number(titleKey(currentTitle(q)) === needle);
     return Object.values(this.pack.quests)
       .filter(
         (q) =>
@@ -1332,8 +1339,7 @@ class KnowledgeIndex {
             options.includeReferenceOnly) &&
           (!needle ||
             String(q.id) === needle ||
-            currentTitle(q).toLowerCase().includes(needle) ||
-            q.title.toLowerCase().includes(needle)),
+            matches(currentTitle(q)) || matches(q.title)),
       )
       .sort((a, b) => score(b) - score(a) || a.id - b.id)
       .slice(0, 30)

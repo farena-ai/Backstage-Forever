@@ -16,6 +16,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       quests: [{ id: 96, title: "Call of Water", complete: true, objectives: [] }, { id: 5728, title: "Hidden Enemies", complete: false, objectives: [{ text: "0/1 Bazzalan slain", done: false, type: "monster", required: 1, fulfilled: 0 }, { text: "0/1 Jergosh the Invoker slain", done: false, type: "monster", required: 1, fulfilled: 0 }] }] };
     profile.source = { kind: "wow-addon", id: "synthetic-alpha", updatedAt: new Date().toISOString() };
     profile.clientBuild = require("../data/forever/pack.json").build;
+    profile.readiness = { workshop: { professions: { observedAt: profile.source.updatedAt, complete: true,
+      items: [{ skillLineId: 182, professionId: 182, name: "Herbalism", rank: 50, maxRank: 75 }] } } };
     const alternate = { ...profile, id: "Beta", name: "Beta", journal: undefined,
       source: { ...profile.source, id: "synthetic-beta" },
       location: { zone: "Mulgore", mapId: 1412, x: 0.36, y: 0.18 },
@@ -380,6 +382,48 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 12, questLogHash: 0, questLog: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.live === true);
 
+    await frame({ seq: 13, questLog: [{ id: 845, complete: true }, { id: 844, complete: false }] });
+    await navigate(page, "assistant");
+    await page.waitForFunction(() => companionCueHistory?.active.has(844));
+    const cue = page.locator("[data-companion-cue-body]");
+    assert.equal(await cue.isVisible(), false, "Opening a ready log establishes a quiet baseline");
+    const draft = page.locator('#chat-form [name="prompt"]');
+    await draft.fill("My question in progress");
+    await draft.evaluate(el => el.setSelectionRange(3, 8));
+    const oldLog = [{ id: 845, complete: true }, { id: 844, complete: false }];
+    const readyHash = ready.reduce((hash, quest) => (hash * 31 + quest.id % 251 + Number(quest.complete)) % 256, 0);
+    await frame({ seq: 14, questLog: oldLog, questLogHash: readyHash });
+    await page.waitForFunction(() => LiveLink.status().frame?.seq === 14 && !LiveLink.status().questPreview);
+    assert.equal(await cue.isVisible(), false, "A partial live log is never announced");
+    await frame({ seq: 15, questLog: ready, questLogHash: readyHash });
+    await cue.getByText(/is ready to turn in/).waitFor();
+    assert.deepEqual(await draft.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, document.activeElement === el]),
+      ["My question in progress", 3, 8, true]);
+    await cue.getByRole("button", { name: "Show hand-in on map" }).click();
+    await page.waitForFunction(() => {
+      const pin = WorldMapView._state().focused?.pin;
+      return pin?.questId === 844 && pin.advisorPin === true;
+    });
+    await cue.getByText(/is ready to turn in/).waitFor();
+    await navigate(page, "now");
+    await cue.getByText(/is ready to turn in/).waitFor();
+    await navigate(page, "assistant");
+    await cue.getByText(/is ready to turn in/).waitFor();
+    assert.equal(await page.locator("[data-companion-live-cue] [role=status]").textContent(), "", "Switching pages does not announce the same quest again");
+    await frame({ seq: 16, combat: true });
+    await cue.waitFor({ state: "hidden" });
+    await frame({ seq: 17, questLog: [{ id: 844, complete: false }, { id: 845, complete: false }] });
+    await page.waitForFunction(() => companionCueHistory?.active.has(845));
+    await frame({ seq: 18, questLog: [{ id: 844, complete: false }, ready[1]] });
+    await cue.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await navigate(page, "now");
+    await frame({ seq: 18, questLog: [{ id: 844, complete: false }, ready[1]] });
+    await page.waitForFunction(() => companionCueHistory?.active.has(844));
+    assert.equal(await cue.isVisible(), false);
+    await navigate(page, "assistant");
+    await draft.fill("");
+    await navigate(page, "now");
+
     // The expedition shares exactly one live decision across all three views.
     await frame({ seq: 19, questLog: ready, turnedIn: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.ready?.some(q => q.id === 844));
@@ -414,7 +458,18 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       return pin?.advisorPin && pin.questId === questId && pin.x === x && pin.y === y;
     }, { ...expeditionAfter.map.nextAction.where, questId: expeditionAfter.map.nextAction.questId });
     await navigate(page, "assistant");
-    await page.locator("[data-companion-expedition]").getByText(expeditionAfter.map.nextAction.title, { exact: true }).waitFor();
+    const nextCard = page.locator("[data-companion-expedition]");
+    await nextCard.getByText(expeditionAfter.map.nextAction.title, { exact: true }).waitFor();
+    await nextCard.getByText("Turn-in confirmed", { exact: true }).waitFor();
+    await nextCard.getByText("Live turn-in", { exact: true }).waitFor();
+    await nextCard.getByText("This stop is in the zone used for your route.", { exact: true }).waitFor();
+    const watches = page.locator("[data-companion-watches]");
+    await watches.getByText("Nearby Watches", { exact: true }).click();
+    const gatheringWatch = watches.getByRole("checkbox", { name: "Gathering spots for my saved skills" });
+    assert.equal(await gatheringWatch.isChecked(), false);
+    await gatheringWatch.check();
+    await watches.getByText(/Saved skill 50 meets/).first().waitFor();
+    assert.match(await watches.innerText(), /Live zone.*The Barrens.*Current availability is unknown/s);
     await page.getByRole("textbox", { name: "Your question", exact: true }).fill("What is my next stop?");
     await page.getByRole("button", { name: "Send question" }).click();
     const expeditionReply = page.locator(".message.assistant").last();
@@ -425,6 +480,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       const receipt = await backstage.questLoop();
       return receipt.profileId === "Beta" && !receipt.expedition && !document.querySelector("[data-companion-expedition]");
     });
+    await watches.locator("summary").waitFor();
+    assert.equal(await watches.locator('[data-field-watch-category="gathering"]').isChecked(), false, "Nearby Watches follow the selected character’s opt-in");
     await page.locator("#active-character").selectOption("Alpha");
     await navigate(page, "now");
     await expeditionCard.getByRole("button", { name: "End expedition", exact: true }).click();

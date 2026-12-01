@@ -14,3 +14,25 @@
 .companion-quest-preview li small { color: #694d2e; }
 .companion-expedition { border-inline-start: 3px solid #8d642d; padding: 6px 0 8px 12px; margin-block: 12px; }
 .companion-expedition h3 { margin-block: 0 6px; }
+.companion-live-cue:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  margin-block: 8px 12px;
+  border: 1px solid #839465;
+  border-inline-start: 4px solid #527244;
+  border-radius: 6px;
+  background: #edf0da;
+  color: #27412a;
+}
+.companion-live-cue .companion-quest-source { color: #3b6332; }
+.companion-live-cue .button-row { margin: 0; }
+.companion-live-cue [data-companion-cue-destination]:empty { display: none; }
+.companion-live-cue [data-companion-cue-errands] ol { padding-inline-start: 22px; margin-block: 8px 0; }
+.companion-live-cue [data-companion-cue-errands] small { display: block; margin-block: 3px 8px; }
+.nearby-watches { margin-block: 14px; padding: 12px; border: 1px solid #aa9364; border-radius: 6px; }
+.nearby-watches summary { color: #49331d; }
+.nearby-watches ul { padding-inline-start: 18px; }
+.nearby-watches li + li { margin-block-start: 8px; }
+.expedition-progress { color: #365736; }
+.expedition-progress small { display: block; }

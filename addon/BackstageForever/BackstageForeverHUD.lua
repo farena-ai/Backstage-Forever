@@ -124,7 +124,7 @@ function questHelp.same(a,b,withMap)
 end
 function questHelp.retire(clearReview)
     questHelp.generation=questHelp.generation+1
-    for _,button in ipairs({questHelp.waypoint,questHelp.dismiss}) do
+    for _,button in ipairs({questHelp.waypoint,questHelp.detailsButton,questHelp.dismiss}) do
         invoke(button,'SetScript','OnClick',nil);invoke(button,'Hide')
     end
     if clearReview then questHelp.review=nil end
@@ -165,19 +165,21 @@ function questHelp.read(id,wantMarker,map)
     local facts=BackstageForeverPublicFacts
     local rows=facts and facts.sequence(raw,20)
     if not rows then return q end
-    local first,label,remaining
+    local objectives={}
     for i,row in ipairs(rows) do
         local done=facts.field(row,'finished')
         local description=facts.field(row,'text')
         if type(done)~='boolean' or type(description)~='string' or not description:find('%S') then return q end
-        if not done and not first then
+        if not done then
             local count=int(facts.field(row,'numFulfilled'),0,100000)
             local required=int(facts.field(row,'numRequired'),1,100000)
-            first,label=i,description
-            remaining=count and required and count<required and required-count or nil
+            objectives[#objectives+1]={index=i,label=description,
+                remaining=count and required and count<required and required-count or nil}
         end
     end
-    q.objective,q.label,q.remaining=first,label,remaining
+    local first=objectives[1]
+    q.objectives=objectives
+    if first then q.objective,q.label,q.remaining=first.index,first.label,first.remaining end
     q.ready=ready==true and complete==true and not first
     q.phase=q.ready and 't' or (complete==false and ready~=true and q.objective and 'o' or nil)
     if wantMarker and q.phase then q.x,q.y=questHelp.marker(id,map) end
@@ -192,11 +194,12 @@ function questHelp.handIn(pick,character)
     return questHelp.ready(pick.questId) and safe(BackstageForeverDetourCurrent,character.id,character.clientBuild,
         pick.questId,point.mapId,point.x,point.y)==true
 end
+function questHelp.objectiveLine(objective)
+    return text(objective.label,75)..(objective.remaining and (' · '..T('%d remaining'):format(objective.remaining)) or '')
+end
 function questHelp.action(q)
     if q.ready then return T('Ready to hand in') end
-    if q.objective then
-        return text(q.label,75)..(q.remaining and (' · '..T('%d remaining'):format(q.remaining)) or '')
-    end
+    if q.objective then return questHelp.objectiveLine(q.objectives[1]) end
     return T('Quest progress or hand-in readiness is not verified.')
 end
 local function endDetour(restore)
@@ -280,26 +283,57 @@ function questHelp.reviewStop(route)
 end
 function questHelp.paint(lines,bottom)
     local tracker=helper('questTracker')
+    if not tracker then questHelp.details=nil end
     if not helper('beforeLeaving') then questHelp.review=nil end
     if not tracker and not questHelp.review then return 0,0 end
     local scope=safe(BackstageForeverCompassQuestContext)
     if questHelp.pin and not questHelp.same(scope,questHelp.pin.scope) then questHelp.pin=nil end
-    local function bind(button,fn)
+    local function bind(button,fn,x,width)
         local generation,clickEpoch=questHelp.generation,epoch
         invoke(button,'ClearAllPoints')
-        invoke(button,'SetPoint','BOTTOMLEFT',INSET,bottom)
+        invoke(button,'SetPoint','BOTTOMLEFT',x or INSET,bottom)
+        invoke(button,'SetSize',width or WIDE,22)
         invoke(button,'SetScript','OnClick',function()
             if active and visible and not combat() and generation==questHelp.generation and clickEpoch==epoch then fn() end
         end)
-        invoke(button,'Show');bottom=bottom+26
+        invoke(button,'Show')
     end
     local height,start=0,bottom
     local id=scope and tracker and questHelp.id(scope)
     local q=id and questHelp.read(id,true,scope.map)
+    local details=questHelp.details
+    if details and (not q or not q.phase or details.id~=id or not questHelp.same(scope,details.scope)) then
+        questHelp.details=nil;details=nil
+    end
     if q then
         lines[#lines+1]=T('Tracked quest:')..' '..text(q.title,65)
         lines[#lines+1]=questHelp.action(q)
         height=height+48
+        local half=(WIDE-4)/2
+        if q.phase then
+            if details then
+                for i=2,math.min(3,#q.objectives) do
+                    lines[#lines+1]=questHelp.objectiveLine(q.objectives[i])
+                    height=height+30
+                end
+                local more=#q.objectives-3
+                if more>0 then
+                    lines[#lines+1]=T(more==1 and '%d more objective' or '%d more objectives'):format(more)
+                    height=height+16
+                end
+                lines[#lines+1]=T(q.x and 'Destination verified on this map.' or 'A destination on this map is not verified.')
+                height=height+30
+            end
+            local control=questHelp.detailsButton
+            invoke(control,'SetText',T(details and 'Hide objectives' or 'Objectives'))
+            bind(control,function()
+                local now=safe(BackstageForeverCompassQuestContext)
+                if helper('questTracker') and questHelp.same(scope,now,true) and questHelp.id(now)==id then
+                    questHelp.details=not details and {scope=now,id=id} or nil
+                end
+                update()
+            end,INSET,q.x and half or WIDE)
+        end
         if q.x then
             bind(questHelp.waypoint,function()
                 if not helper('questTracker') then update();return end
@@ -309,8 +343,9 @@ function questHelp.paint(lines,bottom)
                 if not fresh or fresh.phase~=q.phase or fresh.objective~=q.objective or fresh.label~=q.label
                     or fresh.remaining~=q.remaining or fresh.x~=q.x or fresh.y~=q.y then update();return end
                 safe(BackstageForeverGuide,('guide %d %s %d %.6f %.6f %s'):format(q.id,q.phase,now.map,q.x,q.y,now.build))
-            end)
+            end,INSET+half+4,half)
         end
+        if q.phase then bottom=bottom+26 end
     end
     local review=questHelp.review
     if review then
@@ -320,6 +355,7 @@ function questHelp.paint(lines,bottom)
             lines[#lines+1]=T('Before you leave:')..' '..text(now.title,60)
             height=height+30
             bind(questHelp.dismiss,function() questHelp.review=nil;update() end)
+            bottom=bottom+26
         else questHelp.review=nil end
     end
     return height,bottom-start
@@ -351,7 +387,7 @@ update=function()
     if notNowButton then safe(notNowButton.Disable,notNowButton);safe(notNowButton.SetScript,notNowButton,'OnClick',nil)end
     safe(waypointButton.Disable,waypointButton)
     safe(waypointButton.SetScript,waypointButton,'OnClick',nil)
-    if not visible then endDetour(true) end
+    if not visible then questHelp.details=nil;endDetour(true) end
     if combat() or not visible or not active then safe(panel.Hide,panel);return end
     local lines={'Getting ready. If this stays, type /reload once.'}
     local showProfessionDetails=professionDetails
@@ -672,7 +708,7 @@ BackstageForeverHUDUpdate=function(character,turnedIn)
 end
 BackstageForeverHUDSession=function(event)
     endDetour(false);resumed=nil;finished=nil
-    questHelp.pin=nil;questHelp.retire(true)
+    questHelp.pin=nil;questHelp.details=nil;questHelp.retire(true)
     epoch=epoch+1;latest=nil;ownerId=nil;preparation=nil;captureMessage=nil;selectedCoach=nil;dismissed={};dismissOrder={};questDetails=false;professionDetails=false
     if preparationLine then safe(preparationLine.SetText,preparationLine,'') end
     onMyWayFresh=false;clearOnMyWay()
@@ -812,7 +848,8 @@ local function initialize()
     onMyWayNotNow:SetPoint('BOTTOMLEFT',238,134);onMyWayNotNow:SetSize(80,22);onMyWayNotNow:SetText(T('Not now'))
     takeDetour=CreateFrame('Button','BackstageForeverCompassTakeDetour',panel,'UIPanelButtonTemplate');takeDetour:SetSize(WIDE,22)
     waypointButton=CreateFrame('Button','BackstageForeverCompassWaypoint',panel,'UIPanelButtonTemplate');waypointButton:SetPoint('BOTTOMLEFT',INSET,51);waypointButton:SetSize(WIDE,24);waypointButton:SetText(T('Show waypoint'))
-    questHelp.waypoint=button('BackstageForeverCompassTrackedWaypoint',INSET,WIDE);questHelp.waypoint:SetText(T('Show tracked quest waypoint'))
+    questHelp.waypoint=button('BackstageForeverCompassTrackedWaypoint',INSET,WIDE);questHelp.waypoint:SetText(T('Quest waypoint'))
+    questHelp.detailsButton=button('BackstageForeverCompassTrackedDetails',INSET,WIDE)
     questHelp.dismiss=button('BackstageForeverCompassLeavingDismiss',INSET,WIDE);questHelp.dismiss:SetText(T('Dismiss before-you-leave tip'))
     update()
 end

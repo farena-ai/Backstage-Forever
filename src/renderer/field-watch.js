@@ -3,7 +3,7 @@
 
   const prefix = "bf-field-watch-v1:";
   const maxMaterials = 20;
-  const categories = { quests: "Quest turn-ins", trainers: "Class trainers in your zone" };
+  const categories = { quests: "Quest turn-ins", trainers: "Class trainers in your zone", gathering: "Gathering spots for my saved skills" };
   const items = value => Array.isArray(value) ? value : [];
   const idNumber = value => Number.isSafeInteger(value) && value > 0;
   const validOwner = id => typeof id === "string" && id.length > 0 && id.length <= 256;
@@ -44,7 +44,8 @@
       const material = materialRecord(item);
       if (material) materials.set(material.itemId, material);
     }
-    return { quests: settings?.quests === true, trainers: settings?.trainers === true, materials: [...materials.values()] };
+    return { quests: settings?.quests === true, trainers: settings?.trainers === true,
+      gathering: settings?.gathering === true, materials: [...materials.values()] };
   }
 
   function createStore(storage) {
@@ -69,7 +70,7 @@
     }
 
     function write(id, data) {
-      if (!data.quests && !data.trainers && !data.materials.length) return remove(id);
+      if (!data.quests && !data.trainers && !data.gathering && !data.materials.length) return remove(id);
       try {
         storage.setItem(prefix + id, JSON.stringify(data));
         return true;
@@ -95,12 +96,12 @@
       setMaterial: (id, row, build, enabled) => updateMaterial(id, observedMaterial(row, build), enabled) };
   }
 
-  function evaluate(settings, { profileId, advice, zone, pending = false, liveSignal, liveProfileId, liveMapId } = {}) {
+  function evaluate(settings, { profileId, advice, zone, pending = false, opportunities = false, liveSignal, liveProfileId, liveMapId } = {}) {
     if (pending || !validOwner(profileId) || advice?.profileId !== profileId || advice.status !== "ok") return [];
     const { character, log } = advice;
     const rows = new Map(), dated = savedDate(character?.savedAt);
     const ownsLive = (liveSignal === undefined || liveSignal === "live") && (liveProfileId === undefined || liveProfileId === profileId);
-    if (settings.quests && log?.known === true && (log.live === true ? ownsLive : dated)) {
+    if (!opportunities && settings.quests && log?.known === true && (log.live === true ? ownsLive : dated)) {
       for (const quest of items(log.ready).slice(0, 35)) {
         if (!idNumber(quest?.id)) continue;
         const key = `quest:${quest.id}`;
@@ -131,6 +132,19 @@
       const key = `material:${material.itemId}`;
       rows.set(key, { key, title: material.name, evidence: "historical-gathering", zoneEvidence, zoneName, sources });
     }
+    if (settings.gathering && dated) {
+      const ranked = items(zone.gathering).filter(spot => coordinates(spot) && label(spot.label, null) && typeof spot.eligible === "boolean" &&
+        Number.isInteger(spot.rank) && spot.rank >= 0 && Number.isInteger(spot.needed) &&
+        (spot.build ? dateOnly(spot.lastSeen) && buildPatch(spot.build) === buildPatch(character.clientBuild) : spot.source === "Efficient Games, CC BY 4.0"));
+      let count = 0;
+      for (const spot of ranked.sort((a, b) => Number(b.eligible) - Number(a.eligible))) {
+        const key = `gathering:${spot.label}`;
+        if (rows.has(key)) continue;
+        rows.set(key, { key, title: spot.label, evidence: "historical-skill", zoneEvidence, zoneName,
+          observedAt: spot.lastSeen, build: spot.build, rank: spot.rank, needed: spot.needed, eligible: spot.eligible });
+        if (++count >= 4) break;
+      }
+    }
     return [...rows.values()];
   }
 
@@ -156,17 +170,21 @@
         : `Ready in your last saved quest log · ${new Date(row.observedAt).toLocaleString()}`;
       return `<li><strong>${esc(row.title)}</strong><br><small>${esc(evidence)}</small> <button type="button" data-quest-open="${row.questId}"${keyAttr(row.key)}>Open quest</button></li>`;
     }
-    const zone = `${row.zoneEvidence === "live-zone" ? "Your zone" : "Last saved zone"} · ${row.zoneName}`;
+    const zone = `${row.zoneEvidence === "live-zone" ? "Live zone" : "Last saved zone"} · ${row.zoneName}`;
     if (row.map) return `<li><strong>${esc(row.title)}</strong><br><small>Class trainer reference · ${esc(zone)} · Confirm services in WoW.</small> <button type="button" data-field-watch-map="${esc(row.key)}"${keyAttr(row.key)}>Show on map</button></li>`;
+    if (row.evidence === "historical-skill") {
+      const source = row.observedAt ? `Seen ${row.observedAt} on ${row.build}` : "Bundled Forever reference · Observation date unavailable";
+      return `<li><strong>${esc(row.title)}</strong><br><small>${esc(zone)} · ${esc(source)} · Saved skill ${esc(row.rank)} ${row.eligible ? "meets" : "is below"} ${esc(row.needed)}. Current availability is unknown.</small></li>`;
+    }
     const sources = row.sources.map(source => `${source.name} (${source.observedOn}, build ${source.referenceBuild})`).join(" · ");
     return `<li><strong>${esc(row.title)}</strong><br><small>Historical gathering reference · ${esc(zone)} · ${esc(sources)}. Current nodes and access are unknown.</small></li>`;
   }
 
-  function panel(settings, rows, error) {
-    const selected = settings.quests || settings.trainers || settings.materials.length > 0;
-    const controls = Object.entries(categories).map(([kind, name]) => `<label class="check-label"><input type="checkbox" data-field-watch-category="${kind}"${keyAttr(kind)}${settings[kind] ? " checked" : ""}>${esc(name)}</label>`).join("");
+  function panel(settings, rows, error, opportunities) {
+    const selected = (!opportunities && settings.quests) || settings.trainers || settings.gathering || settings.materials.length > 0;
+    const controls = Object.entries(categories).filter(([kind]) => !opportunities || kind !== "quests").map(([kind, name]) => `<label class="check-label"><input type="checkbox" data-field-watch-category="${kind}"${keyAttr(kind)}${settings[kind] ? " checked" : ""}>${esc(name)}</label>`).join("");
     const materials = settings.materials.map(({ itemId, name }) => `<li>${esc(name)} <button type="button" data-field-watch-remove="${itemId}"${keyAttr(`remove:${itemId}`)} aria-label="Stop watching ${esc(name)}">Remove</button></li>`).join("");
-    return `<details class="now-card" data-field-watch-panel><summary${keyAttr("summary")}>Field Watch${rows.length ? ` · ${rows.length} ${rows.length === 1 ? "match" : "matches"}` : ""}</summary>
+    return `<details class="${opportunities ? "nearby-watches" : "now-card"}" data-field-watch-panel><summary${keyAttr("summary")}>${opportunities ? "Nearby Watches" : "Field Watch"}${rows.length ? ` · ${rows.length} ${rows.length === 1 ? "match" : "matches"}` : ""}</summary>
       <p>Choose what to watch for this character. Watches are stored on this device.</p>
       ${controls}${materials ? `<h3>Watched materials</h3><ul>${materials}</ul>` : ""}
       <p><button type="button" class="subtle" data-nav="preparation"${keyAttr("workshop")}>Choose materials in Workshop</button></p>
@@ -201,7 +219,7 @@
         update(store.updateMaterial(view.context.profileId, { itemId: Number(control.dataset.fieldWatchRemove) }, false));
       } else {
         const map = view.rows.find(row => row.key === control.dataset.fieldWatchMap)?.map;
-        if (map && root.WorldMapView?.focus(map)) root.document.querySelector('[data-nav="world-map"]')?.click();
+        if (map && root.WorldMapView?.focus({ ...map, advisorProfile: view.context.profileId })) root.document.querySelector('[data-nav="world-map"]')?.click();
       }
     });
   }
@@ -220,7 +238,7 @@
     const settings = store.read(context.profileId);
     view.rows = evaluate(settings, context);
     const hasCharacter = validOwner(context.profileId) && !context.pending && context.advice?.profileId === context.profileId && context.advice.status !== "no-character";
-    const markup = hasCharacter ? panel(settings, view.rows, view.error) : "";
+    const markup = hasCharacter ? panel(settings, view.rows, view.error, context.opportunities) : "";
     if (markup === view.markup && (!markup || node.firstElementChild)) return;
     const open = sameOwner && node.querySelector("details")?.open;
     const active = root.document.activeElement;
@@ -260,5 +278,7 @@
     });
   }
 
-  root.FieldWatch = { slot, paint, materialControl, bindWorkshop, remove: store.remove };
+  root.FieldWatch = { slot, paint, materialControl, bindWorkshop, remove: store.remove,
+    watchesGathering: id => store.read(id).gathering,
+    needsZone: id => { const settings = store.read(id); return settings.trainers || settings.gathering || settings.materials.length > 0; } };
 })(globalThis);

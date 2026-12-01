@@ -1,6 +1,27 @@
 # Backstage Forever next release roadmap
 
-The next release builds on the eight adventure features in v1.29.12 and adds live expeditions and five follow-on workflows. Each uses the current views and character store and provides an offline path wherever its evidence permits.
+The live expedition and five follow-on workflows shipped in 1.29.13. The 1.29.14 candidate adds Companion guidance that arrives as the player makes progress.
+
+## Proactive Companion
+
+1. **Live quest hand-in cue.** Show a small cue above the chat when a quest moves from in progress to ready in consecutive complete live logs for the selected character. Use the shared advisor for a verified map action. Keep it local, preserve the chat draft, and let the player dismiss it. Suppress cues in Discovery Mode and start fresh when the connection or character changes.
+2. **Explain expedition changes.** When a confirmed turn-in advances an expedition, show what just finished and why the next stop was chosen. Use the shared route decision and preserve explicit pins and saved-state labels.
+3. **Extend Field Watch with useful opportunities.** Bring opted-in trainer and profession watches into Companion, prioritized by the current zone and the player’s verified or saved skill. Show observation dates for materials and qualify availability.
+4. **Broaden Forever evidence.** Build on real questions and repeated gaps in quest hand-ins, NPC locations, and walking routes. Verify new facts against applicable Forever builds and keep source notes available on demand.
+
+For the first milestone, feed the Companion’s existing refresh with the shared leveling advice. Test live progress, initial and reconnect baselines, character switching, unknown destinations, dismissal, and typing through a live cue. Verify the cue and map action with the existing isolated Windows game-bridge fixture.
+
+The candidate includes the turn-in explanation and per-character Nearby Watches. The first evidence expansion adds two directed road itineraries, named Blizzard hotfix answers, and clearer quest hand-in wording for Exploring the Horde. Native WoW checks and wider source coverage continue after this candidate.
+
+### Automatic guidance release plan
+
+| Milestone | Behavior and verification |
+| --- | --- |
+| Timely suggestion | One shared next step on Now, World Map and Companion. A newly ready quest or a newly nearby verified hand-in can raise the cue. Verify quiet login, multipart logs, combat, character switching, dismissals and the exact map target. |
+| Session recovery | Restore an unfinished expedition for its recorded character within its original session. Rebuild directions from current evidence and honor explicit pins. Exercise restart, outdated saves, expiration and profile deletion. |
+| Nearby errands | Group other confirmed turn-ins, a relevant trainer and opted-in historical material leads near the shared stop. Keep the group in one zone, cap its length and state evidence and availability. Test mismatched zones and skill limits. |
+| Compass in WoW | Use existing supported addon APIs to highlight a current quest action and reveal its evidence or details. Verify combat, visibility, explicit control and unknown destinations in Lua. |
+| Forever evidence | Use reviewed Forever records and observed player questions to improve hand-ins, NPC locations and travel. Exercise ambiguity, different builds and gaps in the offline fixtures. |
 
 ## Core release scope
 

@@ -88,8 +88,8 @@ function checkBundle() {
     pack.nodes.length !== 30 ||
     pack.edges.length !== 20 ||
     pack.negatives.length !== 1 ||
-    pack.itineraries.length !== 9 ||
-    pack.sources.length !== 13
+    pack.itineraries.length !== 11 ||
+    pack.sources.length !== 14
   )
     throw Error("Travel pinned coverage mismatch.");
   const license = fs.readFileSync(path.join(dir, "LICENSE-CC-BY-4.0.txt"));

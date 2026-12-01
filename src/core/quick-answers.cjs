@@ -6,11 +6,12 @@
 const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’‘']/g, "").replace(/[^a-z0-9#]+/g, " ").trim();
 const { talentQuickAnswer } = require("./talent-context.cjs");
 const { recommendSteps } = require("./next-step.cjs");
+const { usable } = require("./build-compat.cjs");
 const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
 const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?|how to (do|finish|complete)|help( me)? (with|on|for)|stuck (on|with)|what do i do (for|in|with|on)|where do i (go|find|get) .*(for|in) (the )?(quest )?)\b/;
 const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where should i (level|go|quest)|next step|what to do next|where (do|should) i level)\b/;
-const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop)(?: in wow forever)?$/.test(norm(question));
+const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on))(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
 const COMPLETION_QUERY = /^(?:(?:have|do) i (?:already )?(?:have |completed? )?|did i (?:already )?complete )(.+?)(?: (?:already|completed?|yet))+$/;
 const isQuestProgressQuestion = (question) => {
@@ -33,6 +34,54 @@ function questQuery(text) {
 }
 function lines(title, items) { return items.length ? `${title}\n${items.map((t) => `• ${t}`).join("\n")}` : ""; }
 
+const QUEST_START = /^(?:where (?:do|can|should) i (?:pick up|start|accept)|who (?:gives|starts|offers)|(?:where|who) is the quest giver for) (.+)$/i;
+
+function questStartAnswer(question, { index, profile = {} }) {
+  const prompt = question.trim().replace(/[?!.]+$/, "").replace(/ in (?:world of warcraft|wow) forever$/i, "");
+  const match = QUEST_START.exec(prompt);
+  if (!match) return null;
+  const rawTitle = match[1];
+  const explicit = /quest giver for/i.test(prompt.slice(0, -rawTitle.length)) || /^(?:(?:the )?quest\b|#\d)/i.test(rawTitle);
+  const title = rawTitle.replace(/^(?:the )?quest\s+(?=\S)/i, "").replace(/^["“](.+)["”]$/, "$1").trim();
+  const idMatch = /^#?(\d{1,10})$/.exec(title);
+  const query = idMatch ? String(Number(idMatch[1])) : title;
+  const reply = (text, topic = "quest-start") => ({ text, topic });
+  if (/^(?:this|my|the|a) quest$/i.test(rawTitle))
+    return reply("Which quest are you looking for? Tell me its title or quest ID.", "quest-clarify");
+  if (!index?.pack || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query))
+    return explicit ? reply("The local quest reference cannot check that request. Try the quest title or numeric quest ID.") : null;
+  const { pack } = index;
+  const sampled = profile.clientBuild === pack.build || pack.builds?.some(b => b.build === profile.clientBuild);
+  const covered = !profile.clientBuild || usable(pack.build, profile.clientBuild);
+  const rows = index.search(query, { ...profile, clientBuild: undefined }, { includeReferenceOnly: true, exactTitle: true })
+    .filter(row => !idMatch || row.id === Number(query));
+  if (!rows.length) return explicit ? reply(`I found no quest matching “${title}” in the local Forever reference. Check the title or quest ID in your quest log.`) : null;
+  if (!covered) return reply(`I don't have quest-giver observations for your Forever build ${profile.clientBuild}.`);
+  if (rows.length > 1)
+    return reply(`${lines("I found several quests with that title.", rows.slice(0, 5).map(row => `#${row.id} · ${row.title}${row.level ? ` (level ${row.level})` : ""}`))}\nTell me the quest ID to check its giver.`, "quest-choices");
+  const d = index.details(profile, rows[0].id);
+  if (!d.record) return reply(`The Forever reference has no quest-giver record for #${rows[0].id}.`);
+  if (d.status === "conflict") return reply(`The saved quest title for #${rows[0].id} differs from the English Forever reference. Check the quest title in game before using the reference.`);
+  const heading = `**${d.record.title}** (#${d.record.id})`;
+  const faction = profile.faction;
+  const sources = d.provenance;
+  const merged = pack.builds?.length > 1;
+  const carried = profile.clientBuild && !sampled ? " Your game is on an unsampled build of the same patch." : "";
+  const source = `Source: Efficient Games, CC BY 4.0 · ${merged ? `Forever observations across ${pack.builds.length} builds, compiled` : `Forever build ${sources.build}, observed`} through ${sources.observedThrough}.${carried}\n${merged ? sources.url.slice(0, sources.url.lastIndexOf("/")) : sources.url}`;
+  if (faction && d.record.sides?.length === 1 && d.record.sides[0].toLowerCase() !== faction.toLowerCase())
+    return reply(`${heading}\n\nThe recorded quest is for ${d.record.sides[0]}. Pickup for your ${faction} character is unverified.\n\n${source}`);
+  const { placeLabel } = require("./companion-intents.cjs");
+  const describe = ({ name, kind, id, lastSeen, positions = [] }) => {
+    const locations = positions.filter((point, i) => positions.findIndex(p => p.mapId === point.mapId) === i).slice(0, 2)
+      .map(p => `${placeLabel(p) || `map #${p.mapId}`} around ${pct(p.x)}, ${pct(p.y)}`);
+    return `${name || `${kind === "object" ? "Object" : "NPC"} #${id}`} · ${locations.join(" or ") || "location unknown"}${lastSeen ? ` · last recorded ${lastSeen}` : ""}`;
+  };
+  const givers = d.givers.filter(giver => !faction || !giver.side || giver.side.toLowerCase() === faction.toLowerCase());
+  const where = givers.length ? lines("Recorded quest giver", givers.slice(0, 3).map(describe))
+    : "The recorded giver is unknown for this quest.";
+  return reply(`${heading}\n\n${where}\n\n${source}`);
+}
+
 function turnInLocation(receiver) {
   if (!receiver) return "The turn-in NPC is missing from the Forever reference.";
   const location = receiver.locations?.[0];
@@ -40,16 +89,17 @@ function turnInLocation(receiver) {
 }
 
 function questAnswer(question, { tools, live }) {
-  const q = norm(question);
+  const q = norm(question).replace(/ in (?:world of warcraft|wow) forever$/, "");
   const thisQuest = /\b(this|my|current|tracked) quest\b/.test(q);
   let id = null, title = null;
   if (thisQuest && live?.quest?.id) id = live.quest.id;
   const turnIn = isTurnInQuestion(question);
-  const query = turnIn && !/["“”]/.test(question)
+  const directHandIn = /^(?:where|who) is the (?:quest )?(?:turn|hand) in (?:for|of) (.+)$/.exec(q);
+  const query = directHandIn?.[1] || (turnIn && !/["“”]/.test(question)
     ? q.replace(/^(?:where|can|how|who|is|did|have)\s+(?:(?:do|can|should|would|is)\s+)?(?:i\s+)?(?:already\s+)?/, "")
       .replace(/^(?:turn(?:ed)?|hand(?:ed)?) (?:in )?/, "")
       .replace(/\s+(?:yet|now|already)(?=\s|$)/g, "").replace(/\s+in(?: to)?(?: wow forever)?$/, "").replace(/^quest\s+(?=#?\d+$)/, "").trim()
-    : !/["“”]/.test(question) && q.match(COMPLETION_QUERY)?.[1] || questQuery(question);
+    : !/["“”]/.test(question) && q.match(COMPLETION_QUERY)?.[1] || questQuery(question));
   if (thisQuest && !id && isQuestProgressQuestion(question))
     return { text: "Which quest do you mean? Tell me its quest title or ID, or track it in game so the live link can identify it.", topic: "quest-clarify" };
   if (!id && query.length >= 3) {
@@ -87,7 +137,10 @@ function questAnswer(question, { tools, live }) {
     return result();
   }
   const receiver = d.turnIns?.[0];
-  const turnInPoint = turnInLocation(receiver);
+  const tourNote = id === 93739 && receiver?.id === 4949 && turnIn
+    ? " Cairne Bloodhoof is a tour objective in Thunder Bluff. Return to Thrall in Grommash Hold after the conversations are credited.\n\nSource: Exploring the Horde walkthrough\nhttps://playermanual.com/games/world-of-warcraft/forever/leveling-quests/exploring-the-horde-skyborne/"
+    : "";
+  const turnInPoint = turnInLocation(receiver) + tourNote;
   if (progress?.readyToTurnIn) {
     out.push(`${progressLabel} · Ready to turn in. ${turnInPoint}`);
     return result();
@@ -121,12 +174,16 @@ function nextAnswer(advice) {
   const freshness = `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
-    if (!step) return { text: `${out[0]}\n\nNo next action is available from your current journal.\n\n${freshness}.`, kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
+    const expedition = advice.expedition;
+    const progress = expedition?.progress;
+    if (progress) out.push(`Turn-in confirmed · ${progress.title} (${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}).`);
+    if (!step) return { text: [...out, "No next action is available from your current journal.", `${freshness}.`].join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
     const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
     const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
     out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
+      expedition?.status === "pinned" ? "Your pinned quest takes priority." : step.choiceReason,
       `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
-    return { text: out.join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+    return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
   }
   const steps = recommendSteps(advice).filter(step => step.kind !== "zone").slice(0, 3).map(step => {
     const point = step.where && step.kind !== "turnin" ? ` · ${step.where.mapName || "Map " + step.where.mapId} ${pct(step.where.x)}, ${pct(step.where.y)}` : "";
@@ -229,4 +286,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isQuestProgressQuestion, questAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

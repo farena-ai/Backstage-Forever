@@ -211,7 +211,12 @@ app.on("second-instance", () => {
 });
 app.whenReady().then(async () => {
   if (!ownsInstance) return;
-  let fieldDispatch;
+  let fieldDispatch, expeditions;
+  const expeditionOwner = (profile) => JSON.stringify([profile?.source?.id, profile?.clientBuild]);
+  const retainExpeditions = () => {
+    try { expeditions.retain(new Map(store.state.profiles.map(p => [p.id, expeditionOwner(p)]))); }
+    catch { /* A checkpoint write can retry without blocking ordinary journal saves. */ }
+  };
   const privateWeekly = new (require("./core/private-weekly.cjs").PrivateWeekly)();
   const privateAfterAction = new (require("./core/private-after-action.cjs").PrivateAfterAction)();
   try {
@@ -220,6 +225,9 @@ app.whenReady().then(async () => {
     const freshInstall = !["state.json", "credentials.json", "game-connection.private.json", "updates/preferences.json", "Local Storage"]
       .some(name => fs.existsSync(path.join(dataDir, name)));
     store = new Store(app.getPath("userData"), safeStorage);
+    const { ExpeditionStore } = require("./core/expedition-persistence.cjs");
+    expeditions = new ExpeditionStore({ file: path.join(dataDir, "expeditions.json") });
+    retainExpeditions();
     companionContext = new CompanionContext(() => store.state);
     companionRequest = new CompanionRequest(companionContext);
     memory = new MemoryService({ store, context: companionContext });
@@ -232,6 +240,7 @@ app.whenReady().then(async () => {
     store.onStateChange = () => {
       companionContext.sync(); characterGuidance?.sync();
       privateWeekly.sync(store.state); privateAfterAction.sync(store.state);
+      retainExpeditions();
       try { economy?.absorb(store.state); } catch { /* History keeping must never block a save. */ }
       try { journeyStore?.absorb(store.state); } catch { /* Neither must the Journey's notes. */ }
       try { routeEdits?.absorb(store.state); challengeRuns?.absorb(store.state); } catch { /* Nor route edits and challenge runs. */ }
@@ -386,8 +395,9 @@ app.whenReady().then(async () => {
       await game.disconnect(); latestObservation = null; latestObservationRoot = null;
       // A live disconnect alone cannot prevent the saved source reopening next launch.
       store.recovery.disconnectSavedGame();
+      expeditions.clear();
       const result = await operation();
-      nearbyLoops.clear(); dismissedNow.clear(); expeditions.clear();
+      nearbyLoops.clear(); dismissedNow.clear();
       privateWeekly.clear();
       privateAfterAction.clear();
       return result;
@@ -691,10 +701,7 @@ app.whenReady().then(async () => {
         });
       }
     }
-    const saved = store.saveState(next);
-    const retained = new Set(next.profiles.map(p => p.id));
-    for (const id of expeditions.keys()) if (!retained.has(id)) expeditions.delete(id);
-    return saved;
+    return store.saveState(next);
   });
   handle("saveProvider", (input) => {
     v.object(input, ["provider", "model", "endpoint", "apiKey", "authMode"]);
@@ -903,12 +910,9 @@ app.whenReady().then(async () => {
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
   const { startExpedition, updateExpedition, repairStop } = require("./core/live-expedition.cjs");
-  const nearbyLoops = new Map(), dismissedNow = new Map(), expeditions = new Map();
+  const nearbyLoops = new Map(), dismissedNow = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
-  const loopOwner = (id) => {
-    const p = leveling.profile(id);
-    return JSON.stringify([p?.source?.id, p?.clientBuild]);
-  };
+  const loopOwner = (id) => expeditionOwner(leveling.profile(id));
   function stepOptions(id) {
     const pinned = store.state.objectives?.find((o) => o.profileId === id && o.kind === "quest" && !o.completion);
     const selected = leveling.profile(id);
@@ -929,20 +933,28 @@ app.whenReady().then(async () => {
     found.loop = advanceLoop(found.loop, advice, holdPosition);
     return found.loop;
   }
+  function planExpedition(id, session, advice, plan, options, confirm) {
+    const repair = session.repairs ? repairStop(companionService.vendorPack, leveling.profile(id), advice.character.position) : null;
+    return updateExpedition(session, advice, plan.recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+  }
   function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id), confirm = null) {
     if (advice.status !== "ok") return advice;
     const options = stepOptions(id), loop = currentLoop(id, advice, options);
     const plan = planNextAction(advice, options, loop);
     const current = expeditions.get(id);
-    if (current && (current.owner !== loopOwner(id) || Date.now() >= current.session.endsAt)) expeditions.delete(id);
-    if (current && expeditions.has(id)) {
-      const repair = current.session.repairs ? repairStop(companionService.vendorPack, leveling.profile(id), advice.character.position) : null;
-      const expedition = updateExpedition(current.session, advice, plan.recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+    if (current && current.owner === loopOwner(id) && Date.now() < current.session.endsAt) {
+      const before = confirm ? structuredClone(current.session) : null;
+      const expedition = planExpedition(id, current.session, advice, plan, options, confirm);
+      if (current.restored) expedition.restored = true;
+      try { expeditions.checkpoint(id); }
+      catch (error) {
+        if (before) { current.session = before; throw error; }
+      }
       const completedKeys = new Set(expedition.completed.map(step => step.key));
       const remaining = step => step && !completedKeys.has(step.key) && !current.session.confirmedTurnIns.has(step.questId);
       const recommendations = plan.recommendations.filter(remaining);
       const pin = options.pinnedQuest != null ? recommendations.find(step => step.questId === options.pinnedQuest) : null;
-      if (expedition.next && pin && expedition.next.questId !== pin.questId) {
+      if (pin && expedition.status !== "paused" && expedition.next?.questId !== pin.questId) {
         return { ...advice, recommendations, loop: null, loopStep: null, nextAction: pin, expedition: { ...expedition, next: null, status: "pinned" } };
       }
       const nextAction = expedition.next || (remaining(plan.nextAction) ? plan.nextAction : recommendations[0] || null);
@@ -980,8 +992,9 @@ app.whenReady().then(async () => {
         Object.keys(value).sort().join(",") === "minutes,repairs") {
       const session = startExpedition(advice, value);
       if (!session) throw Error("Choose a session length and check your character.");
-      if (expeditions.has(id)) throw Error("End the current expedition first.");
-      if (expeditions.size >= 20) expeditions.delete(expeditions.keys().next().value);
+      if (expeditions.get(id)?.owner === loopOwner(id)) throw Error("End the current expedition first.");
+      const options = stepOptions(id);
+      planExpedition(id, session, advice, planNextAction(advice, options), options);
       expeditions.set(id, { owner: loopOwner(id), session });
     } else if (action === "end" && args.length === 2) {
       expeditions.delete(id);
@@ -1698,6 +1711,7 @@ app.whenReady().then(async () => {
       const knowledgeReset = knowledge.reset();
       await game.reset();
       store.recovery.disconnectSavedGame();
+      expeditions.clear();
       latestObservation = null;
       const updateReset = updater.reset();
       chatgpt.reset();
@@ -1707,7 +1721,6 @@ app.whenReady().then(async () => {
       guildRuns.reset();
       localPlanPack.reset();
       const fresh = store.reset();
-      expeditions.clear();
       privateAfterAction.clear();
       wishlist?.clear(); // starred loot belongs to the characters just deleted
       statWeights?.clear(); gearPins?.clear(); // and so do their stat weights and pinned gear targets

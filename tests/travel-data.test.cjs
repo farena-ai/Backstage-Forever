@@ -42,7 +42,7 @@ test("research-only master exclusion detects a nested node-77 mutation", () => {
   nodes[0].flightMaster.taxiNode = 77;
   assert.equal(hasResearchOnlyMaster(nodes), true);
 });
-test("bounded shipped pack validates with six independent flights and original one-way curation", () => {
+test("bounded shipped pack validates with six independent flights and directed road curation", () => {
   const p = api().loadTravelReference(Buffer.from(JSON.stringify(pack())));
   assert.equal(p.product, "wowf");
   assert.equal(p.edges.filter((e) => e.mode === "flight").length, 6);
@@ -58,7 +58,7 @@ test("bounded shipped pack validates with six independent flights and original o
   assert.equal(p.negatives.length, 1);
   assert.equal(p.negatives[0].from, "orgrimmar");
   assert.deepEqual(p.itineraries.map(({ from, to }) => [from, to]), [
-    ["orgrimmar", "thunder-bluff"], ["thunder-bluff", "stonetalon-mountains"], ["mulgore", "stonetalon-mountains"],
+    ["orgrimmar", "thunder-bluff"], ["thunder-bluff", "orgrimmar"], ["mulgore", "crossroads"], ["thunder-bluff", "stonetalon-mountains"], ["mulgore", "stonetalon-mountains"],
     ["barrens", "stonetalon-mountains"], ["stonetalon-mountains", "barrens"], ["astranaar", "stonetalon-mountains"],
     ["ashenvale", "stonetalon-mountains"], ["elwynn-forest", "westfall"], ["westfall", "elwynn-forest"],
   ]);

@@ -2,6 +2,8 @@
 // Zone briefing: "you are here" in one card. Everything useful about the zone the character is in,
 // for their level and faction, nearest first. Built only from bundled reference packs and the map.
 const { MAP_NAMES } = require("./map-names.cjs");
+const { rankResources } = require("./resource-atlas.cjs");
+const { usable } = require("./build-compat.cjs");
 
 const dist = (a, b) => (a && b && Number.isFinite(a.x) && Number.isFinite(b.x) ? Math.hypot(a.x - b.x, a.y - b.y) : 9);
 const friendly = (faction, side) => !faction || !side || side === "Both" || side === faction;
@@ -32,6 +34,9 @@ function zoneBriefing({ build, profile, band = null, packs = {} }) {
   const classTrainers = cls ? nearest(trainers.filter((t) => String(t.title).toLowerCase() === cls).map((t) => { const p = spot(mapId, t); return p && place(t.name, t.title, p, t.id); }), here, 1) : [];
   const professionTrainers = nearest(trainers.filter((t) => t.trainerType === 2 || /trainer|journeyman|expert|artisan|cook|skinner|miner|herbalist|fisher/i.test(t.title)).filter((t) => String(t.title).toLowerCase() !== cls && !/^(priest|mage|warrior|warlock|shaman|druid|hunter|rogue|paladin|pet|portal) trainer$/i.test(t.title) && t.title !== "Weapon Master").map((t) => { const p = spot(mapId, t); return p && place(t.name, t.title, p, t.id); }), here, 2);
   const repairs = nearest((packs.vendors?.vendors || []).filter((v) => v.repairs && reacts(faction, v.observedReactionsByFaction)).map((v) => { const p = spot(mapId, v); return p && place(v.name, "Repairs your gear", p, v.id); }), here, 2);
+  const gathering = rankResources(pins.filter(pin => Number.isInteger(pin.skill) &&
+    (pin.reference || (pin.lastSeen && usable(pin.build, profile?.clientBuild)))),
+  { ...build.resourceContext, mapId, here, distinct: true });
   // Dangerous ground: elite or much higher-level objective areas, one per creature.
   const seen = new Set(), danger = [];
   for (const a of build.areas || []) {
@@ -51,7 +56,7 @@ function zoneBriefing({ build, profile, band = null, packs = {} }) {
     questsForYou: quests.length,
     objectiveAreas: (build.areas || []).length,
     hub: quests.length ? (() => { const h = require("./leveling.cjs").hubOf(quests); return h && { x: +h.x.toFixed(4), y: +h.y.toFixed(4), quests: h.count }; })() : null,
-    flights, inns, classTrainers, professionTrainers, repairs, danger,
+    flights, inns, classTrainers, professionTrainers, repairs, danger, gathering,
     live: Boolean(build.player?.live),
   };
 }

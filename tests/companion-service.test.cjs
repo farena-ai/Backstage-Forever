@@ -113,6 +113,103 @@ test('public Forever lore questions get dated Blizzard sources without inference
  }
 });
 
+test('named Forever forge and quest hotfix questions stay offline and cite Blizzard', async () => {
+  const f = fixture();
+  f.transport(() => assert.fail('reviewed Forever guidance went to a provider'));
+  for (const [question, expected] of [
+    ['Where is Toron Rockhoof’s forge?', /Summit of Eternity.*blacksmithing.*smelting/s],
+    ['Where is Toron Rockhoof?', /current position is unverified.*forge and anvil in Summit of Eternity/s],
+    ['What changed in Dunston Checks Out?', /Riverglades.*runs near the end/s],
+  ]) {
+    const reply = await f.ask(question, { shareProfile: false });
+    assert.equal(reply.topic, 'forever-field-note');
+    assert.match(reply.text, expected);
+    assert.match(reply.text, /news\.blizzard\.com/);
+  }
+});
+
+test('quest pickup uses pinned Forever observations for both factions with or without a model', async () => {
+ const f = fixture();
+ const { KnowledgeIndex } = require('../src/core/knowledge.cjs');
+ const index = new KnowledgeIndex(require('../data/forever/pack.json'));
+ f.service.knowledge = { index: () => index, bundled: index };
+ f.transport(() => assert.fail('quest pickup went to a provider'));
+ for (const model of ['fixture', '']) {
+  f.state.provider.model = model;
+  const horde = await f.ask('Where do I pick up Plainstrider Menace?', {shareProfile:false});
+  assert.equal(horde.topic, 'quest-start');
+  assert.match(horde.text, /Sergra Darkthorn.*Crossroads.*52\.2, 31\.0/);
+  assert.match(horde.text, /Efficient Games.*Forever.*builds.*2026-11-28/s);
+  const alliance = await f.ask('Where do I start quest #12?', {shareProfile:false});
+  assert.match(alliance.text, /Gryan Stoutmantle.*Sentinel Hill/);
+  assert.match(alliance.text, /github\.com\/JIVESCORP\/eg-link-output-wowf\/tree\/62b0bbc6/);
+ }
+});
+
+test('quest pickup keeps duplicate, missing, incompatible, and conflicting quest evidence explicit', async () => {
+ const f = fixture(), player = f.state.profiles[0];
+ const { KnowledgeIndex } = require('../src/core/knowledge.cjs');
+ const index = new KnowledgeIndex(require('../data/forever/pack.json'));
+ f.service.knowledge = { index: () => index, bundled: index };
+ f.transport(() => assert.fail('unresolved quest pickup went to a provider'));
+ let reply = await f.ask('Who gives The People’s Militia?', {shareProfile:false});
+ assert.equal(reply.topic, 'quest-choices');
+ assert.match(reply.text, /#12\b.*#13\b/s);
+ assert.doesNotMatch(reply.text, /Gryan Stoutmantle/);
+ reply = await f.ask('Where do I pick up quest #854?', {shareProfile:false});
+ assert.match(reply.text, /recorded giver.*unknown/i);
+ assert.doesNotMatch(reply.text, /Thork/);
+ reply = await f.ask('Where do I pick up quest #222222?', {shareProfile:false});
+ assert.match(reply.text, /no.*quest.*222222/i);
+ Object.assign(player, { faction: 'Alliance', clientBuild: index.pack.build });
+ reply = await f.ask('Where do I pick up Plainstrider Menace?');
+ assert.match(reply.text, /Horde.*Alliance/s);
+ assert.doesNotMatch(reply.text, /Sergra Darkthorn/);
+ player.clientBuild = '1.60.1.9999999';
+ reply = await f.ask('Where do I start quest #12?');
+ assert.match(reply.text, /Gryan Stoutmantle.*Sentinel Hill/);
+ assert.match(reply.text, /unsampled build of the same patch/);
+ player.clientBuild = '2.0.0.80000';
+ reply = await f.ask('Where do I start quest #12?');
+ assert.match(reply.text, /don't have.*2\.0\.0\.80000/s);
+ assert.doesNotMatch(reply.text, /Gryan Stoutmantle/);
+ Object.assign(player, { clientBuild: index.pack.build, quests: [{id:12,title:'A Different Quest',objectives:[]}] });
+ reply = await f.ask('Who gives quest #12?');
+ assert.match(reply.text, /title.*differs/i);
+ assert.doesNotMatch(reply.text, /Gryan Stoutmantle/);
+});
+
+test('class mount riding recovery uses official Forever quest and faction cases', async () => {
+ const f = fixture();
+ f.transport(() => assert.fail('official riding guidance went to a provider'));
+ for (const [question, expected, excluded] of [
+  ['I finished Dreadsteed of Xoroth and still need Journeyman Riding. What do I do?', /Dreadsteed of Xoroth.*Horde Warlocks.*Zevrost.*Orgrimmar.*Alliance Warlocks.*Ursula Deline.*Stormwind/s, /Danitha Morr/],
+  ['Does Judgment and Redemption give Journeyman Riding?', /Judgment and Redemption.*Human and Dwarf.*Lord Grayson Shadowbreaker.*Stormwind Cathedral/s, /Ursula Deline|Danitha Morr/],
+  ['Does Justice and Retribution give Journeyman Riding?', /Justice and Retribution.*Forsaken.*Danitha Morr.*Bandarion Keep/s, /Ursula Deline|Grayson Shadowbreaker/],
+ ]) {
+  const reply = await f.ask(question, {shareProfile:false});
+  assert.equal(reply.topic, 'forever-field-note');
+  assert.match(reply.text, expected);
+  assert.doesNotMatch(reply.text, excluded);
+  assert.match(reply.text, /November 25, 2026.*news\.blizzard\.com/s);
+ }
+});
+
+test('asking for the hand-in for Exploring the Horde identifies Thrall from the Forever quest record', () => {
+  const { questAnswer } = require('../src/core/quick-answers.cjs');
+  const pack = require('../data/forever/pack.json');
+  const record = pack.quests[93739];
+  const receiver = pack.npcs[`npc:${record.turnIns[0].id}`];
+  const tools = { lookup(name, input) {
+    if (name === 'search_quests') return { quests: input.query === 'exploring the horde' ? [{ id: 93739, title: record.title }] : [] };
+    return { status: 'found', title: record.title, turnIns: [{ id: receiver.id, name: receiver.name, locations: [{ place: 'Orgrimmar', x: '32.1', y: '37.9' }] }] };
+  } };
+  const answer = questAnswer('Where is the hand-in for Exploring the Horde in WoW Forever?', { tools });
+  assert.equal(answer?.questId, 93739);
+  assert.match(answer.text, /Thrall.*Orgrimmar.*32\.1, 37\.9/);
+  assert.match(answer.text, /Cairne.*objective/);
+});
+
 test('lore matching leaves travel, location and leveling questions to their own paths',()=>{
  const {loreAnswer}=require('../src/core/forever-lore.cjs');
  for(const question of [

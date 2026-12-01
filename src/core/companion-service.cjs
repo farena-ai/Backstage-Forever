@@ -6,9 +6,9 @@ const {ConversationSession}=require('./companion-conversation.cjs');
 const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
 const {createCompanionTools}=require('./companion-tools.cjs');
-const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer}=require('./quick-answers.cjs');
+const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
 const {isBoardingQuestion}=require('./travel.cjs');
-const {loreAnswer}=require('./forever-lore.cjs');
+const {loreAnswer,fieldNoteAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
 const {dungeonQuestion,dungeonAnswer,dungeonFactsQuestion,dungeonFactsAnswer,officialDungeonAnswer}=require('./companion-dungeon.cjs');
 const {resolve:resolveIntent}=require('./companion-intents.cjs');
@@ -103,8 +103,10 @@ class CompanionService {
       const localEvidence = usesLive => characterContext(profile, usesLive && liveFrame, input.shareProfile, checkedAt);
       const toolsFor = (live, liveStatus) => createCompanionTools({profile,shareProfile:input.shareProfile,knowledgeIndex:options.knowledge||this.knowledge.bundled||null,npcReference:this.npcReference,travelReference:this.travelReference,vendorPack:this.vendorPack,acquisitionPack:this.acquisitionPack,contextOptions:options,live,liveStatus,planner:this.planner});
       if(!talentFirst && !needsSynthesis.test(input.prompt)){
-        const lore=loreAnswer(input.prompt);
+        const lore=fieldNoteAnswer(input.prompt)||loreAnswer(input.prompt);
         if(lore)return finishQuick(lore,{kind:'none'});
+        const pickup=questStartAnswer(input.prompt,{index:options.knowledge||this.knowledge.bundled,profile:input.shareProfile?profile:undefined});
+        if(pickup)return finishPrivateQuick(pickup.text,pickup.topic,prepared.meta);
         if(isQuestProgressQuestion(input.prompt)){
           const answer=questAnswer(input.prompt,{tools:toolsFor(liveFrame),live:liveFrame});
           if(answer)return finishQuick(answer,localEvidence(answer.usedLive));
@@ -122,6 +124,10 @@ class CompanionService {
       // The NPC answer wins when it finds the person; otherwise a better understood answer wins.
       const npcAll=talentFirst?null:resolveNpcLocation(prepared.questionForEvidence,{profile,shareProfile:input.shareProfile,currentIndex:options.knowledge||this.knowledge.bundled,historicalPack:this.npcReference,liveFrame});
       const npc=npcAll&&(npcAll.dto?.status==='found'||!verified?.answer||['npc-location','lore','rp'].includes(verified.intent))?npcAll:null;
+      if(!talentFirst&&npc?.dto?.status!=='found'){
+        const note=fieldNoteAnswer(input.prompt,{npcFallback:true});
+        if(note)return finishQuick(note,{kind:'none'});
+      }
       if(npc){
         if(signal.aborted)throw signal.reason;
         this.memory.complete(token,input.prompt,npc.text);

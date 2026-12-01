@@ -144,7 +144,7 @@ window.NowView = (() => {
       pinned: "Your pinned quest comes first.",
       expired: "Session time is up.",
     };
-    const controls = e ? `<p data-expedition-status role="status">${esc(status[e.status] || (a.character.live ? "Following your live character" : "Following your last save"))} · ${e.completed.length} completed</p>
+    const controls = e ? `<p data-expedition-status role="status">${e.restored ? "Resumed expedition · " : ""}${esc(status[e.status] || (a.character.live ? "Following your live character" : "Following your last save"))} · ${e.completed.length} completed</p>
       ${e.stops.length && ["active"].includes(e.status) ? `<ol class="now-expedition-trail">${e.stops.map((stop, index) => `<li${index === 0 ? ' aria-current="step"' : ""}><strong>${esc(stop.title)}</strong><small>${esc(stop.where.mapName || `Map ${stop.where.mapId}`)} · ${stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Reference"}</small></li>`).join("")}</ol>` : ""}
       <div class="now-actions">${e.next ? '<button type="button" class="primary" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}<button type="button" data-now-expedition="end">End expedition</button></div>`
       : `<div class="now-expedition-controls"><label>Session length<select aria-label="Expedition session length" data-expedition-field="minutes">${[15,30,60].map(minutes => `<option value="${minutes}"${minutes === expeditionDraft.minutes ? " selected" : ""}>${minutes} minutes</option>`).join("")}</select></label>
@@ -495,7 +495,8 @@ window.NowView = (() => {
         const hidden = dismissed();
         hidden.keys = [...hidden.keys.filter(key => key !== current.key), current.key].slice(-32);
         try { localStorage.setItem(dismissStorage(hidden.id), JSON.stringify({ day: hidden.day, keys: hidden.keys })); } catch {}
-        void syncDismissals();
+        window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: current.id, dismiss: true } }));
+        void Promise.resolve(syncDismissals()).then(() => window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: current.id } })));
         paint();
         request = null;
         void load();
@@ -542,6 +543,7 @@ window.NowView = (() => {
       const args = action === "start" ? [{ minutes: expeditionDraft.minutes, repairs: expeditionDraft.repairs }]
         : action === "mark" ? [next?.key] : [];
       await api.changeExpedition(id, action, ...args);
+      window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
       if (root === mountedFor && activeId() === id && expeditionRequest === current) {
         request = null;
         await load();
@@ -559,6 +561,7 @@ window.NowView = (() => {
     button.disabled = true;
     try {
       const result = action === "map" ? { loop: advice.loop, profileId: id } : await api.changeQuestLoop(action, id);
+      if (action !== "map") window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
       if (!document.querySelector("[data-now]") || id !== activeId() || window.characterSelectionPending?.() || result?.profileId !== id) return;
       const loop = result.loop;
       if (action === "end") { advice = { ...advice, loop: null, loopStep: null }; paint(); await load(); return; }

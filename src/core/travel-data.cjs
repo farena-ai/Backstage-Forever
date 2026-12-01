@@ -20,8 +20,8 @@ const PACK_BYTES = 256 * 1024,
   TOTAL_BYTES = 5 * 1024 * 1024;
 // Updating evidence requires deliberate review of this canonical compiled identity.
 const PINNED_PACK = {
-  bytes: 21862,
-  sha256: "bd0ad7f76e056aa83fff3cb2c422ef6124b2b85939dbcf783edd991a056ff5f0",
+  bytes: 23089,
+  sha256: "7c426e5ec322ebe7c08eb2bc49106f35a019ba10cf82516a83b6f90c9ff942ca",
 };
 const fail = (reason) => {
   throw Error("Travel reference: " + reason);

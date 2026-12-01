@@ -107,7 +107,13 @@ test("what-if only surfaces existing directed travel options for a saved game de
   p.faction = "Horde";
   p.location = { zone: "Thunder Bluff", mapId: 1456 };
   p.quests[0].destination.mapId = 1454;
-  assert.equal(getQuest().route, null, "no reverse itinerary is inferred");
+  assert.deepEqual(getQuest().route, {
+    origin: "Thunder Bluff",
+    destination: "Orgrimmar",
+    options: ["Documented road itinerary"],
+  });
+  p.quests[0].destination.mapId = 1458;
+  assert.equal(getQuest().route, null, "an undocumented road to Undercity is not inferred");
   delete p.quests[0].destination;
   const knowledge = { details: () => null, followUps: () => [], destination: () => ({ mapId: 1454, x: 0.4, y: 0.5 }) };
   const approximate = build(p, {}, { travelReference, knowledge }).comparison.quest;
