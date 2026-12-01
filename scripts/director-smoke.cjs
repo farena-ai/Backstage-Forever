@@ -161,6 +161,7 @@ function shortPath(target) {
     assert.match(await primaryQuest.innerText(),/saved target lies northwest of your current position/);
     assert.equal(await primary.isDisabled(),true);
     await page.evaluate(()=>{guidance=window.retainedDirectorGuidance;Director.paint();});
+    await waitForEvidenceKey(originalTargetKey);
     assert.equal(await primary.isEnabled(),true);
     console.log("Director qualified live frame: completed and turned-in phases, mixed direction evidence, saved-plan boundary PASS");
     // Native keyboard preferences use the one shared control set.

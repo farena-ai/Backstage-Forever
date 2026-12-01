@@ -209,6 +209,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     await page.locator("[data-wm-act=track]").click();
     const radar = await radarOpen;
     await radar.waitForLoadState("domcontentloaded");
+    await radar.waitForFunction(() => window.__radar?.().state?.target?.label === "Devrak");
     await refreshLiveFrame();
     await radar.waitForFunction(() => window.__radar?.().state?.target?.label === "Devrak" && window.__radar().state.live);
     assert.match(await radar.locator("[data-radar-target]").innerText(), /Devrak[\s\S]*south/);
