@@ -81,9 +81,9 @@ test("Voice context invalidation retires a held initial capability result",async
   const f=voice();f.c.Voice.mounted();f.c.Voice.invalidate();f.resolve(true);await settle();assert.equal(f.html(),"");assert.equal(f.rootRenders(),0);assert.equal(f.document.activeElement,f.question);
 });
 function guidanceRefresh(){
-  const source=fs.readFileSync(require.resolve('../src/renderer/app.js'),'utf8'),text=source.slice(source.indexOf('function syncGuidance()'),source.indexOf('function chooseSetup('));
+  const source=fs.readFileSync(require.resolve('../src/renderer/app.js'),'utf8'),text=source.slice(source.indexOf('function briefChrome('),source.indexOf('function chooseSetup('));
   const pending=[],selected={minutes:60,focus:'balanced'},state={activeProfileId:'Alpha'},saved={source:{kind:'wow-addon',id:'source-A'},clientBuild:'build-A'};
-  const c={state,profile:()=>saved,CommandCenter:{options:()=>selected},Director:{invalidate(){}},guidance:null,guidanceProfileId:'Alpha',guidanceSignature:'',guidanceContextSignature:'',guidanceEpoch:0,briefProfileId:'Alpha',adventureBrief:{guidance:{stamp:1}},api:{guidancePlan:()=>new Promise(resolve=>pending.push(resolve))},paintGuidance(){}};
+  const c={state,page:'adventure',profile:()=>saved,CommandCenter:{options:()=>selected},Director:{invalidate(){}},guidance:null,guidanceProfileId:'Alpha',guidanceSignature:'',guidanceContextSignature:'',guidanceEpoch:0,briefProfileId:'Alpha',adventureBrief:{guidance:{stamp:1}},api:{guidancePlan:()=>new Promise(resolve=>pending.push(resolve))},paintGuidance(){}};
   vm.createContext(c);vm.runInContext(text,c);
   return {c,pending,selected,state,saved};
 }

@@ -606,7 +606,9 @@ window.WorldMapView = (() => {
   }
   // Journey replay (0.46, 3.3): the path draws itself again, deaths and level-ups appearing as they happened.
   function stopReplay() {
-    clearInterval(replay?.timer); replay = null;
+    if (!replay) return;
+    clearInterval(replay.timer);
+    replay = null;
   }
   function startReplay(kind, points) {
     stopReplay();

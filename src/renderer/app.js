@@ -49,6 +49,11 @@ function paintGuidance(directorOnly = false) {
   Director.paint();
   if (focusedOption) root.querySelector(`[data-plan-option="${focusedOption}"]`)?.focus();
 }
+function briefChrome(brief) {
+  if (!brief) return null;
+  const { director, ...stable } = brief;
+  return JSON.stringify(stable);
+}
 function syncGuidance() {
   const selectedId = state?.activeProfileId;
   if (guidanceProfileId !== selectedId) Director.invalidate();
@@ -2380,11 +2385,6 @@ setInterval(() => {
 let snapshotPolling = false,
   snapshotRenderPending = false,
   pendingSnapshot = null;
-function briefChrome(brief) {
-  if (!brief) return null;
-  const { director, ...stable } = brief;
-  return JSON.stringify(stable);
-}
 async function refreshGameSnapshot() {
   if (!state || !api.gameSnapshot || snapshotPolling || stateMutationBusy)
     return;
