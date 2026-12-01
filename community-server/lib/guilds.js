@@ -120,6 +120,12 @@ const RALLY_SCHEMA = `
     FOREIGN KEY (guild, event, name_key) REFERENCES guild_signups(guild, event, name_key) ON DELETE CASCADE,
     FOREIGN KEY (guild, name_key) REFERENCES guild_members(guild, name_key) ON DELETE CASCADE
   ) WITHOUT ROWID;
+  CREATE TRIGGER IF NOT EXISTS guild_rally_retire_on_event_write
+    AFTER UPDATE OF version ON guild_events
+    BEGIN DELETE FROM guild_rallies WHERE guild = NEW.guild AND event = NEW.id; END;
+  CREATE TRIGGER IF NOT EXISTS guild_rally_retire_on_signup_write
+    AFTER UPDATE OF version ON guild_signups
+    BEGIN DELETE FROM guild_rally_arrivals WHERE guild = NEW.guild AND event = NEW.event AND name_key = NEW.name_key; END;
 `;
 const EXPEDITION_ROLES = new Set(["tank", "healer", "damage"]);
 const expeditionRevision = row => sha256hex(JSON.stringify(eventShape(row)));
@@ -349,7 +355,6 @@ class Guilds {
       if (!old && this.liveEventCount(guild.id, now) >= MAX_LIVE_EVENTS) return { error: "full" };
       if (old) {
         this.run("DELETE FROM guild_expedition_ready WHERE guild = ? AND event = ?", guild.id, e.id);
-        this.run("DELETE FROM guild_rallies WHERE guild = ? AND event = ?", guild.id, e.id);
         // A new time means a new reminder and a message that takes answers again.
         const moved = row.at_ms !== atMs;
         this.run(`UPDATE guild_events SET version = ?, editor_name = ?, editor_realm = ?, at = ?, at_ms = ?, place = ?, title = ?, note = ?,
@@ -382,7 +387,6 @@ class Guilds {
       if (!old && this.get("SELECT COUNT(*) AS c FROM guild_signups WHERE guild = ? AND event = ?", guild.id, eventId).c >= MAX_SIGNUPS)
         return { accepted: false, reason: "full", signup: null };
       this.run("DELETE FROM guild_expedition_ready WHERE guild = ? AND event = ? AND name_key = ?", guild.id, eventId, key);
-      this.run("DELETE FROM guild_rally_arrivals WHERE guild = ? AND event = ? AND name_key = ?", guild.id, eventId, key);
       this.run(`INSERT INTO guild_signups(guild, event, name_key, name, realm, answer, version, via, relayed, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(guild, event, name_key) DO UPDATE SET name = excluded.name, realm = excluded.realm, answer = excluded.answer,
           version = excluded.version, via = excluded.via, relayed = excluded.relayed, at = excluded.at`,

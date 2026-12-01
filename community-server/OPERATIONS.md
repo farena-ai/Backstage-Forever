@@ -346,6 +346,8 @@ back before starting the previous release.
 
 Schema 5 adds the `guild_expedition_ready` and `guild_expedition_recaps` tables and recap-retirement triggers. The standard deployment takes a pre-deploy backup and records the prior schema version. A rollback to schema 4 can leave the additive tables and triggers in place. The readiness reader only displays rows that match the current event revision and role sign-up version. The triggers retire recaps when a run is moved, cancelled, or replaced, including edits written by the older service.
 
+Schema 6 adds guild rallies and voluntary arrival records. Keep its additive tables and triggers during rollback to schema 5. The triggers retire a rally or arrival when the older server accepts an event or sign-up write, including a same-version replacement. A return to schema 6 then preserves current consent.
+
 ### 9.2 The web server
 
 `deploy/htaccess-snippet.conf` now forwards three things to the service, HTTPS only: `/v1/`,

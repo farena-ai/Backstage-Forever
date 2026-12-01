@@ -45,8 +45,14 @@ test("an officer shares a camp point and each linked signup controls their own a
   assert.equal((await put(member, { revision: view.revision, rallyRevision: view.rallyRevision, signupVersion: view.mine.version, signupRole: "healer", arrived: true })).status, 409);
   const moved = (await get(member)).body;
   assert.equal((await put(member, { revision: moved.revision, rallyRevision: moved.rallyRevision, signupVersion: moved.mine.version, signupRole: "healer", arrived: true })).status, 200);
+  // A schema 5 server can replace an accepted signup at the same version and role.
+  s.store.db.prepare("UPDATE guild_signups SET version = version WHERE guild = ? AND event = ? AND name_key = ?").run(g.guildId, event.id, "bea");
+  assert.deepEqual((await get(g)).body.arrivals, [], "a write during rollback retires earlier consent");
+  assert.equal((await put(member, { revision: moved.revision, rallyRevision: moved.rallyRevision, signupVersion: moved.mine.version, signupRole: "healer", arrived: true })).status, 200);
   assert.equal((await api(s, "POST", `/v1/guilds/${g.guildId}/leave`, undefined, member.H)).status, 200);
   assert.deepEqual((await get(g)).body.arrivals, []);
+  s.store.db.prepare("UPDATE guild_events SET version = version WHERE guild = ? AND id = ?").run(g.guildId, event.id);
+  assert.equal((await get(g)).body.rally, null, "an accepted event write during rollback retires the rally");
   assert.equal((await putEvent(s, g, g, { ...event, version: 2, note: "Changed event" })).status, 200);
   assert.equal(count(s, "guild_rallies"), 0);
 });
