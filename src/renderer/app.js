@@ -705,11 +705,7 @@ function paintCompanionLiveCue() {
     if (!card.isConnected || !notice.step) return;
     const current = await confirmCompanionCue(card, notice, id);
     if (!current) return;
-    const step = current.selected;
-    if (WorldMapView.focus({ ...step.where, kind: "quest-turnin", questId: step.questId, advisorProfile: id, label: step.destination || step.title,
-      source: step.evidence === "game-waypoint" ? "WoW quest waypoint" : "Forever quest reference",
-      goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) },
-    }, { revealGoal: true })) {
+    if (WorldMapView.focusNextAction(current.selected, id)) {
       root.querySelector('[data-nav="world-map"]')?.click();
     }
   };

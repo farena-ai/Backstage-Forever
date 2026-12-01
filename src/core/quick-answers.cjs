@@ -6,6 +6,7 @@
 const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’‘']/g, "").replace(/[^a-z0-9#]+/g, " ").trim();
 const { talentQuickAnswer } = require("./talent-context.cjs");
 const { recommendSteps } = require("./next-step.cjs");
+const { usable } = require("./build-compat.cjs");
 const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
 const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?|how to (do|finish|complete)|help( me)? (with|on|for)|stuck (on|with)|what do i do (for|in|with|on)|where do i (go|find|get) .*(for|in) (the )?(quest )?)\b/;
@@ -50,7 +51,8 @@ function questStartAnswer(question, { index, profile = {} }) {
   if (!index?.pack || !query || query.length > 120 || /[\x00-\x1f\x7f]/.test(query))
     return explicit ? reply("The local quest reference cannot check that request. Try the quest title or numeric quest ID.") : null;
   const { pack } = index;
-  const covered = !profile.clientBuild || profile.clientBuild === pack.build || pack.builds?.some(b => b.build === profile.clientBuild);
+  const sampled = profile.clientBuild === pack.build || pack.builds?.some(b => b.build === profile.clientBuild);
+  const covered = !profile.clientBuild || usable(pack.build, profile.clientBuild);
   const rows = index.search(query, { ...profile, clientBuild: undefined }, { includeReferenceOnly: true, exactTitle: true })
     .filter(row => !idMatch || row.id === Number(query));
   if (!rows.length) return explicit ? reply(`I found no quest matching “${title}” in the local Forever reference. Check the title or quest ID in your quest log.`) : null;
@@ -64,7 +66,8 @@ function questStartAnswer(question, { index, profile = {} }) {
   const faction = profile.faction;
   const sources = d.provenance;
   const merged = pack.builds?.length > 1;
-  const source = `Source: Efficient Games, CC BY 4.0 · ${merged ? `Forever observations across ${pack.builds.length} builds, compiled` : `Forever build ${sources.build}, observed`} through ${sources.observedThrough}\n${merged ? sources.url.slice(0, sources.url.lastIndexOf("/")) : sources.url}`;
+  const carried = profile.clientBuild && !sampled ? " Your game is on an unsampled build of the same patch." : "";
+  const source = `Source: Efficient Games, CC BY 4.0 · ${merged ? `Forever observations across ${pack.builds.length} builds, compiled` : `Forever build ${sources.build}, observed`} through ${sources.observedThrough}.${carried}\n${merged ? sources.url.slice(0, sources.url.lastIndexOf("/")) : sources.url}`;
   if (faction && d.record.sides?.length === 1 && d.record.sides[0].toLowerCase() !== faction.toLowerCase())
     return reply(`${heading}\n\nThe recorded quest is for ${d.record.sides[0]}. Pickup for your ${faction} character is unverified.\n\n${source}`);
   const { placeLabel } = require("./companion-intents.cjs");

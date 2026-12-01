@@ -400,7 +400,10 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.deepEqual(await draft.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, document.activeElement === el]),
       ["My question in progress", 3, 8, true]);
     await cue.getByRole("button", { name: "Show hand-in on map" }).click();
-    await page.waitForFunction(() => WorldMapView._state().focused?.pin?.questId === 844);
+    await page.waitForFunction(() => {
+      const pin = WorldMapView._state().focused?.pin;
+      return pin?.questId === 844 && pin.advisorPin === true;
+    });
     await cue.getByText(/is ready to turn in/).waitFor();
     await navigate(page, "now");
     await cue.getByText(/is ready to turn in/).waitFor();

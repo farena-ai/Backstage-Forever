@@ -165,6 +165,10 @@ test('quest pickup keeps duplicate, missing, incompatible, and conflicting quest
  reply = await f.ask('Where do I pick up Plainstrider Menace?');
  assert.match(reply.text, /Horde.*Alliance/s);
  assert.doesNotMatch(reply.text, /Sergra Darkthorn/);
+ player.clientBuild = '1.60.1.9999999';
+ reply = await f.ask('Where do I start quest #12?');
+ assert.match(reply.text, /Gryan Stoutmantle.*Sentinel Hill/);
+ assert.match(reply.text, /unsampled build of the same patch/);
  player.clientBuild = '2.0.0.80000';
  reply = await f.ask('Where do I start quest #12?');
  assert.match(reply.text, /don't have.*2\.0\.0\.80000/s);
