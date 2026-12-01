@@ -9,6 +9,22 @@ const path = require("node:path");
 const { tipFor } = require("./boss-tips.cjs");
 const { normalizeEncounterHistory } = require("./journal-data.cjs");
 const { loadRoster } = require("./encounter-roster.cjs");
+const OFFICIAL_FOREVER_DUNGEONS_URL = "https://news.blizzard.com/en-us/article/24301455/explore-the-new-dungeons-of-world-of-warcraft-forever";
+// Blizzard's article identifies these by name, with no map or encounter IDs for joining saved observations.
+const OFFICIAL_FOREVER_BRIEFINGS = Object.freeze({
+  reviewedOn: "2026-12-01",
+  dungeons: Object.freeze([
+    ["Hall of Thanes", 13, 18, "Eastern Kingdoms", "Below Ironforge, Dun Morogh", "Intruders have entered the dwarven royal tombs. Horde groups must cross Alliance territory."],
+    ["Ruins of Lordaeron", 15, 20, "Eastern Kingdoms", "Above the Undercity, Tirisfal Glades", "Help the Forsaken secure the ruins against the Scourge. Alliance groups must cross Horde territory."],
+    ["Excavation Site", 24, 29, "Eastern Kingdoms", "Wetlands near Thelgen Rock and Dun Algaz", "Titan constructs and wildlife roam the area beyond the dig."],
+    ["City of Dalaran", 28, 33, "Eastern Kingdoms", "Alterac Mountains", "Attunement is required. Alliance starts An Alarming Request with Emissary Jacques in Southshore. Horde starts Key to the City and Prison Break-In with Magus Wordeen Voidglare in Tarren Mill."],
+    ["The Drowned City", 35, 40, "Eastern Kingdoms", "Off Stranglethorn Vale, west of Grom’gol", "An underwater approach leads to resurfaced troll ruins occupied by trolls and naga."],
+    ["Krol’dok Stronghold", 40, 45, "Eastern Kingdoms", "Riverglades", "Track the ogre raids to a fortress of camps, workshops, and guarded passages."],
+    ["Alcaz Prison", 48, 53, "Kalimdor", "Alcaz Island, Dustwallow Marsh", "Explore a prison caught in a fight between the Defias Brotherhood and the naga."],
+    ["Blackmaw Hold", 55, 60, "Kalimdor", "Azshara", "Explore a furbolg city with several routes as corruption spreads through its groves and tunnels."],
+    ["Shaper’s Terrace", 58, 60, "Kalimdor", "Northern Un’Goro Crater", "Power crystals gathered outdoors can be used at consoles inside the titan facility."],
+  ].map(([name, min, max, region, location, brief]) => Object.freeze({ name, min, max, region, location, brief }))),
+});
 const BASELINE = [
   // id, name, kind, min, max, faction, zone, mapId, entrance [x,y] (approximate), instance map, bosses
   ["rfc", "Ragefire Chasm", "dungeon", 13, 18, "Horde", "Orgrimmar", 1454, [52, 49], 389, ["Oggleflint", "Taragaman the Hungerer", "Jergosh the Invoker", "Bazzalan"]],
@@ -179,6 +195,7 @@ function buildAtlas({ profile = null, encounters = null, knowledgePack = null } 
   const suggested = entries.filter((e) => e.kind === "dungeon" && ["right", "easy"].includes(e.difficulty)).sort((a, b) => order[a.difficulty] - order[b.difficulty] || a.levels.min - b.levels.min).slice(0, 3).map((e) => e.id);
   return {
     level, faction, suggested, entries, recap: encounterRecap(profile, entriesByMap),
+    officialForeverBriefings: OFFICIAL_FOREVER_BRIEFINGS,
     // Identity only: used to match the offline Fieldbook practice round trip.
     practiceOwner: profile ? { id: profile.id, clientBuild: profile.clientBuild ?? null,
       source: profile.source ? { kind: profile.source.kind, id: profile.source.id } : null } : null,
@@ -186,4 +203,4 @@ function buildAtlas({ profile = null, encounters = null, knowledgePack = null } 
     caution: "Baseline levels, entrances and bosses come from the original game era; World of Warcraft: Forever may differ. Observed Forever encounters are marked.",
   };
 }
-module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE };
+module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE, OFFICIAL_FOREVER_DUNGEONS_URL };

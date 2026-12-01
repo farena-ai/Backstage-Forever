@@ -116,6 +116,7 @@ const links = {
   website: "https://www.backstagecoding.com/",
   "forever-class-overview": "https://news.blizzard.com/en-us/article/24304075/create-the-hero-you-want-to-be-in-world-of-warcraft-forever",
   "forever-hotfixes": require("./core/forever-hotfixes.cjs").SOURCE_URL,
+  "official-forever-dungeons": require("./core/dungeon-atlas.cjs").OFFICIAL_FOREVER_DUNGEONS_URL,
   releases: "https://github.com/farena-ai/Backstage-Forever/releases",
   ollama: "https://ollama.com/",
   "ollama-cloud": "https://ollama.com/settings/keys",

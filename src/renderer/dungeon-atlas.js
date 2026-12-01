@@ -43,10 +43,21 @@ window.DungeonAtlas = (() => {
       <details class="atlas-recap atlas-chest-leads" data-chest-pilot><summary>Chest gear acquisition leads</summary>
         <div data-chest-leads aria-live="polite"></div>
       </details>
+      <details class="atlas-recap atlas-official-forever" data-atlas-official-forever hidden><summary>Official Forever dungeon briefings</summary>
+        <div data-atlas-official-content></div>
+      </details>
       <div class="atlas-grid" data-atlas-grid><p class="atlas-loading">Opening the atlas…</p></div>
       <p class="atlas-caution" data-atlas-caution></p>
       </div>
     </section>`;
+  }
+  function officialForeverContent({ reviewedOn, dungeons }) {
+    return `<p class="atlas-recap-note">Blizzard’s five-player dungeon preview · Reviewed <time datetime="${esc(reviewedOn)}">${esc(reviewedOn)}</time>. Instance IDs and encounter mechanics are unverified here.</p>
+      <ol>${dungeons.map(({ name, min, max, region, location, brief }) => `<li>
+        <strong>${esc(name)}</strong><small>Levels ${esc(min)}–${esc(max)} · ${esc(region)}</small>
+        <p>${esc(location)}</p><p>${esc(brief)}</p>
+      </li>`).join("")}</ol>
+      <button type="button" data-link="official-forever-dungeons">Read Blizzard’s dungeon preview <span aria-hidden="true">↗</span></button>`;
   }
   function activeProfileId() {
     // The placeholder option has no value attribute; do not use its text as an ID.
@@ -292,6 +303,12 @@ window.DungeonAtlas = (() => {
       button.tabIndex = (tabs.includes(document.activeElement) ? button === document.activeElement : selected) ? 0 : -1;
     }
     root.querySelector("#atlas-results").setAttribute("aria-labelledby", `atlas-tab-${tab}`);
+    const official = root.querySelector("[data-atlas-official-forever]");
+    official.hidden = tab !== "forever" || !atlas.officialForeverBriefings?.dungeons.length;
+    if (!official.hidden) {
+      const content = root.querySelector("[data-atlas-official-content]");
+      if (!content.firstElementChild) content.innerHTML = officialForeverContent(atlas.officialForeverBriefings);
+    }
     const list = atlas.entries.filter((e) => (tab === "forever" ? e.foreverOriginal || e.observedRuns : e.kind === tab && !e.foreverOriginal));
     const sug = atlas.suggested.map((id) => atlas.entries.find((e) => e.id === id)).filter(Boolean);
     root.querySelector("[data-atlas-suggest]").innerHTML = tab === "dungeon" && sug.length ? `<h2>Suggested for you</h2><div class="atlas-chips">${sug.map((e) => `<button type="button" data-atlas-prep="${esc(e.id)}" class="atlas-chip d-${esc(e.difficulty)}">${esc(e.name)} <small>${e.levels.min}–${e.levels.max} · ${esc(e.zone)}</small></button>`).join("")}</div>` : "";
