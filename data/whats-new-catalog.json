@@ -9051,7 +9051,7 @@
           ],
           "action": "companion",
           "section": "Changes",
-          "text": "Ask about your current target or report outdated guidance. Companion can answer simple live target questions offline. Use Review and report answer to check a draft before sending it to support."
+          "text": "Ask about your current target or report outdated guidance. Companion can answer simple live target questions offline. Use Review and report last answer to check a draft before sending it to support."
         },
         {
           "id": "atlas-landmarks-and-journey-chapters",

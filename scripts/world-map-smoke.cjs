@@ -510,7 +510,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     });
     await stops.waitFor({ state: "hidden" });
     const atlasPanel = page.locator("[data-wm-living-atlas]");
-    await atlasPanel.locator("summary").click();
+    await atlasPanel.getByText("Living Atlas", { exact: true }).click();
     const recording = atlasPanel.getByRole("checkbox", { name: "Keep my trail" });
     assert.equal(await recording.isChecked(), false);
     await recording.check();
@@ -522,6 +522,18 @@ const { defaultState } = require("../src/core/validation.cjs");
       bridge.emit();
     });
     await atlasPanel.getByText(/1 observed point/).waitFor();
+    await atlasPanel.getByText("Private landmarks", { exact: true }).click();
+    await atlasPanel.getByLabel("Name this spot").fill("Verified campsite");
+    await app.evaluate(() => {
+      const bridge = liveFixture.bridge;
+      bridge.frame.receivedAt = Date.now();
+      bridge.emit();
+    });
+    await atlasPanel.getByRole("button", { name: "Save my live position" }).click();
+    await atlasPanel.getByRole("button", { name: /Verified campsite · Durotar/ }).waitFor();
+    assert.equal(await page.evaluate(() => LivingAtlas.landmarks("Beta").length), 0);
+    await atlasPanel.getByRole("button", { name: "Remove Verified campsite" }).click();
+    await atlasPanel.getByRole("button", { name: /Verified campsite · Durotar/ }).waitFor({ state: "detached" });
     await page.evaluate(async () => {
       await refreshGameSnapshot();
       window.beforeAtlasMovement = document.querySelector("[data-wm-living-atlas]");
