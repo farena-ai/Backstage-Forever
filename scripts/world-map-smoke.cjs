@@ -575,7 +575,7 @@ const { defaultState } = require("../src/core/validation.cjs");
       "the timeline dates come from recorded observations");
     await observedVisits.first().click();
     await page.locator("[data-wm-title]").getByText("Durotar").waitFor();
-    if (!(await atlasPanel.evaluate(panel => panel.open))) await atlasPanel.locator("summary").click();
+    if (!(await atlasPanel.evaluate(panel => panel.open))) await atlasPanel.getByText("Living Atlas", { exact: true }).click();
     await atlasPanel.getByText(/2 observed points/).waitFor();
     await page.evaluate(() => { window.confirm = () => true; });
     await atlasPanel.getByRole("button", { name: "Clear saved trails" }).click();
