@@ -573,7 +573,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(path.join(game, ".flavor.info"), "wowf");
     const observedAt = Math.ceil(Date.now() / 1000);
-    await saveRoster(heroes[0], 2, observedAt - 20 * 60);
+    await saveRoster(heroes[0], 2, observedAt);
     await app.evaluate(() => { liveFixture.bridge.signal = "minimized"; liveFixture.bridge.emit(); });
     const selected = "#active-character option:checked";
     await page.evaluate(async (game) => window.backstage.prepareGame(game), game);
@@ -611,6 +611,11 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.equal(await page.evaluate(async () => (await backstage.bootstrap()).state.activeProfileId), alt);
     await locationShows("Saved location · Mulgore");
     await navigate(page, "now");
+    await page.evaluate(() => {
+      const realNow = Date.now;
+      Date.now = () => realNow() + 20 * 60 * 1000;
+      window.restoreFixtureClock = () => { Date.now = realNow; delete window.restoreFixtureClock; };
+    });
     await app.evaluate(() => { liveFixture.bridge.signal = "nogame"; liveFixture.bridge.emit(); });
     await page.locator(".topbar [data-follow-wow-note]").getByText("Open WoW Forever and enter the world on this character.").waitFor();
     await page.evaluate(() => { document.querySelector(".now-moments details").open = true; });
@@ -633,6 +638,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       assert.ok(Math.max(...rgb) <= 110, `Recent moments uses readable ink on parchment at ${width}px`);
     }
     await page.setViewportSize({ width: 1280, height: 860 });
+    await page.evaluate(() => window.restoreFixtureClock());
     await app.evaluate(() => { liveFixture.bridge.signal = "live"; liveFixture.bridge.emit(); });
     await navigate(page, "assistant");
     const pinned = await page.evaluate(async () => ({
