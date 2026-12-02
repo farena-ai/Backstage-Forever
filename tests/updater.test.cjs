@@ -258,6 +258,7 @@ test("explicit update requests restart while normal exit does not", async (t) =>
     await h.updater.check();
     await h.updater.install({ onQuit });
     assert.equal(restart, !onQuit);
+    assert.equal(h.updater.status().phase, "installing");
   }
 });
 test("preference change replaces rather than duplicates an in-flight timer chain", async (t) => {

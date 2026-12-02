@@ -343,12 +343,12 @@ function runInstaller(file, { restart = false } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       file,
-      restart ? ["/S", "--updated", "--force-run"] : ["/S", "--updated"],
+      restart ? ["--updated", "--force-run"] : ["/S", "--updated"],
       {
         detached: true,
         stdio: "ignore",
         shell: false,
-        windowsHide: true,
+        windowsHide: !restart,
       },
     );
     child.once("error", reject);
@@ -497,7 +497,7 @@ class Updater {
   }
   status() {
     return {
-      phase: this.phase,
+      phase: this.installing ? "installing" : this.phase,
       currentVersion: this.currentVersion,
       availableVersion:
         this.availableVersion ?? this.ready?.manifest.version ?? null,

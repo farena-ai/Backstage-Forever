@@ -95,6 +95,8 @@
 .now-page .now-zones button::before, .now-page .now-zones button::after, .now-page .now-log button::before, .now-page .now-log button::after { display: none; }
 .now-page .now-zones button:hover:not(:disabled), .now-page .now-log button:hover:not(:disabled), .now-page .now-zones button:focus-visible, .now-page .now-log button:focus-visible { transform: none; background-color: #fff6dc; box-shadow: none; }
 .now-card small { color: #6b4a22; }
+.now-card :is(label, .check-label) { color: #4a3218; text-shadow: none; }
+.now-card input:focus-visible, .now-card summary:focus-visible { outline-color: #79461d; }
 
 /* Recorded session gains share a scale; XP is the fallback when no history exists. */
 .now-history { margin: 0; padding: 10px 12px; border: 1px solid #c4a466; border-radius: 6px; background: rgba(255,248,225,.55); }

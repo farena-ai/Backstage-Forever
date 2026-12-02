@@ -88,6 +88,7 @@
 .bf-moment-settings { margin-top: 10px; }
 .bf-moment-settings summary { cursor: pointer; font: 700 13px Cinzel, Georgia, serif; color: #5a2e0c; }
 .bf-moment-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; margin: 6px 0; }
+.bf-moment-settings .check-label, .bf-parchment [data-moment-settings] .check-label { color: #4a3218; text-shadow: none; }
 .bf-moment-note { margin: 6px 0 0; font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) {

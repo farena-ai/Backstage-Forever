@@ -9074,6 +9074,44 @@
           "text": "Choose one arrow. If you use TomTom, enable Use my other addon’s arrow in the in-game Panels settings. Compatible waypoint clicks go to TomTom when it is available."
         }
       ]
+    },
+    {
+      "version": "1.30.1",
+      "channel": "stable",
+      "source": "docs/releases/1.30.1.md",
+      "title": "Backstage Forever 1.30.1 — A clearer journal and update",
+      "changes": [
+        {
+          "id": "contained-character-header",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See the whole character header. The character picker, Follow WoW, and connection status stay inside the header. Its artwork has room at both wide and compact window sizes."
+        },
+        {
+          "id": "visible-windows-install",
+          "kind": "fixed",
+          "platforms": [
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Follow update progress in Windows. Restart and update acknowledges your click, then opens a visible installer that reopens Backstage Forever when it finishes. The 1.30.1 installer also shows progress when started with Restart and update from 1.30.0."
+        },
+        {
+          "id": "readable-parchment-controls",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Read the labels on parchment. Recent moments and other affected light panels use darker checkbox and control labels. Keyboard focus is easier to see on Now."
+        }
+      ]
     }
   ],
   "excluded": [

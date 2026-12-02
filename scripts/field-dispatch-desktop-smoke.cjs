@@ -397,6 +397,11 @@ const { version } = require("../package.json");
       await installed("update-offer", version, { setup: `
         const U = load('./src/core/updater.cjs').Updater, status = U.prototype.status;
         U.prototype.status = function () { return app.fixtureUpdate || status.call(this); };
+        U.prototype.install = async function ({expectedVersion}) {
+          app.fixtureInstallRequested = expectedVersion;
+          await new Promise(resolve => { app.fixtureFinishInstall = resolve; });
+          throw Error("Windows could not open the installer. Try again.");
+        };
       ` });
       await complete();
       await app.evaluate(({ app }) => { app.fixtureUpdate = {
@@ -407,6 +412,14 @@ const { version } = require("../package.json");
       await offer.getByRole("heading", { name: /9\.9\.1 is ready to install/ }).waitFor();
       await offer.getByText("Follow WoW keeps your three screens together.").waitFor();
       assert.equal(await offer.getByRole("button", { name: "Restart and update" }).isEnabled(), true);
+      page.once("dialog", dialog => dialog.accept());
+      await offer.getByRole("button", { name: "Restart and update" }).click();
+      await offer.getByRole("heading", { name: "Opening Windows installer…" }).waitFor({ timeout: 4000 });
+      await expectMain(() => app.evaluate(({ app }) => app.fixtureInstallRequested === "9.9.1"));
+      assert.equal(await offer.locator('[data-command="install-update"]').count(), 0);
+      await app.evaluate(({ app }) => app.fixtureFinishInstall());
+      await page.getByText(/Windows could not open the installer/).waitFor();
+      await offer.getByRole("button", { name: "Restart and update" }).waitFor();
       await offer.getByRole("button", { name: "Later" }).click();
       await offer.waitFor({ state: "hidden" });
       await updates();
