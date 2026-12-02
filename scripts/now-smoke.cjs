@@ -610,6 +610,37 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await liveHero(0, 16);
     assert.equal(await page.evaluate(async () => (await backstage.bootstrap()).state.activeProfileId), alt);
     await locationShows("Saved location · Mulgore");
+    await navigate(page, "now");
+    await page.evaluate(() => {
+      const realNow = Date.now;
+      Date.now = () => realNow() + 20 * 60 * 1000;
+      window.restoreFixtureClock = () => { Date.now = realNow; delete window.restoreFixtureClock; };
+    });
+    await app.evaluate(() => { liveFixture.bridge.signal = "nogame"; liveFixture.bridge.emit(); });
+    await page.locator(".topbar [data-follow-wow-note]").getByText("Open WoW Forever and enter the world on this character.").waitFor();
+    await page.evaluate(() => { document.querySelector(".now-moments details").open = true; });
+    for (const width of [1400, 900, 620]) {
+      await page.setViewportSize({ width, height: 840 });
+      const layout = await page.evaluate(() => {
+        const bar = document.querySelector(".topbar").getBoundingClientRect();
+        const controls = [...document.querySelectorAll(".topbar select, .topbar button, [data-follow-wow-note]")];
+        return {
+          overflow: controls.filter(node => !node.hidden).some(node => {
+            const box = node.getBoundingClientRect();
+            return box.top < bar.top + 2 || box.right > bar.right - 2 || box.bottom > bar.bottom - 2 ||
+              box.left < bar.left + 2;
+          }),
+          label: getComputedStyle(document.querySelector(".now-moments .check-label")).color,
+        };
+      });
+      assert.equal(layout.overflow, false, `pinned character controls fit within the header at ${width}px`);
+      const rgb = layout.label.match(/\d+/g).slice(0, 3).map(Number);
+      assert.ok(Math.max(...rgb) <= 110, `Recent moments uses readable ink on parchment at ${width}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.evaluate(() => window.restoreFixtureClock());
+    await app.evaluate(() => { liveFixture.bridge.signal = "live"; liveFixture.bridge.emit(); });
+    await navigate(page, "assistant");
     const pinned = await page.evaluate(async () => ({
       session: await backstage.playSession(),
       map: await backstage.worldMap({}),

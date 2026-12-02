@@ -1439,6 +1439,7 @@ const onMac = () => typeof navigator !== "undefined" && /Mac/.test(navigator.use
 // Linux (AppImage): saved-only, and the app does not update itself there.
 const onLinux = () => typeof navigator !== "undefined" && /Linux/.test(navigator.userAgent || "") && !/Android/.test(navigator.userAgent || "");
 function updateSummary() {
+  if (updateInstallTarget) return "Watch the Windows installer for progress. Backstage Forever will reopen when it finishes.";
   // Mac (1.0.1): the app checks the signed release feed and says when a new version is out; the player downloads it.
   if (updateInfo.phase === "available")
     return "Version " + updateInfo.availableVersion + " is out. Choose Download for Mac, unzip it and replace Backstage Forever in Applications. Your journal stays.";
@@ -1465,6 +1466,7 @@ function updateSummary() {
   return onMac() ? "Your companion checks for a new version while it is open and tells you here when one is out." : "Your companion checks for updates while it is open.";
 }
 let dismissedUpdateVersion = null;
+let updateInstallTarget = null;
 function updateOffer() {
   const phase = updateInfo.phase;
   const target = phase === "ready" ? updateInfo.readyVersion : phase === "available" ? updateInfo.availableVersion : null;
@@ -1490,6 +1492,12 @@ function paintUpdateOffer() {
   };
   replace(details, offer ? `<h4>What’s new in ${esc(offer.target)}</h4>${markup}` : "");
   if (!banner) return;
+  if (updateInstallTarget) {
+    banner.hidden = false;
+    replace(banner, `<div role="status"><h2>Opening Windows installer…</h2>
+      <p>Backstage Forever ${esc(updateInstallTarget)}</p><p>${esc(updateSummary())}</p></div>`);
+    return;
+  }
   banner.hidden = !offer || dismissedUpdateVersion === offer.target ||
     window.LiveLink?.status()?.frame?.combat === true || Boolean(document.querySelector("dialog[open]"));
   if (banner.hidden) return;
@@ -1505,7 +1513,7 @@ function paintUpdateOffer() {
 }
 function refreshUpdateWidgets() {
   document.querySelectorAll("[data-update-pref]").forEach((node) => {
-    node.disabled = updateSaving;
+    node.disabled = updateSaving || Boolean(updateInstallTarget);
     node.checked = Boolean(
       (updatePendingPrefs || updateInfo)[node.dataset.updatePref],
     );
@@ -1515,7 +1523,7 @@ function refreshUpdateWidgets() {
     .forEach(
       (node) =>
         (node.textContent =
-          updateInfo.phase === "ready"
+          updateInstallTarget ? "Opening installer…" : updateInfo.phase === "ready"
             ? "Update ready"
             : updateInfo.phase === "available"
               ? "Version " + updateInfo.availableVersion + " is out"
@@ -1543,14 +1551,14 @@ function refreshUpdateWidgets() {
       : "Installed: " + version;
   paintUpdateOffer();
   document.querySelectorAll('[data-command="install-update"]').forEach((restart) => {
-    restart.disabled = updateSaving || updateInfo.phase !== "ready";
+    restart.disabled = updateSaving || Boolean(updateInstallTarget) || updateInfo.phase !== "ready";
     restart.dataset.updateTarget = restart.disabled ? "" : updateInfo.readyVersion;
   });
   const check = document.querySelector('[data-command="check-updates"]');
   if (check) {
     check.textContent = updateInfo.message && !["checking", "downloading"].includes(updateInfo.phase) ? "Retry update" : "Check for updates";
     check.disabled =
-      updateSaving || ["checking", "downloading"].includes(updateInfo.phase);
+      updateSaving || Boolean(updateInstallTarget) || ["checking", "downloading"].includes(updateInfo.phase);
   }
 }
 function updatesPage() {
@@ -2305,13 +2313,17 @@ root.addEventListener("click", (event) => {
         }
         break;
       case "install-update":
-        if (!updateTarget) break;
-        if (
-          confirm(
-            "Close Backstage Forever, install version " + updateTarget + " and restart? Your saved journal is preserved.",
-          )
-        )
-          await api.installUpdate(updateTarget);
+        if (!updateTarget || updateInstallTarget || !confirm(
+          "Open the Windows installer for version " + updateTarget + "? Backstage Forever will close and reopen after the update.",
+        )) break;
+        updateInstallTarget = updateTarget;
+        refreshUpdateWidgets();
+        const installedUpdate = await api.installUpdate(updateTarget).catch(() => null);
+        if (installedUpdate?.phase === "installing") break;
+        if (installedUpdate) updateInfo = installedUpdate;
+        updateInstallTarget = null;
+        refreshUpdateWidgets();
+        toast("Windows could not open the installer. Try again.", true);
         break;
       case "dismiss-update":
         dismissedUpdateVersion = updateOffer()?.target ?? null;

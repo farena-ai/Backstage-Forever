@@ -151,6 +151,9 @@ jobs:
       - run: npm run test:now
         timeout-minutes: 10
         if: ${{ !cancelled() }}
+      - run: npm run test:field-dispatch -- update-offer
+        timeout-minutes: 5
+        if: ${{ !cancelled() }}
       - run: npm run test:ledger
         timeout-minutes: 10
         if: ${{ !cancelled() }}
