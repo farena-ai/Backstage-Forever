@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { recommendSteps } = require("../src/core/next-step.cjs");
 const { quickAnswer, isNextQuestion } = require("../src/core/quick-answers.cjs");
-const { startExpedition, updateExpedition, repairStop } = require("../src/core/live-expedition.cjs");
+const { startExpedition, updateExpedition, repairStop, shortenExpedition } = require("../src/core/live-expedition.cjs");
 
 const started = Date.parse("2026-12-01T00:00:00Z");
 const point = (mapId, x = .5) => ({ mapId, mapName: mapId === 1413 ? "The Barrens" : "Durotar", x, y: .3 });
@@ -18,6 +18,23 @@ const journal = ({ mapId = 1413, live = true, active: a = [active(1), active(2)]
   log: { active: a, ready: r, completed, liveCompleted, live, known: true },
 });
 const update = (session, advice, options = {}) => updateExpedition(session, advice, recommendSteps(advice), { now: started + 500, ...options });
+
+test("wrap-up prefers one nearby live hand-in and never steals a pin or extends the deadline", () => {
+  const initial = journal({ active: [active(1, 1411)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  assert.equal(update(session, initial).next.questId, 1);
+  assert.equal(shortenExpedition(session, started + 500), true);
+  const expiry = session.endsAt;
+  assert.equal(shortenExpedition(session, started + 1000), false);
+  const changed = journal({ active: [active(1, 1411)], ready: [ready(2), ready(3)] });
+  const last = update(session, changed);
+  assert.equal(last.next.kind, "turnin");
+  assert.equal(last.stops.length, 1);
+  assert.equal(last.wrapUp, true);
+  assert.equal(last.next.choice, "wrap-up");
+  assert.equal(update(session, changed, { pinnedQuest: 1 }).next.questId, 1);
+  assert.equal(session.endsAt, expiry);
+});
 
 test("a live objective advances to its exact hand-in and then to the next quest", () => {
   const initial = journal();

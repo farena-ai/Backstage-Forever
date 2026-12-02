@@ -421,7 +421,7 @@ app.whenReady().then(async () => {
     getState: () => store.state,
     saveState: (next) => store.saveState(next),
   });
-  registerPartyHandlers({
+  const partyCooperation = registerPartyHandlers({
     handle,
     getState: () => store.state,
     saveState: (next) => store.saveState(next),
@@ -430,6 +430,8 @@ app.whenReady().then(async () => {
     isBlocked: () => resetting,
     dialog,
     getWindow: () => win,
+    getLive: () => liveBridge?.status(),
+    questTitle: id => knowledge?.bundled?.pack?.quests?.[id]?.title,
   });
   const guildRuns = registerGuildRunHandlers({ handle, dataDir: app.getPath("userData"),
     context: companionContext, isBlocked: () => resetting, dialog, clipboard, getWindow: () => win });
@@ -519,6 +521,22 @@ app.whenReady().then(async () => {
     return { ...guidance, director: currentDirector(profile, settings, saved) };
   });
   handle("gameStatus", () => game.status());
+  {
+    const { PartnerAddons, registerPartnerAddons } = require("./core/partner-addons.cjs");
+    const { GameRuntime } = require("./core/game-runtime.cjs");
+    registerPartnerAddons({
+      handle,
+      manager: new PartnerAddons({
+        getConnection: () => ({
+          root: game?.root,
+          generation: game?.generation,
+        }),
+        validate: root => game?.validateRoot(root),
+        runtime: async root => (await new GameRuntime().probe(root)).state,
+      }),
+      open: url => shell.openExternal(url),
+    });
+  }
   handle("gameSnapshot", gameSnapshot);
   handle("changeObjective", (...args) => {
     if (args.length !== 1) throw Error("Invalid objective request.");
@@ -747,6 +765,7 @@ app.whenReady().then(async () => {
   });
   // Opt-in live game link: reads only the addon's status strip from the game window.
   liveBridge = new LiveBridge({ dataDir: app.getPath("userData") });
+  liveBridge.subscribeSignals(partyCooperation.ingest);
   const { matchingLiveFrame } = require("./core/character-freshness.cjs");
   const { LevelingAdvisor, liveQuestPreview } = require("./core/leveling.cjs");
   const followSelection = (status) => game.root
@@ -765,6 +784,7 @@ app.whenReady().then(async () => {
     return { ...status, liveProfileId: activeProfileId, ...(preview ? { questPreview: preview } : {}) };
   };
   liveBridge.subscribe((status) => {
+    if (!status.enabled || ["off", "nogame", "no-signal"].includes(status.signal)) partyCooperation.clear();
     if (!resetting) {
       const selection = followSelection(status);
       if (selection.kind === "matched" && selection.profileId !== store.state.activeProfileId) {
@@ -811,7 +831,10 @@ app.whenReady().then(async () => {
     travelReference,
     live: liveBridge,
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
-    advise: (profileId) => adviceWithNextAction(profileId),
+    advise: (profileId) => {
+      const advice = adviceWithNextAction(profileId);
+      return { ...advice, detour: currentDetour(profileId, advice) };
+    },
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: {
       ...Object.fromEntries(["alts", "worldTracker", "characterSheet", "playSession"].map(n => [n, () => views[n]?.()])),
@@ -909,7 +932,9 @@ app.whenReady().then(async () => {
   });
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
-  const { startExpedition, updateExpedition, repairStop } = require("./core/live-expedition.cjs");
+  const { startExpedition, updateExpedition, repairStop, shortenExpedition } = require("./core/live-expedition.cjs");
+  const { buildLiveDetour } = require("./core/live-detour.cjs");
+  const { buildCampaign } = require("./core/campaign.cjs");
   const nearbyLoops = new Map(), dismissedNow = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
   const loopOwner = (id) => expeditionOwner(leveling.profile(id));
@@ -971,13 +996,37 @@ app.whenReady().then(async () => {
   function suggestedStep(advice) {
     return adviceWithNextAction(activeOwner(), advice).nextAction || null;
   }
+  function currentDetour(profileId, advice) {
+    if (advice.status !== "ok" || advice.expedition?.wrapUp || profileId !== activeOwner()) return null;
+    return buildLiveDetour({ ...advice, profileId }, {
+      profile: leveling.profile(profileId), liveStatus: liveBridge.status(),
+      pinnedQuest: stepOptions(profileId).pinnedQuest, trainerPack: insights, travelPack: travelReference,
+    });
+  }
+  let campaignCache = null;
+  function currentCampaign(profileId) {
+    const ownerState = store.state;
+    const now = Date.now();
+    if (campaignCache?.state === ownerState && campaignCache.profileId === profileId &&
+        now - campaignCache.at < 60_000) return campaignCache.view;
+    const view = buildCampaign(ownerState, profileId, {
+      now, acquisitionPack: companionService.acquisitionPack, vendorPack: companionService.vendorPack,
+      attunements: require("./core/attunements.cjs").attunementView(leveling.profile(profileId)),
+    });
+    campaignCache = { state: ownerState, profileId, at: now, view };
+    return view;
+  }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
     const advice = adviceWithNextAction(profileId);
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
-    return { ...advice, profileId, log, canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
-  });
+    return { ...advice, profileId, log,
+      detour: currentDetour(profileId, advice),
+      campaign: currentCampaign(profileId),
+      cooperative: partyCooperation.read(leveling.profile(profileId)),
+      canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
+  }, { privateOnly: true });
   handle("questLoop", (...args) => {
     if (args.length) throw Error("Invalid quest loop request.");
     const profileId = activeOwner();
@@ -998,6 +1047,14 @@ app.whenReady().then(async () => {
       expeditions.set(id, { owner: loopOwner(id), session });
     } else if (action === "end" && args.length === 2) {
       expeditions.delete(id);
+    } else if (action === "wrap-up" && args.length === 2) {
+      const active = expeditions.get(id);
+      if (!active || active.owner !== loopOwner(id)) throw Error("That expedition is no longer active.");
+      const previous = active.session.endsAt;
+      if (shortenExpedition(active.session)) {
+        try { expeditions.checkpoint(id); }
+        catch (error) { active.session.endsAt = previous; throw error; }
+      }
     } else if (action === "mark" && args.length === 3 && typeof value === "string") {
       const { expedition } = adviceWithNextAction(id, advice);
       if (expedition?.next?.key !== value || !expedition.next.manual) throw Error("This stop changed. Refresh your expedition.");

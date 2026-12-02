@@ -348,6 +348,62 @@ local function flightDB()
     if type(db)~='table' or type(rawget(db,'trips'))~='table' then db={v=1,trips={}};BackstageForeverFlightTimesDB=db end
     return db
 end
+local MAX_TIMED_ROUTES,MAX_TIMED_SAMPLES=30,5
+local function flightNodeId(v)
+    v=num(v,1,2147483647)
+    return v and v==floor(v) and v or nil
+end
+local function flightBuild()
+    local version,patch=call(GetBuildInfo)
+    return type(version)=='string' and type(patch)=='string' and version:match('^%d+%.%d+%.%d+$') and
+        patch:match('^%d+$') and #version<=11 and #patch<=8 and version..'.'..patch or nil
+end
+local function timingRows()
+    local db=flightDB()
+    if type(rawget(db,'timings'))~='table' or #db.timings>MAX_TIMED_ROUTES then db.timings={} end
+    return db.timings
+end
+local function recordTiming(from,to,seconds,at,build)
+    if not flightNodeId(from) or not flightNodeId(to) or from==to or not num(seconds,5,3600) or not num(at,1,1e11) or not build then return end
+    local rows=timingRows()
+    local found
+    for i=#rows,1,-1 do
+        local row=rows[i]
+        if type(row)=='table' and row.from==from and row.to==to then
+            found=table.remove(rows,i);break
+        end
+    end
+    if not found or found.build~=build or type(found.samples)~='table' or #found.samples>MAX_TIMED_SAMPLES then
+        found={from=from,to=to,build=build,samples={}}
+    end
+    local last=found.samples[#found.samples]
+    if not last or (type(last)=='table' and num(last.at,1,1e11) and at>last.at) then
+        if #found.samples>=MAX_TIMED_SAMPLES then table.remove(found.samples,1) end
+        found.samples[#found.samples+1]={at=floor(at),seconds=floor(seconds+.5)}
+    end
+    if #rows>=MAX_TIMED_ROUTES then table.remove(rows,1) end
+    rows[#rows+1]=found
+end
+function BackstageForeverFlightTimingSnapshot(through)
+    local out={}
+    for _,row in ipairs(timingRows()) do
+        if type(row)=='table' and flightNodeId(row.from) and flightNodeId(row.to) and row.from~=row.to and type(row.build)=='string' and
+            type(row.samples)=='table' and #row.samples<=MAX_TIMED_SAMPLES then
+            local samples,at={},0
+            for _,sample in ipairs(row.samples) do
+                if type(sample)=='table' and num(sample.seconds,5,3600) and num(sample.at,at+1,through) then
+                    at=sample.at;samples[#samples+1]={at=at,seconds=sample.seconds}
+                end
+            end
+            if #samples>0 then out[#out+1]={from=row.from,to=row.to,build=row.build,samples=samples} end
+        end
+    end
+    return out
+end
+function BackstageForeverFlightClearTimes()
+    local db=flightDB();db.trips={};db.timings={}
+    return true
+end
 -- "Subzone, Zone" where you stand, the way flight points are named.
 local function place()
     local zone,sub=label((call(GetZoneText)),40),label((call(GetSubZoneText)),40)
@@ -368,7 +424,7 @@ local function currentNode()
             local node=field(nodes,i)
             if node==nil then break end
             -- Enum.FlightPathState: 0 is the point you are at.
-            if field(node,'state')==0 then return label(field(node,'name'),80) end
+            if field(node,'state')==0 then return label(field(node,'name'),80),flightNodeId(field(node,'nodeID')) end
         end
         return nil
     end
@@ -382,7 +438,7 @@ local function nodeBySlot(slot)
         for i=1,200 do
             local node=field(nodes,i)
             if node==nil then break end
-            if field(node,'slotIndex')==slot then return label(field(node,'name'),80) end
+            if field(node,'slotIndex')==slot then return label(field(node,'name'),80),flightNodeId(field(node,'nodeID')) end
         end
     end
     return label((call(TaxiNodeName,slot)),80)
@@ -391,19 +447,30 @@ local flight={}
 BackstageForeverFlightState=flight
 local function flightTick()
     if not flight.from and not flight.flying then return end
-    local what,seconds=BackstageForeverFlightStep(flight,call(UnitOnTaxi,'player')==true,now())
+    local taxi=call(UnitOnTaxi,'player')
+    if type(taxi)~='boolean' then return end
+    local what,seconds=BackstageForeverFlightStep(flight,taxi,now())
     if what=='takeoff' then
         local known=flight.dest and BackstageForeverFlightKnownTime(flightDB(),flight.from,flight.dest)
         if known and enabled('flights') then say(('About %s to %s.'):format(BackstageForeverFlightDuration(known),flight.dest)) end
     elseif what=='landed' then
         local from,to=flight.from,flight.dest or place()
+        if enabled('flights') then recordTiming(flight.fromId,flight.destId,seconds,num(call(time),1,1e11),flight.build) end
         flight.from=nil;flight.dest=nil
+        flight.fromId=nil;flight.destId=nil;flight.build=nil
         if from and to then BackstageForeverFlightRecord(flightDB(),from,to,seconds,num(call(GetServerTime),0,1e11) or 0) end
     end
 end
 BackstageForeverFlightTick=flightTick
 function BackstageForeverFlightTimesCommand()
     for _,line in ipairs(BackstageForeverFlightLines(flightDB())) do say(line) end
+end
+function BackstageForeverFlightClearCommand(message)
+    if type(message)~='string' or not message:lower():match('^flights%s+clear%s+confirm%s*$') then
+        say('Type /bf flights clear confirm to clear this character’s recorded flight times.')
+        return
+    end
+    if BackstageForeverFlightClearTimes() then say('Recorded flight times cleared. Log out or reload to save the change.') end
 end
 
 -- ---------------------------------------------------------------- C5 durability
@@ -539,7 +606,9 @@ if type(CreateFrame)=='function' then
                 -- A post-hook only reads which flight point you clicked; it never chooses one.
                 if type(hooksecurefunc)=='function' and type(TakeTaxiNode)=='function' then
                     pcall(hooksecurefunc,'TakeTaxiNode',function(slot)
-                        if flight.from and not flight.flying then local ok,name=pcall(nodeBySlot,plain(slot));flight.dest=ok and name or nil end
+                        if flight.from and (not flight.flying or (not flight.dest and now()-(flight.startedAt or 0)<1)) then
+                            local ok,name,id=pcall(nodeBySlot,plain(slot));flight.dest=ok and name or nil;flight.destId=ok and id or nil
+                        end
                     end)
                 end
             elseif event=='PLAYER_ENTERING_WORLD' then pcall(onResting,true)
@@ -551,8 +620,9 @@ if type(CreateFrame)=='function' then
             elseif event=='PLAYER_REGEN_ENABLED' then if weaponPending then pcall(checkWeapons) end
             elseif event=='TAXIMAP_OPENED' then
                 if not flight.flying then
-                    local ok,name=pcall(currentNode)
-                    flight.from=(ok and name) or place();flight.dest=nil;flight.closedAt=nil
+                    local ok,name,id=pcall(currentNode)
+                    flight.from=(ok and name) or place();flight.fromId=ok and id or nil;flight.dest=nil;flight.destId=nil
+                    flight.build=flightBuild();flight.closedAt=nil
                 end
             elseif event=='TAXIMAP_CLOSED' then if flight.from and not flight.flying then flight.closedAt=now() end;pcall(flightTick)
             else pcall(flightTick) end

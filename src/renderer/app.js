@@ -649,7 +649,7 @@ function companionCueStillReady(frame, id) {
 }
 
 function companionCueMatchesLog(frame, log) {
-  if (!log?.live || !Array.isArray(log.ready) || !Array.isArray(log.active)) return false;
+  if (!Array.isArray(frame?.questLog) || !log?.live || !Array.isArray(log.ready) || !Array.isArray(log.active)) return false;
   const entries = new Map([...log.active.map(quest => [quest.id, false]), ...log.ready.map(quest => [quest.id, true])]);
   return entries.size === frame.questLog.length && frame.questLog.every(quest => entries.get(quest.id) === quest.complete);
 }
@@ -756,12 +756,54 @@ window.addEventListener("bf-planner-changed", event => {
 });
 
 function companionCueMarkup() {
-  return `<div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden>
+  return `<div data-adventure-outlook></div><div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden>
     <span class="companion-quest-source">Live next step</span><strong></strong><span data-companion-cue-destination></span>
     <div class="button-row"><button type="button" data-companion-cue-map hidden>Show hand-in on map</button>
     <button type="button" class="subtle" data-companion-cue-dismiss>Dismiss</button></div>
     <details data-companion-cue-errands hidden><summary>Other stops nearby</summary><ol></ol></details>
   </section></div>`;
+}
+
+let outlookReceipt = null;
+const outlookDismissals = new Map();
+
+async function openCurrentDetour(key, id, control) {
+  const now = await api.levelingAdvice().catch(() => null);
+  const currentFrame = companionCueFrame();
+  if (!control.isConnected || characterSelectionPending() || state?.activeProfileId !== id) return;
+  if (CommandCenter.discoveryEnabled(id) || now?.detour?.key !== key || !currentFrame ||
+      currentFrame.combat || currentFrame.position?.mapId !== now.character?.position?.mapId ||
+      !companionCueMatchesLog(currentFrame, now.log)) {
+    toast("This detour has changed. Review the current plan on Now.");
+    return;
+  }
+  if (WorldMapView.previewDetour(now.detour, id) && page !== "world-map") root.querySelector('[data-nav="world-map"]')?.click();
+}
+
+function paintAdventureOutlook() {
+  const slot = root.querySelector("[data-adventure-outlook]");
+  if (!slot || !window.AdventureOutlook) return;
+  const id = state?.activeProfileId;
+  const selected = profile();
+  const context = JSON.stringify([id, selected?.source?.id, selected?.clientBuild]);
+  const frame = companionCueFrame();
+  const pending = characterSelectionPending();
+  const discovery = Boolean(id && CommandCenter.discoveryEnabled(id));
+  const receipt = outlookReceipt?.context === context ? outlookReceipt.receipt : null;
+  const live = Boolean(frame && !frame.combat && !frame.dead && receipt &&
+    frame.position?.mapId === outlookReceipt?.mapId && companionCueMatchesLog(frame, receipt.log));
+  const view = AdventureOutlook.selection(receipt, { profileId: id, pending, discovery, live, dismissed: outlookDismissals.get(context) });
+  WorldMapView.reconcileDetour?.(view?.detour, id);
+  WorldMapView.setPlanOutlook?.(view ? id : null, view?.campaign?.supplies);
+  AdventureOutlook.paint(slot, view, { esc, surface: page,
+    onPreview: detour => void openCurrentDetour(detour.key, id, slot),
+    onDismiss(detour) {
+      const keys = outlookDismissals.get(context) || new Set();
+      outlookDismissals.set(context, new Set([...keys, detour.key].slice(-30)));
+      if (outlookDismissals.size > 50) outlookDismissals.delete(outlookDismissals.keys().next().value);
+      paintAdventureOutlook();
+    },
+  });
 }
 
 function paintCompanionWatches() {
@@ -777,6 +819,7 @@ function refreshCompanionGuidance() {
   const surface = root.querySelector("[data-companion-live-cue]");
   const preview = root.querySelector("[data-companion-quest-preview]");
   const id = state?.activeProfileId;
+  paintAdventureOutlook();
   if (!surface || !id || characterSelectionPending()) {
     if (companionGuidanceRead || companionCueHistory) resetCompanionLiveCue();
     return;
@@ -796,17 +839,22 @@ function refreshCompanionGuidance() {
   }
   paintCompanionLiveCue();
   paintCompanionWatches();
-  const questSignature = context && Array.isArray(frame.questLog) ? JSON.stringify([frame.questLog, frame.turnedIn]) : null;
+  const signatureOf = value => JSON.stringify([value.position?.mapId, value.questLog, value.turnedIn]);
+  const questSignature = context && Array.isArray(frame.questLog) ? signatureOf(frame) : null;
+  const observed = selected?.source?.updatedAt ?? null;
   if (companionGuidanceRead?.surface === surface && companionGuidanceRead.questSignature === questSignature &&
-      Date.now() - companionGuidanceRead.at < 3000) return;
-  const request = companionGuidanceRead = { surface, at: Date.now(), questSignature };
-  if (!preview && !questSignature) return;
+      companionGuidanceRead.observed === observed && Date.now() - companionGuidanceRead.at < (frame ? 3000 : 30_000)) return;
+  const request = companionGuidanceRead = { surface, at: Date.now(), questSignature, observed };
   const adviceRead = api.levelingAdvice();
   const zoneRead = window.FieldWatch?.needsZone(id) && api.zoneBriefing ? api.zoneBriefing().catch(() => null) : null;
   const ownsRead = () => companionGuidanceRead === request && surface.isConnected &&
     !characterSelectionPending() && state.activeProfileId === id;
   adviceRead.then(receipt => {
     if (!ownsRead() || receipt?.profileId !== id) return;
+    const freshFrame = companionCueFrame();
+    outlookReceipt = { context: JSON.stringify([id, selected?.source?.id, selected?.clientBuild]),
+      mapId: frame?.position?.mapId === freshFrame?.position?.mapId ? freshFrame?.position?.mapId : null, receipt };
+    paintAdventureOutlook();
     companionWatch = { advice: receipt, zone: zoneRead ? companionWatch?.zone : null };
     paintCompanionWatches();
     if (zoneRead) void zoneRead.then(zone => {
@@ -815,11 +863,10 @@ function refreshCompanionGuidance() {
       paintCompanionWatches();
       paintCompanionLiveCue();
     });
-    const freshFrame = companionCueFrame();
     // WoW can publish a new quest-log hash before every page of that log arrives.
     // Keep the recent baseline through that short gap, but wait for a complete log to announce a change.
     if (questSignature && freshFrame && !CommandCenter.discoveryEnabled(id) &&
-        JSON.stringify([freshFrame.questLog, freshFrame.turnedIn]) === questSignature && companionCueMatchesLog(freshFrame, receipt.log)) {
+        signatureOf(freshFrame) === questSignature && companionCueMatchesLog(freshFrame, receipt.log)) {
       const observed = companionLiveTransition(companionCueHistory, receipt, companionDismissals.get(context));
       companionCueHistory = observed && { ...observed, checkedAt: Date.now() };
       if (companionCueHistory?.notice && !companionCueStillReady(freshFrame, companionCueHistory.notice.quest.id)) companionCueHistory.notice = null;
@@ -850,6 +897,8 @@ function refreshCompanionGuidance() {
     if (!card) preview.before(display);
   }).catch(() => {
     if (companionGuidanceRead === request) {
+      outlookReceipt = null;
+      paintAdventureOutlook();
       companionCueHistory = null;
       companionWatch = null;
       paintCompanionWatches();
@@ -1048,6 +1097,8 @@ function render() {
   CharacterGuidance.mounted();
   WorldMapView.mounted();
   NowView.mounted();
+  refreshCompanionGuidance();
+  if (page === "game") window.PartnerAddons?.refresh();
   CommandsView.mounted();
   CoverageView.mounted();
   window.DeskView?.mounted();
@@ -1154,7 +1205,7 @@ function helperDraftCharacter() {
   return current;
 }
 function gameConnection() {
-  return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Game connection", title: "Connect WoW Forever", subtitle: gameStatus.connected ? (gameStatus.addonCurrent ? "Connected · addon up to date" : "Connected · addon needs an update") : "Not connected yet: find your game folder below." })}<section class="panel"><h2>${setupReady() ? "Companion files prepared" : "Game connection"}</h2><p class="setup-status">${esc(gameStatus.companionMessage || gameStatus.message || "Choose your game folder to begin.")}</p><div class="actions">${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? '<button class="primary" data-command="game-connect">Choose game folder</button>' : ""}<button class="${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? "subtle" : "primary"}" data-command="setup-open">Set up my companion</button></div>${LivingSetup.activation(gameStatus, esc)}${LivingSetup.savedRecovery(gameStatus, esc)}${LivingSetup.coverage(gameStatus, esc)}<hr class="rule"><h3>Desktop saved characters</h3><label class="check-label"><input type="checkbox" id="follow-game-character" ${state.followGameCharacter !== false ? "checked" : ""}>Follow WoW</label><p>Switch to the character you’re playing as soon as BF recognizes them. When the live link is unavailable, BF follows new saved progress. Picking an alt pins that character until you resume following.</p><p>${esc(profile() ? snapshotLabel(profile()) : "Desktop · no saved character yet")}</p><p>${savedHelp}</p><details data-living-disclosure="connection-checks"><summary>Connection checks and tools</summary>${setupChecks()}<div class="actions"><button data-command="game-discover">Find my game</button><button data-command="game-connect">Choose game folder</button>${gameStatus.connected ? '<button data-command="game-install">Repair companion addon</button><button data-command="game-refresh">Refresh saved snapshot</button><button data-command="game-disconnect">Disconnect game</button>' : ""}</div><p>Refresh reads existing saved files. It does not request a save or interrupt your game.</p></details>${window.LiveLink ? LiveLink.markup() : ""}${window.AskInGame ? AskInGame.markup() : ""}${window.MomentsView ? MomentsView.settingsMarkup() : ""}${HelperPreferences.markup(esc, helperDraftCharacter(), root.querySelector('[data-helper-owner]'))}${window.CommunityView ? CommunityView.markup() : ""}</section>${window.SettingsProfiles ? SettingsProfiles.markup() : ""}<section class="panel">${DesktopViewPresets.markup(profile()?.id ?? null, esc)}</section>`;
+  return `${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Game connection", title: "Connect WoW Forever", subtitle: gameStatus.connected ? (gameStatus.addonCurrent ? "Connected · addon up to date" : "Connected · addon needs an update") : "Not connected yet: find your game folder below." })}<section class="panel"><h2>${setupReady() ? "Companion files prepared" : "Game connection"}</h2><p class="setup-status">${esc(gameStatus.companionMessage || gameStatus.message || "Choose your game folder to begin.")}</p><div class="actions">${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? '<button class="primary" data-command="game-connect">Choose game folder</button>' : ""}<button class="${(LivingSetup.unavailable(gameStatus) || gameStatus.setupIssue) ? "subtle" : "primary"}" data-command="setup-open">Set up my companion</button></div>${LivingSetup.activation(gameStatus, esc)}${LivingSetup.savedRecovery(gameStatus, esc)}${LivingSetup.coverage(gameStatus, esc)}<hr class="rule"><h3>Desktop saved characters</h3><label class="check-label"><input type="checkbox" id="follow-game-character" ${state.followGameCharacter !== false ? "checked" : ""}>Follow WoW</label><p>Switch to the character you’re playing as soon as BF recognizes them. When the live link is unavailable, BF follows new saved progress. Picking an alt pins that character until you resume following.</p><p>${esc(profile() ? snapshotLabel(profile()) : "Desktop · no saved character yet")}</p><p>${savedHelp}</p><details data-living-disclosure="connection-checks"><summary>Connection checks and tools</summary>${setupChecks()}<div class="actions"><button data-command="game-discover">Find my game</button><button data-command="game-connect">Choose game folder</button>${gameStatus.connected ? '<button data-command="game-install">Repair companion addon</button><button data-command="game-refresh">Refresh saved snapshot</button><button data-command="game-disconnect">Disconnect game</button>' : ""}</div><p>Refresh reads existing saved files. It does not request a save or interrupt your game.</p></details>${window.LiveLink ? LiveLink.markup() : ""}${window.AskInGame ? AskInGame.markup() : ""}${window.MomentsView ? MomentsView.settingsMarkup() : ""}${HelperPreferences.markup(esc, helperDraftCharacter(), root.querySelector('[data-helper-owner]'))}${window.CommunityView ? CommunityView.markup() : ""}</section>${window.PartnerAddons?.markup() || ""}${window.SettingsProfiles ? SettingsProfiles.markup() : ""}<section class="panel">${DesktopViewPresets.markup(profile()?.id ?? null, esc)}</section>`;
 }
 async function mutateGame(fn) {
   const generation = setupGeneration;
@@ -1274,7 +1325,7 @@ function characters() {
 function assistant() {
   const p = profile();
   const provider = metadata.find((item) => item.id === state.provider.id);
-  return `${PageHero.render({ art: "companion", eyebrow: "Companion", title: "Ask about WoW Forever", subtitle: "Local Forever references answer travel, quest, item and trainer questions. Your selected AI can help with broader advice." })}<div class="grid companion-grid"><section class="panel companion-conversation"><p class="corner-note" data-conversation-notice role="status">${esc(conversationNotice)}</p><div class="chatlog" id="chatlog" role="log" aria-label="Conversation" aria-live="polite">${messages.length ? messages.map((m, index) => `<div class="message ${m.role}"><div class="companion-message-heading"><span class="eyebrow">${m.role === "user" ? (m.inGame ? "You · from the game" : "You") : m.kind === "travel" ? "Forever travel reference · local" : m.kind === "npc" ? "Forever NPC reference · local" : m.kind === "intent" ? "Forever game reference · local" : m.kind === "quick" ? "Companion · offline answer" : m.lookups?.length ? "Companion · AI with local reference lookups" : "Companion · AI suggestion"}</span>${m.role === "assistant" && m.characterContext ? `<small class="companion-character-context">${esc(CharacterFreshness.answer(m.characterContext))}</small>` : ""}</div><div class="message-text ${m.role === "assistant" ? "companion-reply" : ""}">${m.kind === "travel" && m.travel ? CompanionTravel.render(m.travel,index,m.text) : m.kind === "npc" ? CompanionReply.renderNpc(m.text,m.npc,body => PlayerNavigation.disclosure("npc-source-"+index,"Source & evidence",body)) : m.role === "assistant" ? CompanionReply.render(m.text) : esc(m.text)}</div>${m.role === "assistant" && m.lookups?.length ? `<small class="lookup-trail" data-lookup-trail>Checked: ${m.lookups.map(esc).join(" · ")}</small>` : ""}</div>`).join("") : ""}</div>${!state.provider.model ? '<div class="ai-setup-hint"><span>Local NPC locations and travel need no model. Other questions need an AI connection.</span><button type="button" data-nav="connections">Configure AI connection</button></div>' : ""}<p class="companion-cost" data-companion-cost>Local NPC locations and travel send nothing to a provider. ${esc(provider?.name || state.provider.id)} · ${state.provider.id === "ollama" ? "Your local Ollama service" : state.provider.authMode === "subscription" ? "Your subscription and its plan limits" : "Cloud API · charges may apply"}. Nothing is sent until you ask.</p><form id="chat-form" class="chat-form"><label>Your question<textarea name="prompt" maxlength="12000" required placeholder="Help me prepare for my next adventure…" ${sending ? "disabled" : ""}></textarea></label><label class="check-label"><input type="checkbox" id="share-profile" ${shareCharacter ? "checked" : ""} ${sending ? "disabled" : ""}>Use my active character</label>${QuestGuide.contextMarkup()}<small data-memory-selection-summary>${Memory.summary()}</small><div class="button-row"><button class="primary" type="submit" ${sending ? "disabled" : ""}>${sending ? "Thinking…" : "Send question"}</button>${sending ? '<button type="button" data-command="stop-response">Stop response</button>' : ""}<button type="button" data-command="clear-chat">Clear conversation</button></div><div class="suggestions"><button type="button" data-prompt="What should I do next?">What should I do next?</button><button type="button" data-prompt="What is the fastest way from Orgrimmar to Thunder Bluff?">Plan a trip · local reference</button><button type="button" data-prompt="Dungeon prep for The Deadmines?">Dungeon preparation · offline</button><button type="button" data-prompt="Help me plan a relaxed 45-minute game session around a goal I will describe next.">Plan a short session</button></div>${PlayerNavigation.disclosure("voice", "Voice · optional dictation and reading", Voice.markup())}</form>${questionRecovery ? `<div class="callout" data-question-recovery role="status"><p>${esc(questionRecovery.message)}</p><button type="button" data-command="edit-question">Edit question</button></div>` : ""}${PlayerNavigation.disclosure("memory", Memory.summary(), Memory.markup())}</section><aside class="panel companion-intel">${window.FreeAI ? FreeAI.card(state.provider.id) : ""}<img class="hero-medallion" src="${portrait(p?.className)}" alt=""><h2>${esc(p?.name || "Choose your character")}</h2><p>${p ? `Level ${p.level} ${esc(p.className)} · ${esc(p.race || "Race not yet received")} · ${esc(p.faction || "Faction not yet received")}` : "Your character snapshot will bring this page to life."}</p><p data-companion-character-location></p><div class="callout brass">${esc(snapshotLabel(p))}<br>${esc(briefProfileId === p?.id ? adventureBrief?.freshness?.message : "Desktop saved data arrives after the game saves on logout.")}</div><section class="companion-quest-preview" data-companion-quest-preview></section><div data-companion-watches></div><h3>Experience</h3><p>${esc(briefProfileId === p?.id ? adventureBrief?.progress?.message : "Experience data unavailable.")}</p>${briefProfileId === p?.id && adventureBrief?.progress?.percent != null ? `<p>${adventureBrief.progress.percent}% of this level</p>` : ""}${p?.source?.kind !== "wow-addon" || !p?.race || !p?.faction ? '<div class="callout"><p>Connect your game to receive your character’s race, faction, quests and progress. Missing details are never guessed.</p><button data-command="setup-open">Set up my companion</button></div>' : ""}<hr class="rule"><p class="corner-note">${esc(provider?.name || "Choose a provider")} · ${esc(state.provider.model || "No model selected")}<br>${state.provider.id === "ollama" ? "Uses your local Ollama service." : state.provider.authMode === "subscription" ? "Uses your subscription and its plan limits." : "Cloud API questions may cost money."} Nothing is sent until you press Send; private notes and goals stay here.</p><button data-nav="connections">Configure provider</button></aside></div>`;
+  return `${PageHero.render({ art: "companion", eyebrow: "Companion", title: "Ask about WoW Forever", subtitle: "Local Forever references answer travel, quest, item and trainer questions. Your selected AI can help with broader advice." })}<div class="grid companion-grid"><section class="panel companion-conversation"><p class="corner-note" data-conversation-notice role="status">${esc(conversationNotice)}</p><div class="chatlog" id="chatlog" role="log" aria-label="Conversation" aria-live="polite">${messages.length ? messages.map((m, index) => `<div class="message ${m.role}"><div class="companion-message-heading"><span class="eyebrow">${m.role === "user" ? (m.inGame ? "You · from the game" : "You") : m.kind === "travel" ? "Forever travel reference · local" : m.kind === "npc" ? "Forever NPC reference · local" : m.kind === "intent" ? "Forever game reference · local" : m.kind === "quick" ? "Companion · offline answer" : m.lookups?.length ? "Companion · AI with local reference lookups" : "Companion · AI suggestion"}</span>${m.role === "assistant" && m.characterContext ? `<small class="companion-character-context">${esc(CharacterFreshness.answer(m.characterContext))}</small>` : ""}</div><div class="message-text ${m.role === "assistant" ? "companion-reply" : ""}">${m.kind === "travel" && m.travel ? CompanionTravel.render(m.travel,index,m.text) : m.kind === "npc" ? CompanionReply.renderNpc(m.text,m.npc,body => PlayerNavigation.disclosure("npc-source-"+index,"Source & evidence",body)) : m.role === "assistant" ? CompanionReply.render(m.text) : esc(m.text)}</div>${m.role === "assistant" && index === messages.length - 1 && messages[index - 1]?.role === "user" ? `<button type="button" class="subtle companion-report" data-reply-report="${index}">Review and report answer</button>` : ""}${m.detourKey && shareCharacter ? `<button type="button" class="subtle" data-reply-detour="${esc(m.detourKey)}">Preview stops on map</button>` : ""}${m.role === "assistant" && m.lookups?.length ? `<small class="lookup-trail" data-lookup-trail>Checked: ${m.lookups.map(esc).join(" · ")}</small>` : ""}</div>`).join("") : ""}</div>${!state.provider.model ? '<div class="ai-setup-hint"><span>Local NPC locations and travel need no model. Other questions need an AI connection.</span><button type="button" data-nav="connections">Configure AI connection</button></div>' : ""}<p class="companion-cost" data-companion-cost>Local NPC locations and travel send nothing to a provider. ${esc(provider?.name || state.provider.id)} · ${state.provider.id === "ollama" ? "Your local Ollama service" : state.provider.authMode === "subscription" ? "Your subscription and its plan limits" : "Cloud API · charges may apply"}. Nothing is sent until you ask.</p><form id="chat-form" class="chat-form"><label>Your question<textarea name="prompt" maxlength="12000" required placeholder="Help me prepare for my next adventure…" ${sending ? "disabled" : ""}></textarea></label><label class="check-label"><input type="checkbox" id="share-profile" ${shareCharacter ? "checked" : ""} ${sending ? "disabled" : ""}>Use my active character</label>${QuestGuide.contextMarkup()}<small data-memory-selection-summary>${Memory.summary()}</small><div class="button-row"><button class="primary" type="submit" ${sending ? "disabled" : ""}>${sending ? "Thinking…" : "Send question"}</button>${sending ? '<button type="button" data-command="stop-response">Stop response</button>' : ""}<button type="button" data-command="clear-chat">Clear conversation</button></div><div class="suggestions"><button type="button" data-prompt="What should I do next?">What should I do next?</button><button type="button" data-prompt="What is the fastest way from Orgrimmar to Thunder Bluff?">Plan a trip · local reference</button><button type="button" data-prompt="Dungeon prep for The Deadmines?">Dungeon preparation · offline</button><button type="button" data-prompt="Help me plan a relaxed 45-minute game session around a goal I will describe next.">Plan a short session</button></div>${PlayerNavigation.disclosure("voice", "Voice · optional dictation and reading", Voice.markup())}</form>${questionRecovery ? `<div class="callout" data-question-recovery role="status"><p>${esc(questionRecovery.message)}</p><button type="button" data-command="edit-question">Edit question</button></div>` : ""}${PlayerNavigation.disclosure("memory", Memory.summary(), Memory.markup())}</section><aside class="panel companion-intel">${window.FreeAI ? FreeAI.card(state.provider.id) : ""}<img class="hero-medallion" src="${portrait(p?.className)}" alt=""><h2>${esc(p?.name || "Choose your character")}</h2><p>${p ? `Level ${p.level} ${esc(p.className)} · ${esc(p.race || "Race not yet received")} · ${esc(p.faction || "Faction not yet received")}` : "Your character snapshot will bring this page to life."}</p><p data-companion-character-location></p><div class="callout brass">${esc(snapshotLabel(p))}<br>${esc(briefProfileId === p?.id ? adventureBrief?.freshness?.message : "Desktop saved data arrives after the game saves on logout.")}</div><section class="companion-quest-preview" data-companion-quest-preview></section><div data-companion-watches></div><h3>Experience</h3><p>${esc(briefProfileId === p?.id ? adventureBrief?.progress?.message : "Experience data unavailable.")}</p>${briefProfileId === p?.id && adventureBrief?.progress?.percent != null ? `<p>${adventureBrief.progress.percent}% of this level</p>` : ""}${p?.source?.kind !== "wow-addon" || !p?.race || !p?.faction ? '<div class="callout"><p>Connect your game to receive your character’s race, faction, quests and progress. Missing details are never guessed.</p><button data-command="setup-open">Set up my companion</button></div>' : ""}<hr class="rule"><p class="corner-note">${esc(provider?.name || "Choose a provider")} · ${esc(state.provider.model || "No model selected")}<br>${state.provider.id === "ollama" ? "Uses your local Ollama service." : state.provider.authMode === "subscription" ? "Uses your subscription and its plan limits." : "Cloud API questions may cost money."} Nothing is sent until you press Send; private notes and goals stay here.</p><button data-nav="connections">Configure provider</button></aside></div>`;
 }
 const providerNotes = {
   ollama:
@@ -1605,6 +1656,7 @@ Recovery.init({ api, root, esc, active: () => Boolean(state?.onboarded) && !setu
   }
 });
 window.LegacyRoster?.init({ root, state: () => state, escape: esc });
+window.PartnerAddons?.init({ root, api, active: () => page === "game", esc });
 Voice.init({api, root, esc, render,
   active: () => Boolean(state?.onboarded) && !setupOpen && ["assistant", "adventure"].includes(page),
   profileId: () => state?.activeProfileId,
@@ -1885,6 +1937,23 @@ Company.init({
 root.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.hasAttribute("data-reply-report")) {
+    const index = Number(button.dataset.replyReport);
+    const answer = messages[index], question = messages[index - 1];
+    if (page === "assistant" && !characterSelectionPending() && answer?.role === "assistant" && question?.role === "user")
+      DeskView.reportCompanionAdvice({ question: question.text, answer: answer.text });
+    return;
+  }
+  if (button.dataset.replyDetour) {
+    if (page === "assistant" && shareCharacter) void openCurrentDetour(button.dataset.replyDetour, profile()?.id, button);
+    return;
+  }
+  if (button.closest("[data-campaign-owner]")) {
+    if (!CampaignView.handleHandoff(button, characterSelectionPending() ? null : profile()?.id, Preparation)) return;
+    if (button.hasAttribute("data-campaign-legacy")) {
+      requestAnimationFrame(() => root.querySelector("[data-legacy-roster]")?.scrollIntoView({ block: "start" }));
+    }
+  }
   if (button.dataset.action === "skip-content") {
     root.querySelector("#main-content")?.focus();
     return;
@@ -2644,7 +2713,7 @@ root.addEventListener("submit", (event) => {
         if (generation === chatGeneration) {
           if (result.conversation?.resetReason) messages = [{ role: "user", text: prompt }];
           if (result.conversation?.omittedTurns) conversationNotice = "Recent messages accompany follow-ups; older exchanges were omitted to keep this request bounded. Your current question and selected saved memory stay intact.";
-          messages.push({ role: "assistant", text: result.text, kind: result.kind, travel: result.travel, npc: result.npc, characterContext: result.characterContext, lookups: Array.isArray(result.lookups) ? result.lookups.slice(0, 10).map(String) : undefined });
+          messages.push({ role: "assistant", text: result.text, kind: result.kind, travel: result.travel, npc: result.npc, detourKey: result.detourKey, characterContext: result.characterContext, lookups: Array.isArray(result.lookups) ? result.lookups.slice(0, 10).map(String) : undefined });
           void QuestGuide.updateContext(true);
           await Memory.review();
         }

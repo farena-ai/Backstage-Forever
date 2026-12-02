@@ -399,6 +399,10 @@ function BackstageForeverTravelSnapshot()
     local now=tonumber(call(time) or nil)
     if not now then return nil end
     local out={seenAt=floor(now),nodes={}}
+    if type(BackstageForeverFlightTimingSnapshot)=='function' then
+        local ok,rows=pcall(BackstageForeverFlightTimingSnapshot,out.seenAt)
+        if ok and type(rows)=='table' and #rows>0 then out.timings=rows end
+    end
     local names=type(s.flightNames)=='table' and s.flightNames or {}
     local known=type(s.flightNodes)=='table' and s.flightNodes or {}
     local ids,seen={},{}

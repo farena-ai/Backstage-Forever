@@ -11,7 +11,9 @@ const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
 const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?|how to (do|finish|complete)|help( me)? (with|on|for)|stuck (on|with)|what do i do (for|in|with|on)|where do i (go|find|get) .*(for|in) (the )?(quest )?)\b/;
 const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where should i (level|go|quest)|next step|what to do next|where (do|should) i level)\b/;
-const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on))(?: in wow forever)?$/.test(norm(question));
+const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on)|where did (?:we|i) leave off|why this next step)(?: in wow forever)?$/.test(norm(question));
+const isDetourQuestion = (question) => /^(?:is it worth (?:a|the) detour|any detours|should i detour|show (?:a|the|my) detour)(?: in wow forever)?$/.test(norm(question));
+const isTargetQuestion = (question) => /^(?:what am i looking at|(?:who|what) is my (?:current )?target|what am i targeting)(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
 const COMPLETION_QUERY = /^(?:(?:have|do) i (?:already )?(?:have |completed? )?|did i (?:already )?complete )(.+?)(?: (?:already|completed?|yet))+$/;
 const isQuestProgressQuestion = (question) => {
@@ -277,6 +279,15 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   try {
     // Talents first: resolved by talent-context.cjs from the game client's own talent trees.
     if (talent) { const a = talentQuickAnswer(talent); if (a) return a; }
+    if (advise && isDetourQuestion(q)) {
+      const detour = advise()?.detour;
+      if (detour?.status === "opportunity") {
+        return { text: [detour.why, detour.comparison?.detail, "Open the detour preview on World Map."].filter(Boolean).join("\n\n"),
+          kind: "quick", topic: "detour", usedLive: true, detourKey: detour.key };
+      }
+      return { text: "No verified detour is available for your current plan. Open Now to review your next step.",
+        kind: "quick", topic: "detour", usedLive: false };
+    }
     const minutes = minutesIn(q);
     if ((TONIGHT.test(q) || (minutes && /\b(i have|i've got|ive got|got|only have|plan|what (?:can|should) i do)\b/.test(q))) && tools) { const a = tonightAnswer(tools.lookup("plan_tonight", {}), { minutes }); if (a) return a; }
     if (TRAIN.test(q) && advise) { const a = trainAnswer(advise()); if (a) return a; }
@@ -286,4 +297,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

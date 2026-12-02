@@ -5,6 +5,7 @@ const fs = require("node:fs/promises"), syncFs = require("node:fs"), path = requ
 const { testWindow, launch: launchElectron } = require("./test-window.cjs");
 const { defaultState } = require("../src/core/validation.cjs");
 const { serializePartyPlan } = require("../src/core/party.cjs");
+const { navigate } = require("./player-navigation.cjs");
 function shortPath(target) {
   const script = `Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class BfPartyShortPath { [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] public static extern uint GetShortPathName(string path, StringBuilder result, uint length); }'; $buffer = New-Object System.Text.StringBuilder 4096; $length = [BfPartyShortPath]::GetShortPathName($env:BF_PARTY_ALIAS_PATH,$buffer,4096); if ($length -eq 0 -or $length -ge 4096) { throw 'Short path unavailable' }; $buffer.ToString()`;
   const alias = require("node:child_process").execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, BF_PARTY_ALIAS_PATH: target }, encoding: "utf8", timeout: 15000 }).trim();
@@ -19,6 +20,7 @@ function shortPath(target) {
     const p = id => ({ id, name: `PRIVATE_NAME_${id}`, realm: "PRIVATE_REALM", className: "Mage", level: 12, notes: "PRIVATE_NOTE", goals: [{ id: "g", text: "PRIVATE_GOAL", done: false }], source: { kind: "wow-addon", id: `PRIVATE_SOURCE_${id}`, updatedAt: "2026-11-09T00:00:00.000Z" }, readiness: { equipment: [], bags: { free: 2, total: 20 } } });
     const initial = { ...defaultState(), onboarded: true, profiles: [p("Alpha"), p("Beta")], activeProfileId: "Alpha", followGameCharacter: false };
     await fs.writeFile(path.join(data, "state.json"), JSON.stringify(initial));
+    await fs.writeFile(path.join(data, "live-link.json"), JSON.stringify({ enabled: false }));
     async function launch() {
       app = await launchElectron(electron, { args: [path.join(__dirname, "..")], env: { ...process.env, BF_USER_DATA: data }, timeout: 20000 });
       await app.evaluate(({ app, dialog }, { shared, backup }) => {
@@ -54,6 +56,46 @@ function shortPath(target) {
     await assert.rejects(() => call("importPartyPlan", "extra"));
     await assert.rejects(() => call("exportPartyPlan", { title: "Sparse", steps: Array(1) }));
     const brief = await call("partyBrief", { profileId: "Alpha", role: "tank" }); assert.equal(brief.role, "tank"); assert.deepEqual(brief.equipment, { known: true, items: [] }); assert.doesNotMatch(JSON.stringify(brief), /PRIVATE_/);
+    if (process.platform === "win32") {
+      await page.evaluate(() => localStorage.setItem("bf-setup-v4", "complete"));
+      await page.reload();
+      await app.evaluate(({ app }) => {
+        const load = process.getBuiltinModule("node:module").createRequire(process.getBuiltinModule("node:path").join(app.getAppPath(), "package.json"));
+        const bridge = load("./src/core/live-bridge.cjs"), savedStatus = bridge.LiveBridge.prototype.status;
+        const guid = "Player-0000-00000091";
+        bridge.rememberLiveKey("PRIVATE_SOURCE_Alpha", guid);
+        bridge.LiveBridge.prototype.status = function () {
+          partyFixture.bridge = this;
+          bridge.LiveBridge.prototype.status = savedStatus;
+          return savedStatus.call(this);
+        };
+        partyFixture.partySignal = (text, sequence) => {
+          const b = partyFixture.bridge, characterHash = bridge.identityHash(guid);
+          b.enabled = true;
+          b.signal = "live";
+          b.frame = { characterHash, questLog: [{ id: 5728, complete: true }], turnedIn: [], receivedAt: Date.now(), level: 12 };
+          for (const page of bridge.encodeSignalPages(sequence, text, characterHash)) b.questionPage(bridge.parseQuestionPage(page));
+          b.emit();
+        };
+      });
+      await call("liveLinkStatus");
+      await app.evaluate(() => partyFixture.partySignal("J1|5728|1|2|1", 31));
+      assert.match((await call("partyBrief", { profileId: "Alpha", role: "tank" })).cooperative?.title || "", /Hidden Enemies/);
+      await navigate(page, "party");
+      const card = page.locator(".party-cooperation-card");
+      await card.getByText("Help the party catch up", { exact: true }).waitFor();
+      assert.match(await card.innerText(), /Hidden Enemies/);
+      assert.match(await card.innerText(), /2 ready to turn in · 1 still working on it/);
+      assert.equal(await card.getByRole("button").count(), 0, "the ready player must not route teammates to hand-in early");
+      await app.evaluate(() => partyFixture.partySignal("J1|-", 32));
+      await card.waitFor({ state: "hidden" });
+      await app.evaluate(() => {
+        partyFixture.bridge.enabled = false;
+        partyFixture.bridge.frame = null;
+        partyFixture.bridge.signal = "off";
+        partyFixture.bridge.emit();
+      });
+    }
     await assert.rejects(() => call("createPartyJourney", { profileId: "Beta", role: "damage" }));
     let result = await call("createPartyJourney", { profileId: "Alpha", role: "tank" }); const checklist = result.journeyId;
     assert.ok(result.state.journeys[0].steps.every(s => s.profileId === "Alpha" && !s.done && !s.quest && !s.observed)); assert.equal(result.state.followGameCharacter, false);

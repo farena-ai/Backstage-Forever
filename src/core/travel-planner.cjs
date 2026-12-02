@@ -7,6 +7,7 @@
 const { MAP_NAMES } = require("./map-names.cjs");
 const { toWorld } = require("./transport-data.cjs");
 const { flightNotice } = require("./forever-hotfixes.cjs");
+const { normalizeTimings, ownedTimings, calibratedTiming } = require("./personal-flight-timing.cjs");
 
 const RUN_SPEED = 7; // yards per second on foot
 const HEARTH_CAST = 10; // seconds
@@ -150,7 +151,7 @@ function nearestNodes(pack, p, allowed, limit = NEAREST) {
 }
 const walkLeg = (from, to, yards) => ({ kind: "walk", from, to, yards: Math.round(yards), seconds: Math.round(yards / RUN_SPEED), timing: "estimated" });
 
-function flightOption(pack, a, b, allowed, assumed, names) {
+function flightOption(pack, a, b, allowed, assumed, names, timingContext) {
   const g = graph(pack);
   const starts = a.kind === "node" && allowed.has(a.nodeId) ? [{ node: g.nodes.get(a.nodeId), yards: 0 }] : nearestNodes(pack, a, allowed);
   let ends;
@@ -164,26 +165,34 @@ function flightOption(pack, a, b, allowed, assumed, names) {
     if (s.node.id === e.node.id) continue;
     const route = flightRoute(pack, s.node.id, e.node.id, allowed);
     if (!route) continue;
-    const seconds = s.yards / RUN_SPEED + route.seconds + e.yards / RUN_SPEED;
-    if (!best || seconds < best.seconds) best = { seconds, s, e, route };
+    const personal = !assumed && timingContext
+      ? calibratedTiming(timingContext.timings, route, timingContext.now) : null;
+    const flightSeconds = personal?.used ? personal.median : route.seconds;
+    const seconds = s.yards / RUN_SPEED + flightSeconds + e.yards / RUN_SPEED;
+    if (!best || seconds < best.seconds) best = { seconds, s, e, route, personal, flightSeconds };
   }
   if (!best) return null;
   const label = (id) => nodeLabel(g.nodes.get(id), names);
   const legs = [];
   if (best.s.yards > 15) legs.push(walkLeg(a.label, label(best.s.node.id), best.s.yards));
-  for (const l of best.route.legs) legs.push({ kind: "fly", from: label(l.from), to: label(l.to), fromNode: l.from, toNode: l.to, seconds: l.seconds, timing: l.timing, cost: l.cost });
+  for (const l of best.route.legs) {
+    const measured = best.personal?.used && best.route.legs.length === 1;
+    legs.push({ kind: "fly", from: label(l.from), to: label(l.to), fromNode: l.from, toNode: l.to,
+      seconds: measured ? best.flightSeconds : l.seconds, timing: measured ? "personal" : l.timing, cost: l.cost });
+  }
   if (best.e.yards > 15) legs.push(walkLeg(label(best.e.node.id), b.label, best.e.yards));
   const notes = [];
   if (assumed) notes.push("If you know these flight points. The app has no saved list of the flight points this character has learned.");
   if (best.route.source === "game-route" && best.route.timing === "observed" && Math.abs(best.route.legs.reduce((n, l) => n + l.seconds, 0) - best.route.seconds) > 3) notes.push("One flight: the bird does not land in between. The leg times add up to more than the flight takes.");
-  if (best.route.estimatedLegs) notes.push(`${best.route.estimatedLegs} of ${best.route.legs.length} flight legs have no recorded time; they are estimated from the distance.`);
-  if (best.route.unknownLegs) notes.push(`${best.route.unknownLegs} of ${best.route.legs.length} flight legs have no recorded time and no known place; a typical flight time stands in.`);
+  if (!best.personal?.used && best.route.estimatedLegs) notes.push(`${best.route.estimatedLegs} of ${best.route.legs.length} flight legs have no recorded time; they are estimated from the distance.`);
+  if (!best.personal?.used && best.route.unknownLegs) notes.push(`${best.route.unknownLegs} of ${best.route.legs.length} flight legs have no recorded time and no known place; a typical flight time stands in.`);
   if (best.route.cost === null) notes.push("The price was not recorded for every leg.");
   else if (best.route.costEstimated) notes.push("Part of the price was only seen at Honored reputation; the full price is worked out from the 10% discount.");
   if (b.kind === "node" && !allowed.has(b.nodeId)) notes.push(`${b.label} is not among your learned flight points, so this lands at the nearest one you know.`);
   return {
-    kind: "flight", title: "Fly", seconds: Math.round(best.seconds), exact: best.route.timing === "observed" && legs.every((l) => l.kind === "fly"),
-    cost: best.route.cost, costEstimated: best.route.costEstimated, flightSeconds: best.route.seconds, flightTiming: best.route.timing, assumed, legs, notes, hops: best.route.hops,
+    kind: "flight", title: "Fly", seconds: Math.round(best.seconds), exact: !best.personal?.used && best.route.timing === "observed" && legs.every((l) => l.kind === "fly"),
+    cost: best.route.cost, costEstimated: best.route.costEstimated, flightSeconds: best.flightSeconds, flightTiming: best.personal?.used ? "personal" : best.route.timing,
+    ...(best.personal ? { personalFlightTiming: best.personal } : {}), assumed, legs, notes, hops: best.route.hops,
   };
 }
 function walkOption(a, b) {
@@ -192,8 +201,8 @@ function walkOption(a, b) {
   if (yards < 15) return null;
   return { kind: "walk", title: "On foot", seconds: Math.round(yards / RUN_SPEED), exact: false, cost: 0, costEstimated: false, legs: [walkLeg(a.label, b.label, yards)], notes: ["A straight line at running speed. Roads, hills and water make the real trip longer."] };
 }
-function landOptions(pack, a, b, allowed, assumed, names) {
-  return [walkOption(a, b), flightOption(pack, a, b, allowed, assumed, names)].filter(Boolean).sort((x, y) => x.seconds - y.seconds);
+function landOptions(pack, a, b, allowed, assumed, names, timingContext) {
+  return [walkOption(a, b), flightOption(pack, a, b, allowed, assumed, names, timingContext)].filter(Boolean).sort((x, y) => x.seconds - y.seconds);
 }
 const MODE_TITLE = Object.freeze({ boat: "Boat", zeppelin: "Zeppelin", airship: "Airship", tram: "Tram" });
 const MODE_THE = Object.freeze({ boat: "the boat", zeppelin: "the zeppelin", airship: "the airship", tram: "the tram" });
@@ -329,7 +338,8 @@ function planTrip(pack, { from, to, character = {}, now = Math.floor(Date.now() 
   if (!b.placed) result.notes.push(`Nobody has recorded where ${b.label} is on the map, so there is no walking estimate to it.`);
   const { allowed, assumed } = usableNodes(pack, character);
   if (!assumed && !allowed.size) result.notes.push("This character has no learned flight points saved yet. Open a flight map in game, then /reload.");
-  result.options.push(...landOptions(pack, a, b, allowed, assumed, names));
+  const timingContext = character.timings?.length ? { timings: character.timings, now } : null;
+  result.options.push(...landOptions(pack, a, b, allowed, assumed, names, timingContext));
   const byRide = (p, q) => rideOption(pack, p, q, allowed, assumed, names, rides, character.faction);
   // A ride is worth showing when nothing else gets there, or when it beats the fastest way over land.
   const ride = byRide(a, b);
@@ -416,6 +426,7 @@ function characterFacts(profile, profiles = []) {
     position: loc && Number.isSafeInteger(loc.mapId) && typeof loc.x === "number" && typeof loc.y === "number" ? { mapId: loc.mapId, x: loc.x, y: loc.y } : null,
     zone: typeof loc?.zone === "string" ? loc.zone : null,
     money: Number.isSafeInteger(profile?.ledger?.money) ? profile.ledger.money : null,
+    timings: ownedTimings(profile),
   };
 }
 
@@ -426,7 +437,7 @@ function normalizeTravelCapture(t) {
   const text = (s) => typeof s === "string" && s.length > 0 && s.length <= TRAVEL_LIMITS.name && !/[\x00-\x1f\x7f]/.test(s);
   const stamp = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 253402300799;
   if (!t || typeof t !== "object" || Array.isArray(t) || !stamp(t.seenAt)) bad();
-  for (const k of Object.keys(t)) if (!["seenAt", "nodes", "bind", "hearthReadyAt"].includes(k)) bad();
+  for (const k of Object.keys(t)) if (!["seenAt", "nodes", "bind", "hearthReadyAt", "timings"].includes(k)) bad();
   const list = Array.isArray(t.nodes) ? t.nodes : t.nodes && typeof t.nodes === "object" && !Object.keys(t.nodes).length ? [] : bad();
   if (list.length > TRAVEL_LIMITS.nodes) bad();
   const seen = new Set(), nodes = [];
@@ -446,6 +457,8 @@ function normalizeTravelCapture(t) {
     }
   }
   if (t.hearthReadyAt !== undefined) { if (!stamp(t.hearthReadyAt)) bad(); out.hearthReadyAt = t.hearthReadyAt; }
+  const timings = normalizeTimings(t.timings, t.seenAt);
+  if (timings) out.timings = timings;
   return out;
 }
 

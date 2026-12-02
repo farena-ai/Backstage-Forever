@@ -25,6 +25,8 @@ window.WorldMapView = (() => {
   const tooOld = (p) => Boolean(seenWithin && p.community && p.ageDays != null && p.ageDays > seenWithin);
   const PREF = "bf-world-map-v2";
   let clusters = [], pendingFocus = null, focused = null; // focused: { pin, goal } while a link's target is dialed in
+  let detourPreview = null;
+  let onlyPlan = false, planOutlook = null;
   let questLoop = null, nextAdvice = null, loopRequest = null, loopPoll = null, pendingLoopFit = null;
   let model = null, mapId = null, follow = true, selected = null, hover = null, trail = [], view = { zoom: 1, cx: 0.5, cy: 0.5 };
   let layers = Object.fromEntries(Object.values(LAYER_GROUPS).flat().map(([k]) => [k, !OFF_BY_DEFAULT.has(k)]));
@@ -146,6 +148,7 @@ window.WorldMapView = (() => {
         <div class="wm-frame">
           <div class="wm-tools">
             <div class="wm-tool-group" role="group" aria-label="Map view">
+              <button type="button" data-wm-act="my-plan" aria-pressed="${onlyPlan}">Focus on my plan</button>
               <button type="button" data-wm-act="me" title="Center on me">Center on me</button>
               <button type="button" data-wm-act="out" title="Zoom out" aria-label="Zoom out">−</button>
               <button type="button" data-wm-act="in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -166,6 +169,7 @@ window.WorldMapView = (() => {
         </div>
         <aside class="wm-side" aria-label="Map details and layers">
           <section class="wm-card" data-wm-card tabindex="-1" aria-label="Map selection"></section>
+          <section class="wm-card wm-detour-stops" data-wm-detour hidden></section>
           <div class="wm-card" data-wm-discovery hidden><button type="button" data-wm-act="quest-spoilers" aria-pressed="false">Reveal quest locations on this map</button></div>
           <section class="wm-quest-loop" data-wm-quest-loop aria-label="Next action and nearby quest loop" hidden></section>
           <section class="wm-results" data-wm-results tabindex="-1" aria-label="Map search results" hidden></section>
@@ -338,7 +342,9 @@ window.WorldMapView = (() => {
   }
   function visibleAreas() {
     if (layers["objective-area"] === false) return [];
-    return questDetailsHidden() ? (model?.areas || []).filter(point => visibleQuestTarget(point, true)) : (model?.areas || []);
+    const hidden = questDetailsHidden(), scope = pinScope();
+    return (model?.areas || []).filter(point => visibleQuestTarget(point, hidden) &&
+      (!scope || AdventureOutlook.relevantMapPin(point, scope, focused?.pin)));
   }
   // Map-fraction radius as screen ellipse radii (zone maps are wider than tall).
   const areaRadii = (a) => [a.radius * canvas.width * view.zoom, a.radius * canvas.height * view.zoom];
@@ -414,10 +420,21 @@ window.WorldMapView = (() => {
 
   // ---------- drawing ----------
   // The Community finds switch hides every community pin, including NPCs the bundled data lacks.
+  function pinScope() {
+    if (!onlyPlan || !window.AdventureOutlook || characterSelectionPending() || !model?.profileId) return null;
+    const steps = [shownNextAction(), ...(shownQuestLoop()?.stops || []), ...(visibleDetour()?.stops || [])]
+      .filter(step => step?.where?.mapId === model.mapId);
+    const items = new Set(planOutlook?.profileId === model.profileId ? planOutlook.items : []);
+    if (!steps.length && !items.size) return null;
+    return { quests: new Set(steps.map(step => step.questId).filter(Boolean)),
+      npcs: new Set(steps.map(step => step.npcId).filter(Boolean)), items };
+  }
   function visiblePins() {
     const hidden = questDetailsHidden();
+    const scope = pinScope();
     return (model?.pins || []).filter((p) => {
       if (hidden && !visibleQuestTarget(p, true)) return false;
+      if (scope && !AdventureOutlook.relevantMapPin(p, scope, focused?.pin)) return false;
       if (p.kind === "town") return true;
       if (p.community) return layers[p.layer] !== false && !(onlyGatherable && p.gatherable === false) && !tooOld(p);
       return layers[p.kind] !== false && (!p.reference || layers.nodes) && (!p.otherFaction || layers.otherFaction);
@@ -493,6 +510,7 @@ window.WorldMapView = (() => {
     if (selected && selected.kind !== "objective-area" && visibleQuestTarget(selected, questHidden)) { const [sx, sy] = toScreen(selected.x, selected.y); ctx.beginPath(); ctx.arc(sx, sy, 18, 0, 7); ctx.strokeStyle = "#fff6d0"; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = "#a0701a"; ctx.lineWidth = 1.5; ctx.stroke(); }
     if (layers.journey !== false && journey && journey.mapId === model?.mapId) drawJourney(journey);
     drawQuestLoop();
+    drawDetour();
     // Player: saved marker, live trail, live arrow.
     const pl = model?.player;
     if (pl?.saved && !pl.live) { const [sx, sy] = toScreen(pl.saved.x, pl.saved.y); ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); ctx.font = "600 11px 'Source Sans 3'"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; const lw = ctx.measureText("last saved").width + 10; ctx.fillStyle = "rgba(245,232,200,0.92)"; ctx.beginPath(); ctx.roundRect(sx - lw / 2, sy + 11, lw, 15, 3); ctx.fill(); ctx.fillStyle = "#3a2410"; ctx.fillText("last saved", sx, sy + 19); }
@@ -1046,7 +1064,7 @@ window.WorldMapView = (() => {
       control.querySelector("button").setAttribute("aria-pressed", String(!questDetailsHidden()));
     }
   }
-  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); resourceAtlas(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); draw(); }
+  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); resourceAtlas(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); paintDetour(); draw(); }
   // What the gathering loop and rare panels (world-finders.js) may ask of this page.
   const finderHooks = {
     mapId: () => model?.mapId ?? null, redraw: () => draw(),
@@ -1249,13 +1267,13 @@ window.WorldMapView = (() => {
     lastLive = f;
     if (f.dead || f.combat) atlas?.breakTrail();
     else if (atlas?.record(atlasProfile(), f.position.mapId, f.position)) paintAtlas();
-    if (follow && f.position.mapId !== mapId) { mapId = f.position.mapId; load(mapId); return; }
+    if (follow && !detourPreview && f.position.mapId !== mapId) { mapId = f.position.mapId; load(mapId); return; }
     if (model && f.position.mapId === model.mapId) {
       model.player.live = { x: f.position.x, y: f.position.y, facing: f.position.facing, mounted: f.mounted, combat: f.combat };
       model.player.liveElsewhere = null;
       pushTrail(model.mapId, f.position);
       loadJourney(false);
-      if (follow && view.zoom > 1) { view.cx = f.position.x; view.cy = f.position.y; }
+      if (follow && !detourPreview && view.zoom > 1) { view.cx = f.position.x; view.cy = f.position.y; }
       liveLine(); nearList(); draw();
     } else {
       const wasHere = Boolean(model.player.live);
@@ -1347,8 +1365,8 @@ window.WorldMapView = (() => {
       if (e.target.matches("[data-wm-seen-within]")) { const d = Number(e.target.value); seenWithin = SEEN_WITHIN.includes(d) ? d : 0; if (selected && tooOld(selected)) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-seen-within]")?.focus({ preventScroll: true }); }
       if (e.target.matches("[data-wm-resource-goal]")) { resourceGoal = { id: model?.profileId, recipeId: Number(e.target.value) }; resourceAtlas(); root.querySelector("[data-wm-resource-goal]")?.focus({ preventScroll: true }); }
       if (e.target.matches("[data-wm-gatherable]")) { onlyGatherable = e.target.checked; if (onlyGatherable && selected?.community && selected.gatherable === false) { selected = null; card(); } savePref(); communityCard(); nearList(); draw(); root.querySelector("[data-wm-gatherable]")?.focus({ preventScroll: true }); }
-      if (e.target.matches("[data-wm-zone]")) { follow = false; const f = root.querySelector("[data-wm-follow]"); if (f) f.checked = false; savePref(); load(Number(e.target.value)); }
-      if (e.target.matches("[data-wm-follow]")) { follow = e.target.checked; savePref(); if (follow && lastLive) load(lastLive.position.mapId); }
+      if (e.target.matches("[data-wm-zone]")) { closeDetour(false); follow = false; const f = root.querySelector("[data-wm-follow]"); if (f) f.checked = false; savePref(); load(Number(e.target.value)); }
+      if (e.target.matches("[data-wm-follow]")) { closeDetour(false); follow = e.target.checked; savePref(); if (follow && lastLive) load(lastLive.position.mapId); }
     });
     root.addEventListener("submit", async (e) => {
       if (!e.target.matches("[data-wm-search]")) return; e.preventDefault();
@@ -1442,6 +1460,14 @@ window.WorldMapView = (() => {
       if (act === "reset") { view = { zoom: 1, cx: 0.5, cy: 0.5 }; draw(); }
       if (act === "focus-area" && selected?.kind === "objective-area") dialArea(selected);
       if (act === "unfocus") { if (selected?.routeBuild) clearRoutePin(); if (selected?.workshopMaterial || (questDetailsHidden() && questTarget(selected, focused?.goal))) selected = null; focused = null; view = { zoom: 1, cx: 0.5, cy: 0.5 }; card(); draw(); }
+      if (act === "my-plan") {
+        onlyPlan = !onlyPlan;
+        e.target.setAttribute("aria-pressed", String(onlyPlan));
+        if (onlyPlan && !pinScope()) window.toast?.("There are no mapped stops or matching supplies in this zone yet.");
+        nearList();
+        draw();
+        return;
+      }
       if (act === "me") { const me = model?.player?.live || model?.player?.saved; if (me) { view = { zoom: Math.max(view.zoom, 2.5), cx: me.x, cy: me.y }; draw(); } }
       if (act === "clear") { results = null; resultsList(); root.querySelector("[data-wm-search] input").focus(); }
       if (act === "radar") { try { await api.openRadar(); } catch {} }
@@ -1502,6 +1528,8 @@ window.WorldMapView = (() => {
     questReveal = null;
     atlas?.breakTrail();
     questLoop = null; nextAdvice = null; loopRequest = null; pendingLoopFit = null;
+    detourPreview = null;
+    planOutlook = null;
     model = null; selected = null; focused = null; pendingFocus = null;
     lastLive = null; foreignKey = null; trail = []; journey = null; journeyAt = 0; results = null;
     stopReplay();
@@ -1528,6 +1556,7 @@ window.WorldMapView = (() => {
       f = target;
     }
     if (!f || !Number.isSafeInteger(f.mapId) || (f.routeBuild && !routeOwner(f))) return false;
+    closeDetour(false);
     pendingLoopFit = fitLoop ? { profileId: profile()?.id, mapId: f.mapId } : null;
     pendingFocus = revealGoal || fitLoop ? { ...f, revealGoal, fitLoop } : f; follow = false; mapId = f.mapId;
     if (!f.scopedQuest) savePref();
@@ -1535,8 +1564,79 @@ window.WorldMapView = (() => {
     return true;
   }
   // Open a whole zone by its name (a saved location only knows that) or its map id: no pin, just that zone's map.
-  function focusZone(name) { const id = Number.isSafeInteger(name) && name > 0 ? name : window.ZoneArt?.idFor(name); if (!Number.isSafeInteger(id)) return false; pendingFocus = null; follow = false; mapId = id; savePref(); if (document.querySelector("[data-world-map]")) load(id); return true; }
+  function focusZone(name) { const id = Number.isSafeInteger(name) && name > 0 ? name : window.ZoneArt?.idFor(name); if (!Number.isSafeInteger(id)) return false; closeDetour(false); pendingFocus = null; follow = false; mapId = id; savePref(); if (document.querySelector("[data-world-map]")) load(id); return true; }
+  function visibleDetour() {
+    return detourPreview && !characterSelectionPending() && !discoveryEnabled() &&
+      detourPreview.profileId === profile()?.id && detourPreview.profileId === model?.profileId &&
+      detourPreview.detour.first?.where?.mapId === model?.mapId ? detourPreview.detour : null;
+  }
+  function paintDetour() {
+    const slot = document.querySelector("[data-wm-detour]");
+    if (!slot) return;
+    const detour = visibleDetour();
+    const key = detour?.key || null;
+    if (slot.detourKey === key) return;
+    slot.detourKey = key;
+    slot.hidden = !detour;
+    slot.innerHTML = detour ? `<strong>Alternate stops</strong>
+      <p>Numbered stops on this map. Your current plan stays active.</p>
+      <ol>${detour.stops.map(stop => `<li>${esc(stop.title)}${stop.destination ? ` · ${esc(stop.destination)}` : ""}</li>`).join("")}</ol>
+      <button type="button" class="subtle">Close preview</button>` : "";
+    const button = slot.querySelector("button");
+    if (button) button.onclick = () => closeDetour(true);
+  }
+  function drawDetour() {
+    const detour = visibleDetour();
+    if (!detour) return;
+    const points = [];
+    ctx.save();
+    for (const [index, stop] of detour.stops.entries()) {
+      if (stop.where?.mapId !== model.mapId) continue;
+      const [x, y] = toScreen(stop.where.x, stop.where.y);
+      const offset = points.filter(point => Math.hypot(point.x - x, point.y - y) < 21).length * 23;
+      points.push({ x, y });
+      ctx.beginPath(); ctx.arc(x + offset, y - 15, 10, 0, 7);
+      ctx.fillStyle = "#422618"; ctx.fill(); ctx.strokeStyle = "#ffe4a6"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = "700 12px 'Source Sans 3', sans-serif"; ctx.fillStyle = "#fff1cb";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(index + 1), x + offset, y - 15);
+    }
+    ctx.restore();
+  }
+  function previewDetour(detour, profileId) {
+    const target = detour?.first?.where?.mapId;
+    if (!Number.isSafeInteger(target) || characterSelectionPending() || discoveryEnabled() || profile()?.id !== profileId) return false;
+    const previousMap = detourPreview?.previousMap ?? mapId;
+    detourPreview = { detour, profileId, previousMap };
+    pendingFocus = null;
+    mapId = target;
+    if (document.querySelector("[data-world-map]") && model?.mapId !== target) load(target);
+    paintDetour();
+    draw();
+    return true;
+  }
+  function reconcileDetour(detour, profileId) {
+    if (!detourPreview || (detourPreview.profileId === profileId && detourPreview.detour.key === detour?.key)) return;
+    closeDetour(detourPreview.profileId === profileId);
+  }
+  function closeDetour(restore) {
+    if (!detourPreview) return;
+    const previous = follow && lastLive?.position?.mapId || detourPreview.previousMap;
+    detourPreview = null;
+    if (restore && previous && previous !== mapId) {
+      mapId = previous;
+      if (document.querySelector("[data-world-map]") && model?.mapId !== previous) load(previous);
+    }
+    paintDetour();
+    draw();
+  }
+  function setPlanOutlook(profileId, supplies) {
+    const items = (supplies || []).filter(row => row.shortfall > 0).map(row => row.itemId);
+    const key = JSON.stringify([profileId, items]);
+    if (planOutlook?.key === key) return;
+    planOutlook = { key, profileId, items };
+    if (onlyPlan && document.querySelector("[data-world-map]")) { nearList(); draw(); }
+  }
   // _areaCard renders one objective-area card against a given model (tests).
   const _areaCard = (a, m) => { const keep = model; model = m; try { return areaCard(a); } finally { model = keep; } };
-  return { page, mounted, focus, focusZone, focusNextAction, retireRouteFocus, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
+  return { page, mounted, focus, focusZone, focusNextAction, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
 })();

@@ -389,9 +389,69 @@ function BackstageForeverGatheringSpots(mapId)
     return out
 end
 local WORDS={herb='herbalism',herbs='herbalism',herbalism='herbalism',ore='mining',ores='mining',mining='mining',chest='chest',chests='chest'}
+-- GatherMate2 publicly exposes an addon object with zone and coordinate readers.
+-- Look up a narrow region on explicit request without copying private history into BF.
+local PARTNER_GATHERING={{182,'Herb Gathering'},{186,'Mining'}}
+local function partnerGathering(here)
+    local partner=public(GatherMate2)
+    local reader=property(partner,'GetNodesForZone')
+    local decode=property(partner,'DecodeLoc')
+    local identify=property(partner,'GetNameForNode')
+    if type(reader)~='function' or type(decode)~='function' or type(identify)~='function' then
+        return nil
+    end
+    local ranks=liveRanks()
+    local out={}
+    for _,profession in ipairs(PARTNER_GATHERING)do
+        local skill,kind=profession[1],profession[2]
+        if ranks[skill] then
+            local iterator,state=call(reader,partner,here.mapId,kind,true)
+            local previous=nil
+            local seen={}
+            for _=1,512 do
+                local key,id=call(iterator,state,previous)
+                key=number(key,0,9999999999);id=number(id,1,2147483647)
+                if not key or not id or seen[key] then break end
+                previous=key;seen[key]=true
+                local x,y=call(decode,partner,key)
+                x,y=decimal(x),decimal(y)
+                if x and y then
+                    local distance=(x-here.x)^2+(y-here.y)^2
+                    if distance<=0.15^2 then
+                        local name=text(call(identify,partner,kind,id),80)
+                        if name and not name:find('|',1,true) then
+                            out[#out+1]={name=name,x=x,y=y,distance=distance}
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(out,function(a,b)
+        if a.distance~=b.distance then return a.distance<b.distance end
+        if a.x~=b.x then return a.x<b.x end
+        if a.y~=b.y then return a.y<b.y end
+        return a.name<b.name
+    end)
+    return out
+end
+
 function BackstageForeverNodesCommand(message)
     if call(InCombatLockdown)~=false then return say('Node lists wait until you leave combat.')end
     local word=type(message)=='string' and message:lower():match('^nodes%s+(%a+)') or nil
+    if word=='partner' then
+        local here=position()
+        if not here then return say('Your position is not available here.') end
+        local points=partnerGathering(here)
+        if not points then return say('GatherMate2 is unavailable. Enable it on your next login.') end
+        if #points==0 then return say('GatherMate2 has no nearby notes for your learned gathering skills.') end
+        say('GatherMate2 map notes nearby. Current resource presence and skill requirements are unknown.')
+        for i=1,math.min(#points,3)do
+            local point=points[i]
+            say(string.format('%s · %.1f, %.1f',point.name,point.x*100,point.y*100))
+        end
+        return
+    end
     local types
     if word=='all' then types=nil
     elseif word and WORDS[word] then types={[WORDS[word]]=true}

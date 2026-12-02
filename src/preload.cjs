@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld(
     fieldDispatchPresented: (id) => invoke("fieldDispatchPresented", id),
     fieldDispatchAcknowledge: (id) => invoke("fieldDispatchAcknowledge", id),
     gameStatus: () => invoke("gameStatus"),
+    partnerAddonsStatus: () => invoke("partnerAddonsStatus"),
+    partnerAddonsCheck: () => invoke("partnerAddonsCheck"),
+    partnerAddonsUpdateInstalled: () => invoke("partnerAddonsUpdateInstalled"),
+    partnerAddonInstall: (...args) => invoke("partnerAddonInstall", ...args),
+    partnerAddonSource: (...args) => invoke("partnerAddonSource", ...args),
     guidancePlan: (profileId, options) =>
       invoke("guidancePlan", profileId, options),
     adventureBrief: (profileId) => invoke("adventureBrief", profileId),

@@ -427,6 +427,33 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     // The expedition shares exactly one live decision across all three views.
     await frame({ seq: 19, questLog: ready, turnedIn: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.ready?.some(q => q.id === 844));
+    const detourCard = page.locator("[data-adventure-outlook]");
+    await detourCard.getByText("Worth the detour?", { exact: true }).waitFor();
+    const beforePreview = await page.evaluate(() => backstage.levelingAdvice());
+    assert.equal(beforePreview.detour.status, "opportunity");
+    await detourCard.getByRole("button", { name: "Preview stops on map" }).click();
+    await page.locator("[data-world-map]").waitFor();
+    const detourPreview = page.locator("[data-wm-detour]");
+    try { await detourPreview.getByText("Alternate stops", { exact: true }).waitFor(); }
+    catch (error) {
+      console.error(await page.evaluate(async () => ({
+        map: WorldMapView._state().model?.mapId, focus: WorldMapView._state().focused?.pin?.id,
+        offer: (await backstage.levelingAdvice()).detour?.key, slot: document.querySelector("[data-wm-detour]")?.outerHTML,
+      })));
+      throw error;
+    }
+    assert.ok((await detourPreview.innerText()).includes(beforePreview.detour.original.title));
+    assert.deepEqual((await page.evaluate(() => backstage.levelingAdvice())).nextAction, beforePreview.nextAction);
+    const mapFocus = page.getByRole("button", { name: "Focus on my plan" });
+    const allPins = await page.evaluate(() => WorldMapView._state().visible);
+    await mapFocus.click();
+    assert.equal(await mapFocus.getAttribute("aria-pressed"), "true");
+    assert.ok(await page.evaluate((before) => WorldMapView._state().visible < before, allPins));
+    await mapFocus.click();
+    await detourCard.getByRole("button", { name: "Keep my plan" }).click();
+    await detourPreview.waitFor({ state: "hidden" });
+    await navigate(page, "now");
+    assert.equal(await detourCard.getByText("Worth the detour?", { exact: true }).isVisible(), false);
     await page.getByLabel("Expedition session length").selectOption("15");
     await page.getByRole("button", { name: "Start expedition", exact: true }).click();
     const expeditionCard = page.locator("[data-now-expedition-card]");

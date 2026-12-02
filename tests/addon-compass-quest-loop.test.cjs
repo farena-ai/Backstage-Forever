@@ -58,6 +58,16 @@ function replay(fragment) {
  const run=spawnSync(process.execPath,[require.resolve('./lua-stdin.cjs')],{cwd:root,input:boot+fragment,encoding:'utf8',timeout:20000});
  assert.equal(run.status,0,run.stderr);assert.equal(run.stderr,'');
 }
+test("QuestieDB can name a sole ready receiver without replacing the game's waypoint",()=>replay(String.raw`
+LibQuestieDB={RequireContract=function(version)return version==1 end}
+QuestDB={finishedBy=function(id)if id==2 then return {{160}} end end}
+NpcDB={name=function(id)if id==160 then return 'Questie Receiver' end end}
+watch=2;event('PLAYER_LOGIN');assert(not has('Questie Receiver'))
+click('TrackedDetails')();assert(has('QuestieDB') and has('Questie Receiver'))
+click('TrackedWaypoint')();assert(#marks==1 and marks[1].x==.35)
+QuestDB.finishedBy=function()return {{160,161}} end
+event('QUEST_LOG_UPDATE');flush();assert(not has('Questie Receiver'))
+`));
 test('tracker shows one exact watched quest and retires a changed objective or map before a click',()=>replay(String.raw`
 event('PLAYER_LOGIN');assert(has('Gather pelts') and has('2 remaining'), 'watched quest next action')
 local old=click('TrackedWaypoint');remaining=1;event('QUEST_LOG_UPDATE');old();assert(#marks==0)

@@ -202,6 +202,20 @@ function questHelp.action(q)
     if q.objective then return questHelp.objectiveLine(q.objectives[1]) end
     return T('Quest progress or hand-in readiness is not verified.')
 end
+function questHelp.partnerReceiver(id)
+    local lib=safe(function()return LibQuestieDB end)
+    if safe(field(lib,'RequireContract'),1)~=true then return end
+    local quest=safe(function()return QuestDB end)
+    local finishes=safe(field(quest,'finishedBy'),id)
+    local npcs=field(finishes,1)
+    local objects=field(finishes,2)
+    if type(npcs)~='table' or safe(next,npcs)~=1 or safe(next,npcs,1)~=nil then return end
+    if objects~=nil and (type(objects)~='table' or safe(next,objects)~=nil) then return end
+    local npc=int(field(npcs,1),1,2147483647)
+    local db=safe(function()return NpcDB end)
+    local name=npc and safe(field(db,'name'),npc)
+    if type(name)=='string' and name:find('%S') then return text(name,55) end
+end
 local function endDetour(restore)
     if detour and restore then resumed=detour.primary end
     if detour and detour.route then safe(BackstageForeverRouteCompassPause,false,restore) end
@@ -320,6 +334,10 @@ function questHelp.paint(lines,bottom)
                 if more>0 then
                     lines[#lines+1]=T(more==1 and '%d more objective' or '%d more objectives'):format(more)
                     height=height+16
+                end
+                if q.ready then
+                    local receiver=questHelp.partnerReceiver(q.id)
+                    if receiver then lines[#lines+1]='QuestieDB · '..receiver;height=height+24 end
                 end
                 lines[#lines+1]=T(q.x and 'Destination verified on this map.' or 'A destination on this map is not verified.')
                 height=height+30
@@ -918,6 +936,10 @@ if type(SlashCmdList)=='table' then
             end
             if word=='flights' and message:lower():match('^flights%s+times') then
                 if type(BackstageForeverFlightTimesCommand)=='function' then pcall(BackstageForeverFlightTimesCommand)end
+                return
+            end
+            if word=='flights' and message:lower():match('^flights%s+clear') then
+                if type(BackstageForeverFlightClearCommand)=='function' then pcall(BackstageForeverFlightClearCommand,message)end
                 return
             end
             if word=='rested' then

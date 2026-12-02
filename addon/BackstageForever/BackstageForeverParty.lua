@@ -2,6 +2,7 @@
 -- Over the game's own addon messages to your PARTY only (never raid, guild, whisper or the app):
 -- quest IDs and objective counts, nothing else. /bf party shows who needs what;
 -- /bf party way shares your waypoint, /bf party go follows the last one shared with you.
+-- /bf party guide on opts into a local cooperative suggestion and an anonymous live desktop summary.
 -- /bf party off stops sending and listening.
 -- Since 1.25 the readiness check, mentor link and soft-reserve list use the same party channel and
 -- stop with the same switch; guild sharing (off until you turn it on) uses the guild channel.
@@ -169,6 +170,76 @@ local function send(kind,text)
     return pcall(fn,PREFIX,text,'PARTY')
 end
 local function now() return call(GetTime) or 0 end
+local GUIDE_FRESH, GUIDE_RECHECK, GUIDE_SEND_GAP = 85, 40, 2
+local guideText, guideSentAt, guideQueryAt, guidePending=nil,0,0,false
+
+local function guidePeers(at)
+    local roster,peers={},{}
+    for i=1,4 do
+        local unit='party'..i
+        local name=call(UnitName,unit)
+        local short=shortName(name)
+        if short and call(UnitIsConnected,unit)~=false then
+            short=short:lower()
+            if roster[short]~=nil then roster[short]=false else roster[short]=true end
+        end
+    end
+    for sender,row in pairs(state.members) do
+        if roster[sender:lower()] and row.at<=at and at-row.at<=GUIDE_FRESH then peers[#peers+1]={name=sender,quests=row.quests} end
+    end
+    table.sort(peers,function(a,b) return a.name<b.name end)
+    return peers
+end
+
+local function knownPhase(quest)
+    if quest.complete then return 'ready' end
+    for _,objective in ipairs(quest.obj or {}) do
+        local have,need=int(objective[1],0,9999),int(objective[2],1,9999)
+        if have and need and have<need then return 'active' end
+    end
+end
+
+local function partyGuide()
+    if not settings.enabled or not settings.guide or not inParty() or call(InCombatLockdown)==true then return nil end
+    local candidates={}
+    for _,q in ipairs(myQuests()) do
+        local phase=knownPhase(q)
+        if phase and not candidates[q.id] then candidates[q.id]={id=q.id,mine=q,ready=q.complete and 1 or 0,active=q.complete and 0 or 1,members={}} end
+    end
+    for _,peer in ipairs(guidePeers(now())) do
+        local seen={}
+        for _,q in ipairs(peer.quests) do
+            local candidate=candidates[q.id]
+            local phase=candidate and knownPhase(q)
+            if phase and not seen[q.id] then
+                seen[q.id]=true
+                candidate.members[#candidate.members+1]={name=peer.name,quest=q}
+                candidate[phase]=candidate[phase]+1
+            end
+        end
+    end
+    local best
+    for _,candidate in pairs(candidates) do
+        local size=#candidate.members
+        if size>0 and (not best or size>#best.members or (size==#best.members and candidate.id<best.id)) then best=candidate end
+    end
+    return best
+end
+
+local function publishGuide(force)
+    if call(InCombatLockdown)==true then guidePending=true return end
+    local at=now()
+    local suggestion=partyGuide()
+    local value=suggestion and ('J1|%d|%d|%d|%d'):format(suggestion.id,suggestion.mine.complete and 1 or 0,suggestion.ready,suggestion.active) or 'J1|-'
+    if value=='J1|-' and (not guideText or guideText==value) then guidePending=false return end
+    if not force and (at-guideSentAt<GUIDE_SEND_GAP or (value==guideText and at-guideSentAt<GUIDE_RECHECK)) then return end
+    local fn=BackstageForeverLiveSignal
+    if type(fn)~='function' then guidePending=false return end
+    local ok,id,result=pcall(fn,value,'party-quest')
+    guidePending=ok and not id and (result=='busy' or result=='combat') or false
+    if ok and id then guideText=value;guideSentAt=at end
+end
+
 local function broadcast(force)
     if not settings.enabled or not inParty() then return end
     local t=now()
@@ -253,7 +324,10 @@ local function onMessage(prefix,message,channel,sender)
         return say(('%s shares a waypoint: %s at %.1f, %.1f. Type /bf party go to follow it.'):format(sender,state.way.label~='' and state.way.label or 'a spot',state.way.x,state.way.y))
     end
     local quests=BackstageForeverPartyReceive(state,sender,message)
-    if quests then state.members[sender]={quests=quests,at=now()} end
+    if quests then
+        state.members[sender]={quests=quests,at=now()}
+        if settings.guide then guidePending=true;publishGuide(false) end
+    end
 end
 
 local function forgetLeavers()
@@ -288,7 +362,25 @@ function BackstageForeverPartyCommand(message)
     if rest=='on' or rest=='off' then
         settings.enabled=rest=='on'
         if settings.enabled and inParty() then send('R','R');broadcast(true) end
+        if not settings.enabled then publishGuide(true) end
         return say('Party sync '..(settings.enabled and 'on.' or 'off: nothing is sent or read.'))
+    end
+    if rest=='guide on' or rest=='guide off' then
+        settings.guide=rest=='guide on'
+        if settings.guide and settings.enabled and inParty() then guideQueryAt=now();send('R','R') end
+        publishGuide(true)
+        return say(settings.guide and 'Party guide on. Type /bf party guide to see your shared quest.' or 'Party guide off.')
+    end
+    if rest=='guide' then
+        if not settings.guide then return say('Type /bf party guide on to enable local cooperative suggestions.') end
+        local suggestion=partyGuide()
+        if not suggestion then return say('No current shared quest yet. Keep Party Sync on and try again after your party reports progress.') end
+        local action=suggestion.active==0 and 'Hand in together' or suggestion.ready>0 and 'Help with remaining objectives' or 'Work on this together'
+        say(('%s: %s'):format(action,titleOf(suggestion.id)))
+        for _,member in ipairs(suggestion.members) do
+            say(('%s: %s'):format(member.name,BackstageForeverPartyProgress(member.quest)))
+        end
+        return
     end
     if not settings.enabled then return say('Party sync is off. /bf party on turns it on.') end
     if type(field(plain(C_ChatInfo),'SendAddonMessage'))~='function' then return say('Party sync is not available in this game client.') end
@@ -326,14 +418,19 @@ end
 if type(CreateFrame)=='function' then
     local events=CreateFrame('Frame')
     if events then
-        for _,e in ipairs({'PLAYER_LOGIN','CHAT_MSG_ADDON','GROUP_ROSTER_UPDATE','QUEST_LOG_UPDATE'}) do pcall(events.RegisterEvent,events,e) end
-        local wait=0
+        for _,e in ipairs({'PLAYER_LOGIN','CHAT_MSG_ADDON','GROUP_ROSTER_UPDATE','QUEST_LOG_UPDATE','PLAYER_REGEN_ENABLED'}) do pcall(events.RegisterEvent,events,e) end
+        local wait,wasInParty=0,false
         pcall(events.SetScript,events,'OnUpdate',function(_,elapsed)
-            if not due then return end
+            local guideOn=wasInParty and settings and settings.enabled and settings.guide
+            if not due and not guideOn and not guidePending then return end
             wait=wait-(elapsed or 0);if wait>0 then return end;wait=1
-            if settings and now()-lastSent>=SEND_GAP then pcall(broadcast,false) end
+            local at=now()
+            if due and settings and at-lastSent>=SEND_GAP then pcall(broadcast,false) end
+            if guideOn and inParty() and call(InCombatLockdown)~=true and at-guideQueryAt>=GUIDE_RECHECK then
+                guideQueryAt=at;send('R','R');guidePending=true
+            end
+            if guidePending then pcall(publishGuide,false) end
         end)
-        local wasInParty=false
         if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'Party',events) end
         pcall(events.SetScript,events,'OnEvent',function(_,event,a,b,c,d)
             if not settings then loadSettings() end
@@ -346,7 +443,11 @@ if type(CreateFrame)=='function' then
                 if not p then state.members={} state.pending={} end
                 wasInParty=p
                 pcall(forgetLeavers)
-            elseif event=='QUEST_LOG_UPDATE' then pcall(broadcast,false) end
+                if settings.guide then pcall(publishGuide,true) end
+            elseif event=='QUEST_LOG_UPDATE' then
+                pcall(broadcast,false)
+                if settings.guide then guidePending=true;pcall(publishGuide,false) end
+            elseif event=='PLAYER_REGEN_ENABLED' and guidePending then pcall(publishGuide,true) end
         end)
     end
 end

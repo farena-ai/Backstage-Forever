@@ -38,6 +38,75 @@ window.Party = (() => {
     finally{if(token===generation&&request===read)loading=false;}
   }
   function mounted(){if(active()){restore();refresh();window.LiveGuild?.mounted();}}
+  let lastCooperationRead=0, cooperationPending=false;
+  function cooperationIsLive(id=profile()){
+    const s=window.LiveLink?.status();
+    return Boolean(id&&s?.signal==="live"&&s.liveProfileId===id&&s.questPreview&&!s.frame?.combat&&!s.frame?.dead);
+  }
+  function currentCooperation(){
+    const fact=model?.cooperative, frame=window.LiveLink?.status()?.frame;
+    return cooperationIsLive()&&fact?.expiresAt>=Date.now()&&!frame.turnedIn?.includes(fact.questId)&&
+      frame.questLog?.some(quest=>quest.id===fact.questId&&quest.complete===fact.ownReady)?fact:null;
+  }
+  function cooperationSignature(fact){return JSON.stringify(fact&&[fact.questId,fact.title,fact.stage,fact.ownReady,fact.ready,fact.active]);}
+  function cooperativeHelp(){
+    return '<details class="party-cooperation-help"><summary data-party-control="cooperation-help" data-interaction-key="party-cooperation-help">Quest together</summary><p>In a party, type <code>/bf party guide on</code> to see quests you share with members using BF. Type <code>/bf party guide</code> to see individual progress in WoW. The desktop shows totals and the quest only.</p></details>';
+  }
+  function cooperativeMarkup(fact=currentCooperation()){
+    if(!fact)return "";
+    const title={ "turn-in":"Hand in together", "catch-up":"Help the party catch up", "work-together":"Work on this together" }[fact.stage];
+    const canShowMap=!fact.ownReady||!fact.active;
+    return `<div class="party-cooperation-card"><div><span class="eyebrow">Live party · shared quest</span><h2>${esc(title)}</h2><p><strong>${esc(fact.title)}</strong></p></div><div><p>${fact.ready} ready to turn in · ${fact.active} still working on it</p>
+      <p class="party-cooperation-note">${fact.ownReady&&fact.active?"You are ready. Help members finish the remaining objectives.":"Includes you and party members who reported this exact quest."}</p>
+      ${canShowMap?'<button type="button" data-party-control="cooperation-map" data-party-cooperation-map>Show quest on World Map</button>':""}</div></div>`;
+  }
+  function cooperativeSection(){
+    const fact=currentCooperation();
+    return `<section data-party-cooperation class="party-cooperation" aria-label="Shared party quests" data-cooperation-signature="${esc(cooperationSignature(fact))}"${fact?"":" hidden"}>${cooperativeMarkup(fact)}</section>`;
+  }
+  function paintCooperation(){
+    const element=host.root.querySelector("[data-party-cooperation]");
+    if(!element)return;
+    const fact=currentCooperation(), next=cooperationSignature(fact);
+    if(element.dataset.cooperationSignature===next){element.hidden=!fact;return;}
+    if(guard.defer(paintCooperation)){
+      if(!fact&&element.querySelector(".party-cooperation-card"))element.hidden=true;
+      return;
+    }
+    element.hidden=!fact;
+    element.dataset.cooperationSignature=next;
+    element.innerHTML=cooperativeMarkup(fact);
+  }
+  async function refreshCooperation(){
+    if(!active()||!model)return;
+    paintCooperation();
+    if(!cooperationIsLive()||cooperationPending||Date.now()-lastCooperationRead<2500)return;
+    const owner=identity(),epoch=host.epoch();
+    lastCooperationRead=Date.now();cooperationPending=true;
+    try{
+      const receipt=await host.api.partyBrief({profileId:owner.profileId,role:owner.role});
+      if(valid(owner)&&epoch===host.epoch()&&cooperationIsLive(owner.profileId)&&model){
+        model={...model,cooperative:receipt.cooperative};
+        paintCooperation();
+      }
+    }catch{ /* Ordinary Party tools remain usable while a live receipt is unavailable. */ }
+    finally{cooperationPending=false;}
+  }
+  async function openCooperativeMap(){
+    const fact=currentCooperation(),owner=identity();
+    if(!fact||(fact.ownReady&&fact.active))return;
+    const receipt=await host.api.levelingAdvice().catch(()=>null), current=currentCooperation();
+    if(!valid(owner)||current?.questId!==fact.questId||current.stage!==fact.stage||current.ownReady!==fact.ownReady)return;
+    const kind=fact.ownReady?"turnin":"objective";
+    const evidence=fact.ownReady?["verified-turn-in","game-waypoint"]:["game-waypoint","recorded-objective"];
+    const step=receipt?.profileId===owner.profileId&&receipt.recommendations?.find(row=>row.kind===kind&&row.questId===fact.questId&&row.source==="live"&&row.where&&evidence.includes(row.evidence));
+    if(!step){host.notify("The exact map point for this shared quest is unavailable.");return;}
+    if(window.WorldMapView?.focus({...step.where,kind:fact.ownReady?"quest-turnin":"quest-objective",advisorProfile:owner.profileId,
+      questId:step.questId,npcId:step.npcId,label:step.destination||step.title,sub:step.detail,
+      goal:{title:step.title,questId:step.questId,evidence:step.evidence,steps:[step.detail].filter(Boolean)}},{revealGoal:true})){
+      host.root.querySelector('[data-nav="world-map"]')?.click();
+    }
+  }
   function roleArt(key){
     const shapes={
       unspecified:'<circle cx="40" cy="36" r="24"/><circle cx="40" cy="36" r="19"/><path d="M40 6v9m0 42v9M10 36h9m42 0h9M40 16l7 20-7 20-7-20z"/><path class="party-foil" d="M40 17l7 19h-7zM40 55l-7-19h7z"/>',
@@ -50,7 +119,7 @@ window.Party = (() => {
   function editorPage(){if(!editor)return previewPending?`<section class="party-editor" data-party-editor aria-label="Opening portable preview"><h2>Opening your portable preview…</h2><p>No plan is added or shared by opening this preview.</p><button data-party-control="close" data-party-close data-party-intent="${esc(JSON.stringify(identity()))}">Cancel preview</button></section>`:"";const intent=esc(JSON.stringify({...identity(),editor:editor.id}));return `<section class="party-editor" data-party-editor aria-labelledby="party-review-title"><div class="party-section-head"><div><span class="eyebrow">${editor.kind==="import"?"OPENED FILE · NOT ADDED YET":"PORTABLE COPY · NOT SAVED YET"}</span><h2 id="party-review-title">Check the plan before you save it</h2></div><button data-party-control="close" data-party-close data-party-intent="${intent}">Close preview</button></div><p class="party-privacy">Check and edit every line for personal information before sharing. Your wording may contain names or private details; it is not automatically redacted. Only the title and the text below belong to this portable plan. Character facts, assignments and completion proof are excluded.</p><label>Portable plan title<input aria-label="Portable plan title" maxlength="100" required data-party-control="title" data-party-field="title" value="${esc(editor.title)}"></label><ol>${editor.steps.map((s,i)=>`<li><label>Step ${i+1}<textarea aria-label="Portable step ${i+1}" maxlength="300" required rows="2" data-party-field="${i}" data-party-control="step-${i}">${esc(s.text)}</textarea></label><button data-party-control="remove-${i}" data-party-remove="${i}" data-party-intent="${intent}" aria-label="Remove portable step ${i+1}" ${editor.steps.length===1?"disabled":""}>×</button></li>`).join("")}</ol><div class="party-editor-actions"><button class="primary" data-party-control="editor-${editor.kind==="import"?"commit":"save"}" data-party-${editor.kind==="import"?"commit":"save"} data-party-intent="${intent}" ${pending?"disabled":""}>${pending?"Please wait…":editor.kind==="import"?"Add reviewed plan to Plans":"Save reviewed plan file"}</button><span>${editor.steps.length} / 50 lines · ${editor.kind==="import"?"Creates new, unchecked, unassigned manual steps":"You choose where the JSON file is saved"}</span></div></section>`;}
   function page(){const c=host.character?.()||{},m=model,selected=role(),intent=esc(JSON.stringify(identity()));
     return `<section class="party-expedition" data-party aria-label="Party expedition">${PageHero.render({ art: "party", eyebrow: "Plans · Party", title: "Get your group ready", crest: PageHero.classCrest(c.className),
-      subtitle: `${esc(c.name||"No character chosen")}${c.className?` · ${esc(c.className)}`:""}${c.level?` · Level ${c.level}`:""} · pick your role, then make the group checklist` })}<div class="party-dossier"><section class="party-plan"><span class="eyebrow">Your role</span><h2>What will you do in the group?</h2><p>Agree roles and the dungeon with your group; any class can pick any role here.</p><div class="party-roles">${Object.entries(roles).map(([key,[icon,motto,label]])=>`<button class="party-role ${selected===key?"chosen":""}" data-party-control="role-${key}" data-party-role="${key}" data-party-intent="${intent}" aria-pressed="${selected===key}" ${pending?"disabled":""}><span class="party-role-art" aria-hidden="true">${roleArt(key)}</span><b>${label}</b><small>${motto}</small></button>`).join("")}</div><label class="party-role-select">Your chosen role<select aria-label="Your chosen role" data-party-control="role" data-party-role-select>${Object.entries(roles).map(([key])=>`<option value="${key}" ${selected===key?"selected":""}>${roles[key][2]}</option>`).join("")}</select></label><div class="party-primary-actions"><button class="primary" data-party-control="create" data-party-create data-party-intent="${intent}" ${pending||choicePending||!model?"disabled":""}>${pending?"Saving dungeon checklist…":"Create dungeon checklist"}</button><button data-party-control="import" data-party-import data-party-intent="${intent}" ${pending?"disabled":""}>Import plan</button></div><p class="party-manual">Five manual checks: agree roles, bag space, consumables, repairs and a meeting point. Opens Plans; you check off each step.</p><button class="subtle" data-party-control="company" data-nav="company">Open Plans · choose a plan to share →</button></section><aside class="party-facts" aria-label="Current character facts"><span class="eyebrow">Before you go</span><h2>Your gear and bags</h2><p class="party-source">${esc(m?.source?.label||"Manual journal")}</p><small>${esc(m?.source?.savedAt?CommandCenter.savedTime(m.source.savedAt):"No saved addon observation")}</small><div class="party-fact"><span aria-hidden="true">◇</span><div><b>Equipment</b><p>${m?.equipment?.known?(m.equipment.items.length?`${m.equipment.items.length} saved equipped items`:"Known empty · no equipped items in this snapshot"):"Unknown · no saved equipment"}</p></div></div><div class="party-fact"><span aria-hidden="true">▱</span><div><b>Bag space</b><p>${m?.bags?.known?`${m.bags.free} / ${m.bags.total} slots free`:"Unknown · check your bags manually"}</p></div></div><p class="bf-note">From your last save; check in game before you set off.</p></aside></div>${error?`<div class="party-error" role="alert"><p>${esc(error)}</p>${errorKind==="read"?'<button data-party-control="retry" data-party-retry>Retry expedition facts</button>':errorKind==="preview"?`<button data-party-control="preview-retry" data-party-preview-retry data-party-intent="${intent}">Retry selected plan preview</button>`:"<p>Your reviewed text is kept here. Check it, then retry the same action.</p>"}</div>`:""}${editorPage()}<details class="party-details"><summary data-party-control="details" data-interaction-key="${esc(JSON.stringify([profile(),"party-facts"]))}">What you are wearing</summary>${m?.equipment?.known?`<ul>${m.equipment.items.map(i=>`<li>${esc(i.name||`Item ${i.itemId}`)} · Slot ${esc(i.slot)}${i.itemLevel?` · Item level ${i.itemLevel}`:""}</li>`).join("")||"<li>Known empty equipment snapshot.</li>"}</ul>`:"<p>Equipment is unknown, not empty.</p>"}${(m?.limitations||["Manual planning works offline, including without a character."]).map(s=>`<p>${esc(s)}</p>`).join("")}<p>Sharing is a file you save and send yourself. Importing one never links accounts or sends anything.</p></details>${GuildRun.page()}${window.LiveGuild?.partyHtml()||""}</section>`;
+      subtitle: `${esc(c.name||"No character chosen")}${c.className?` · ${esc(c.className)}`:""}${c.level?` · Level ${c.level}`:""}` })}${cooperativeSection()}<div class="party-dossier"><section class="party-plan"><span class="eyebrow">Your role</span><h2>What will you do in the group?</h2><p>Agree roles and the dungeon with your group; any class can pick any role here.</p><div class="party-roles">${Object.entries(roles).map(([key,[icon,motto,label]])=>`<button class="party-role ${selected===key?"chosen":""}" data-party-control="role-${key}" data-party-role="${key}" data-party-intent="${intent}" aria-pressed="${selected===key}" ${pending?"disabled":""}><span class="party-role-art" aria-hidden="true">${roleArt(key)}</span><b>${label}</b><small>${motto}</small></button>`).join("")}</div><label class="party-role-select">Your chosen role<select aria-label="Your chosen role" data-party-control="role" data-party-role-select>${Object.entries(roles).map(([key])=>`<option value="${key}" ${selected===key?"selected":""}>${roles[key][2]}</option>`).join("")}</select></label><div class="party-primary-actions"><button class="primary" data-party-control="create" data-party-create data-party-intent="${intent}" ${pending||choicePending||!model?"disabled":""}>${pending?"Saving dungeon checklist…":"Create dungeon checklist"}</button><button data-party-control="import" data-party-import data-party-intent="${intent}" ${pending?"disabled":""}>Import plan</button></div><p class="party-manual">Five manual checks: agree roles, bag space, consumables, repairs and a meeting point. Opens Plans; you check off each step.</p><button class="subtle" data-party-control="company" data-nav="company">Open Plans · choose a plan to share →</button></section><aside class="party-facts" aria-label="Current character facts"><span class="eyebrow">Before you go</span><h2>Your gear and bags</h2><p class="party-source">${esc(m?.source?.label||"Manual journal")}</p><small>${esc(m?.source?.savedAt?CommandCenter.savedTime(m.source.savedAt):"No saved addon observation")}</small><div class="party-fact"><span aria-hidden="true">◇</span><div><b>Equipment</b><p>${m?.equipment?.known?(m.equipment.items.length?`${m.equipment.items.length} saved equipped items`:"Known empty · no equipped items in this snapshot"):"Unknown · no saved equipment"}</p></div></div><div class="party-fact"><span aria-hidden="true">▱</span><div><b>Bag space</b><p>${m?.bags?.known?`${m.bags.free} / ${m.bags.total} slots free`:"Unknown · check your bags manually"}</p></div></div><p class="bf-note">From your last save; check in game before you set off.</p></aside></div>${error?`<div class="party-error" role="alert"><p>${esc(error)}</p>${errorKind==="read"?'<button data-party-control="retry" data-party-retry>Retry expedition facts</button>':errorKind==="preview"?`<button data-party-control="preview-retry" data-party-preview-retry data-party-intent="${intent}">Retry selected plan preview</button>`:"<p>Your reviewed text is kept here. Check it, then retry the same action.</p>"}</div>`:""}${editorPage()}<details class="party-details"><summary data-party-control="details" data-interaction-key="${esc(JSON.stringify([profile(),"party-facts"]))}">What you are wearing</summary>${m?.equipment?.known?`<ul>${m.equipment.items.map(i=>`<li>${esc(i.name||`Item ${i.itemId}`)} · Slot ${esc(i.slot)}${i.itemLevel?` · Item level ${i.itemLevel}`:""}</li>`).join("")||"<li>Known empty equipment snapshot.</li>"}</ul>`:"<p>Equipment is unknown, not empty.</p>"}${(m?.limitations||["Manual planning works offline, including without a character."]).map(s=>`<p>${esc(s)}</p>`).join("")}<p>Sharing is a file you save and send yourself. Importing one never links accounts or sends anything.</p></details>${cooperativeHelp()}${GuildRun.page()}${window.LiveGuild?.partyHtml()||""}</section>`;
   }
   function choose(value){if(!Object.hasOwn(roles,value)||value===role())return;try{localStorage.setItem("bf-party-role-v1:"+profile(),value);}catch{}GuildRun.invalidate();generation++;read++;signature="";contextSignature="";choicePending=true;pending=false;editor=null;error="";model=null;host.root.querySelectorAll("[data-party-create]").forEach(n=>n.disabled=true);paint();refresh();}
   function disable(){remember();if(focus)suspendedFocus={...focus};pending=true;host.root.querySelectorAll("[data-party-create],[data-party-import],[data-party-save],[data-party-commit],[data-party-remove],[data-party-role]").forEach(n=>n.disabled=true);}
@@ -65,6 +134,8 @@ window.Party = (() => {
   async function shareJourney(journeyId){host.show();const v=identity(),intentFocus=focusRevision;disable();previewPending=true;paint();try{await host.ready();if(!valid(v))return;const epoch=host.epoch();const result=await host.api.partyPreview({journeyId});if(!valid(v)||epoch!==host.epoch())return;editor={...result,steps:result.steps.map(s=>({text:s.text})),kind:"export",id:++editorSerial};if(focusRevision===intentFocus)requestFocus("title",true);}catch(e){if(valid(v)){report(e);errorKind="preview";failedJourney=journeyId;if(focusRevision===intentFocus)requestFocus("preview-retry");}}finally{if(valid(v)){pending=false;previewPending=false;paint();}}}
   function init(value){host=value;
     GuildRun.init({...host,paint,requestFocus,focusVersion:()=>focusRevision});
+    window.addEventListener("bf-live-status",refreshCooperation);
+    host.root.addEventListener("click",event=>{if(active()&&event.target.closest("[data-party-cooperation-map]"))void openCooperativeMap();});
     const newerFocus=()=>{focusRevision++;suspendedFocus=null;requestedFocus=null;};
     document.addEventListener("focusin",e=>{if(active()&&!painting&&e.target!==document.body)newerFocus();});
     document.addEventListener("pointerdown",()=>{if(active()&&!painting)newerFocus();},true);

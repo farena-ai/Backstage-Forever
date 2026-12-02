@@ -97,11 +97,21 @@ window.TravelPlannerView = (() => {
     const notice = l.notice ? `<small>${esc(l.notice.detail)} · ${esc(l.notice.date)} <button type="button" class="subtle" data-link="forever-hotfixes">Read the hotfix notes ↗</button></small>` : "";
     return `<li class="tp-leg tp-leg-${l.kind}"><span class="tp-leg-glyph" aria-hidden="true">${GLYPH[l.kind]}</span><span class="tp-leg-words">${words}${notice}</span><span class="tp-leg-time">${right}</span></li>`;
   }
+  function personalTiming(timing) {
+    if (!timing) return "";
+    const range = timing.min === timing.max ? time(timing.median) : `${time(timing.min)} – ${time(timing.max)}`;
+    const date = new Date(timing.latestAt * 1000).toISOString().slice(0, 10);
+    const samples = `${timing.count} ${timing.count === 1 ? "run" : "runs"} · latest ${date}`;
+    const reference = timing.referenceSeconds === null ? "" : ` The reference time was about ${time(timing.referenceSeconds)}.`;
+    const summary = timing.used ? `The estimate uses your median flight time.${reference}` : "The reference estimate still applies.";
+    return `<p class="tp-personal-flight" data-tp-personal-flight><strong>Your timed flights</strong> · ${range} · ${samples}. ${summary}</p>`;
+  }
   function card(o, i) {
     const price = o.cost === null ? `<span class="tp-price">price not recorded</span>` : o.cost === 0 ? `<span class="tp-price">free</span>` : `<span class="tp-price">${o.costEstimated ? "about " : ""}${coins(o.cost)}</span>`;
     return `<article class="tp-card tp-${o.kind}${i === 0 && !o.unknownTime ? " tp-best" : ""}" data-tp-option="${o.kind}"${o.kind === "ride" ? ` data-tp-mode="${o.mode}"` : ""}>
       <header><span class="tp-rank" aria-hidden="true">${o.unknownTime ? "?" : i + 1}</span><div class="tp-title"><span class="tp-kind">${i === 0 && !o.unknownTime ? "<span>Fastest</span> · " : ""}<span>${o.kind === "ride" ? MODE[o.mode] : KIND[o.kind]}</span>${o.reference ? " · <span>reference</span>" : ""}</span><h3>${o.unknownTime ? "time not recorded" : o.plusWait ? `<span>about ${rough(o.seconds)}</span> <span class="tp-wait">plus the wait</span>` : `${o.exact ? "" : "about "}${time(o.seconds)}`}</h3></div>${price}</header>
       <ol class="tp-legs">${o.legs.map(leg).join("")}</ol>
+      ${personalTiming(o.personalFlightTiming)}
       ${o.notes.length ? `<ul class="tp-notes">${o.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     </article>`;
   }
@@ -215,5 +225,5 @@ window.TravelPlannerView = (() => {
     resetModel();
     paint("[data-travel-body]", body());
   }
-  return { page, mounted, invalidate, init: ({ profile, selectionPending: pending }) => { selected = profile; selectionPending = pending; }, _format: { time, rough } };
+  return { page, mounted, invalidate, init: ({ profile, selectionPending: pending }) => { selected = profile; selectionPending = pending; }, _format: { time, rough, personalTiming } };
 })();
