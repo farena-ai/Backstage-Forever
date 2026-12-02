@@ -174,7 +174,7 @@ window.WorldMapView = (() => {
           <section class="wm-quest-loop" data-wm-quest-loop aria-label="Next action and nearby quest loop" hidden></section>
           <section class="wm-results" data-wm-results tabindex="-1" aria-label="Map search results" hidden></section>
           <div class="wm-legend" data-wm-legend>${layerControls()}</div>
-          ${atlas ? '<details class="wm-card" data-wm-living-atlas hidden><summary>Living Atlas</summary><p>Save places this character visits while World Map is open and Live Link is connected. These trails stay on this computer.</p><label class="check-label"><input type="checkbox" data-wm-atlas-record> Keep my trail</label><label class="wm-zone" data-wm-atlas-picker hidden>Visited zones<select data-wm-atlas-visit></select></label><p data-wm-atlas-summary></p><div class="wm-card-actions"><button type="button" data-wm-act="replay-atlas">Replay saved trail</button><button type="button" data-wm-act="clear-atlas">Clear saved trails</button></div></details>' : ""}
+          ${atlas ? '<details class="wm-card" data-wm-living-atlas hidden><summary>Living Atlas</summary><p>Save places this character visits while World Map is open and Live Link is connected. These trails stay on this computer.</p><label class="check-label"><input type="checkbox" data-wm-atlas-record> Keep my trail</label><label class="wm-zone" data-wm-atlas-picker hidden>Visited zones<select data-wm-atlas-visit></select></label><p data-wm-atlas-summary></p><div class="wm-card-actions"><button type="button" data-wm-act="replay-atlas">Replay saved trail</button><button type="button" data-wm-act="clear-atlas">Clear saved trails</button></div><details><summary>Private landmarks</summary><label>Name this spot<input type="text" maxlength="60" data-wm-landmark-label></label><button type="button" data-wm-act="save-landmark">Save my live position</button><ul data-wm-landmark-list></ul></details></details>' : ""}
           <section class="wm-community" data-wm-community hidden></section>
           <details class="wm-card wm-resources" data-wm-resource-atlas hidden><summary>Living resource atlas</summary><div data-wm-resource-body></div></details>
           <section class="wm-fill" data-wm-fill hidden></section>
@@ -740,6 +740,17 @@ window.WorldMapView = (() => {
     panel.querySelector("[data-wm-atlas-summary]").textContent = points.length
       ? `${points.length} observed points in this zone · latest ${visited}`
       : "No saved trail for this zone yet.";
+    const places = panel.querySelector("[data-wm-landmark-list]");
+    if (places && atlas.landmarks) {
+      const rows = atlas.landmarks(id);
+      const saved = rows.map(point => `<li><button type="button" data-wm-landmark="${point.mapId}:${point.at}">${esc(point.label)} ·
+        ${esc(model.maps.find(zone => zone.mapId === point.mapId)?.name || `Map ${point.mapId}`)}</button>
+        <button type="button" class="subtle" data-wm-landmark-delete="${point.mapId}:${point.at}" aria-label="Remove ${esc(point.label)}">Remove</button></li>`).join("");
+      if (places.landmarkMarkup !== saved) {
+        places.landmarkMarkup = saved;
+        places.innerHTML = saved;
+      }
+    }
   }
   function compassRose(x, y, r) {
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 0.8;
@@ -1379,6 +1390,18 @@ window.WorldMapView = (() => {
       if (e.target.contains(document.activeElement)) reveal("[data-wm-results]");
     });
     root.addEventListener("click", async (e) => {
+      const placeButton = e.target.closest("[data-wm-landmark], [data-wm-landmark-delete]");
+      if (placeButton) {
+        const id = atlasProfile();
+        const key = placeButton.dataset.wmLandmark || placeButton.dataset.wmLandmarkDelete;
+        const point = id && atlas.landmarks(id).find(row => `${row.mapId}:${row.at}` === key);
+        if (!point) return;
+        if (placeButton.hasAttribute("data-wm-landmark-delete")) {
+          atlas.deleteLandmark(id, point.mapId, point.at);
+          paintAtlas();
+        } else focus({ ...point, kind: "personal", sub: "Your saved landmark" });
+        return;
+      }
       const owner = characterEpoch;
       const ownsMap = () => owner === characterEpoch && root === mountedFor;
       if (e.target.closest("[data-wm-loop], [data-wm-rares]") && await window.WorldFinders?.onClick(e, finderHooks)) return;
@@ -1439,6 +1462,24 @@ window.WorldMapView = (() => {
         return;
       }
       if (act === "fit-quest-loop") { fitQuestLoop(); return; }
+      if (act === "save-landmark") {
+        const id = atlasProfile(), status = window.LiveLink?.status();
+        const frame = status?.frame, input = root.querySelector("[data-wm-landmark-label]");
+        if (!id || status?.signal !== "live" || status.liveProfileId !== id || !frame?.position ||
+            frame.combat || frame.dead || !Number.isFinite(frame.ageMs) || frame.ageMs > 4000 ||
+            Date.now() - frame.receivedAt > 4000) {
+          window.toast?.("Move to the landmark in WoW with the Live Link connected.");
+          return;
+        }
+        if (!atlas.saveLandmark(id, frame.position.mapId, frame.position, input?.value)) {
+          window.toast?.("Enter a short landmark name first.");
+          return;
+        }
+        input.value = "";
+        paintAtlas();
+        window.toast?.("Landmark saved for this character.");
+        return;
+      }
       if (act === "clear-atlas") {
         const id = atlasProfile();
         if (id && window.confirm("Clear all saved trails for this character?") && atlasProfile() === id) {
@@ -1581,6 +1622,7 @@ window.WorldMapView = (() => {
     slot.innerHTML = detour ? `<strong>Alternate stops</strong>
       <p>Numbered stops on this map. Your current plan stays active.</p>
       <ol>${detour.stops.map(stop => `<li>${esc(stop.title)}${stop.destination ? ` · ${esc(stop.destination)}` : ""}</li>`).join("")}</ol>
+      ${detour.comparison?.road ? `<details><summary>Documented road to this area</summary><ol>${detour.comparison.road.steps.map(step => `<li>${esc(step)}</li>`).join("")}</ol></details>` : ""}
       <button type="button" class="subtle">Close preview</button>` : "";
     const button = slot.querySelector("button");
     if (button) button.onclick = () => closeDetour(true);

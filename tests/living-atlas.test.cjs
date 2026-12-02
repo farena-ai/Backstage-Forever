@@ -11,6 +11,20 @@ function fixture() {
   return { storage, atlas: create(storage) };
 }
 
+test("personal landmarks are explicitly recorded and can be removed without clearing trails", () => {
+  const { atlas, storage } = fixture();
+  assert.equal(atlas.saveLandmark("hunter", 1411, { x: .23659, y: .34 }, "  Camp entrance  ", 9200), true);
+  assert.equal(atlas.saveLandmark("hunter", 1411, { x: -.1, y: .3 }, "Bad pin", 9201), false);
+  assert.deepEqual(atlas.landmarks("mage"), []);
+  const reopened = create(storage);
+  const [point] = reopened.landmarks("hunter");
+  assert.deepEqual(point, { mapId: 1411, x: .2366, y: .34, label: "Camp entrance", at: 9200 });
+  reopened.clear("hunter");
+  assert.equal(reopened.landmarks("hunter").length, 1);
+  assert.equal(reopened.deleteLandmark("hunter", point.mapId, point.at), true);
+  assert.deepEqual(create(storage).landmarks("hunter"), []);
+});
+
 test("persistent discoveries are opt-in, locally retained and separate for each character", () => {
   const { storage, atlas } = fixture();
   atlas.record("hunter", 1411, { x: 0.4, y: 0.4 }, 2000);

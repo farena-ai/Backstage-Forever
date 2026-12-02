@@ -147,6 +147,19 @@ test("installer only registers private fixed-ID actions and never accepts a URL 
   assert.deepEqual(links,["https://github.com/Questie/Questie/releases"]);
 });
 
+test("recognizes publisher-managed TomTom and Auctionator without offering a BF install", async t => {
+  const f = await fixture(t);
+  for (const [name, version] of [["TomTom","v4.4.1-release"],["Auctionator","358"]]) {
+    await fs.mkdir(path.join(f.addons,name));
+    await fs.writeFile(path.join(f.addons,name,name+".toc"),toc(version));
+  }
+  const partners = (await f.manager.status()).addons.filter(x=>["tomtom","auctionator"].includes(x.id));
+  assert.deepEqual(partners.map(x=>[x.id,x.status,x.installed,x.canInstall]),[
+    ["auctionator","installed","358",false], ["tomtom","installed","4.4.1",false],
+  ]);
+  assert.deepEqual(f.requests,[]);
+});
+
 async function prepareExisting(f, gather = false) {
   await fs.mkdir(path.join(f.addons,"Questie"));
   await fs.writeFile(path.join(f.addons,"Questie","Questie_Forever.toc"),toc("12.16.0"));

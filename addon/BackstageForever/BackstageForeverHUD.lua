@@ -920,6 +920,10 @@ if type(SlashCmdList)=='table' then
             if type(BackstageForeverWay)=='function' then pcall(BackstageForeverWay,message)end
             return
         end
+        if type(message)=='string' and (message:lower()=='directions' or message:lower():match('^directions%s')) then
+            if type(BackstageForeverDirectionsCommand)=='function' then pcall(BackstageForeverDirectionsCommand,message)end
+            return
+        end
         if type(message)=='string' and message:lower():match('^next') then
             if type(BackstageForeverNext)=='function' then pcall(BackstageForeverNext)end
             return

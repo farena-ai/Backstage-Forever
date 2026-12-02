@@ -1,6 +1,7 @@
 "use strict";
 const buildCompat = require("./build-compat.cjs");
 const { validateCapture } = require("./quest-data.cjs");
+const { validateDungeonGoal, dungeonJourney } = require("./dungeon-campaign.cjs");
 const crypto = require("node:crypto");
 
 function fail() {
@@ -48,10 +49,13 @@ function validateJourneys(value) {
   const parents = new Set(),
     steps = new Set();
   for (const journey of value) {
-    object(journey, ["id", "title", "createdAt", "steps"]);
+    object(journey, ["id", "title", "createdAt", "steps", "dungeon"]);
     text(journey.id, 100);
     text(journey.title, 100);
     time(journey.createdAt);
+    if (journey.dungeon !== undefined) {
+      try { validateDungeonGoal(journey.dungeon); } catch { fail(); }
+    }
     if (
       parents.has(journey.id) ||
       !Array.isArray(journey.steps) ||
@@ -150,6 +154,7 @@ function latestTurnIn(profile, id) {
 
 const actionKeys = {
   create: ["title", "template", "profileId"],
+  "plan-dungeon": ["instanceId", "date", "profileId", "role"],
   rename: ["journeyId", "title"],
   remove: ["journeyId"],
   "add-note": ["journeyId", "text", "profileId"],
@@ -200,7 +205,24 @@ function applyJourneyAction(
     if (!next.profiles.some((p) => p.id === value)) fail();
     return value;
   }
-  if (action.type === "create") {
+  if (action.type === "plan-dungeon") {
+    const { type, ...request } = action;
+    let plan;
+    try { plan = dungeonJourney(request, next.profiles, now); } catch { fail(); }
+    const existing = next.journeys.find(row => row.dungeon?.instanceId === plan.dungeon.instanceId &&
+      row.dungeon.date === plan.dungeon.date && row.dungeon.profileId === plan.dungeon.profileId);
+    if (existing?.dungeon.role === plan.dungeon.role) return next;
+    if (existing) {
+      const before = dungeonJourney(existing.dungeon, next.profiles, now);
+      const roleCheck = existing.steps.find(step => step.text === before.tasks[1] && step.profileId === existing.dungeon.profileId && !step.quest);
+      if (roleCheck) { roleCheck.text = plan.tasks[1]; roleCheck.done = false; }
+      existing.dungeon = plan.dungeon;
+      return next;
+    }
+    if (next.journeys.length >= 20) fail();
+    next.journeys.push({ id: newId(), title: plan.title, createdAt: time(new Date(now).toISOString()), dungeon: plan.dungeon,
+      steps: plan.tasks.map(text => ({ id: newId(), text, done: false, profileId: plan.dungeon.profileId })) });
+  } else if (action.type === "create") {
     const title = text(action.title, 100).trim(),
       template = action.template === undefined ? "blank" : action.template;
     if (

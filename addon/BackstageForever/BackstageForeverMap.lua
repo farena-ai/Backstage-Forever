@@ -87,10 +87,14 @@ function Pin:OnAcquired(row,token,map)
             if command then call(BackstageForeverGuide,command)end
             return
         end
+        if call(BackstageForeverOtherWaypoint,row.mapId,row.x,row.y,row.title,true)~=nil then return end
         local api=public(C_Map)
         if call(property(api,'CanSetUserWaypointOnMap'),row.mapId)~=true then return end
         local p=call(property(UiMapPoint,'CreateFromCoordinates'),row.mapId,row.x,row.y)
-        if p and current()then call(property(api,'SetUserWaypoint'),p)end
+        local setter=property(api,'SetUserWaypoint')
+        if p and current() and type(setter)=='function' and pcall(setter,p) then
+            call(BackstageForeverRememberNativeWaypoint,p)
+        end
     end
     self.bfEnter=function()
         if not current()then return end

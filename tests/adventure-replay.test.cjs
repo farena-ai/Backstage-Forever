@@ -1,7 +1,17 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildReplay } = require("../src/core/adventure-replay.cjs");
+const { buildReplay, buildChapters } = require("../src/core/adventure-replay.cjs");
+
+test("a dated chapter groups observed levels, visits and turn-ins without filling gaps", () => {
+  const profile = { id: "hero", source: { kind: "wow-addon", updatedAt: "2026-12-01T00:00:00Z" },
+    journal: { levels: [{ level: 18, at: 1795999980 }, { level: 19, at: 1999000000 }] },
+    history: { recent: [{ id: 12, title: "Visited", completedAt: 1795999991 }] } };
+  const timeline = buildReplay(profile, { visitSegments: () => [{ mapId: 1412, firstAt: 1795999990000, points: [[.1, .2]] }] });
+  assert.deepEqual(timeline.map(step => step.kind), ["level", "visit", "quest"]);
+  const [chapter] = buildChapters(timeline, () => "2026-11-29");
+  assert.deepEqual(chapter, { date: "2026-11-29", first: 0, mapId: 1412, visits: 1, levels: 1, turnIns: 1, encounters: 0 });
+});
 
 test("replay orders confirmed milestones, retains trail gaps and offers exact recorded stops", () => {
   const profile = { id: "hunter", source: { kind: "wow-addon", updatedAt: "2026-12-01T00:00:00.000Z" },

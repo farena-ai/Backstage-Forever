@@ -1279,13 +1279,21 @@ function BackstageForeverGuide(message)
     local mapApi=public(C_Map);local info=call(field(mapApi,'GetMapInfo'),map)
     local name=clean(field(info,'name'),100) or ('Map #'..map)
     local coordinates=name..string.format(' %.2f, %.2f',x*100,y*100)
+    local description=(phase=='r' and 'Reference marker (check availability): ' or 'Quest waypoint: ')..coordinates
+    local other=call(BackstageForeverOtherWaypoint,map,x,y,name,true)
+    if other~=nil then
+        guideMessage((other and 'TomTom · ' or 'Other arrow selected. Use the coordinates. ')..description)
+        return
+    end
     local allowed=call(field(mapApi,'CanSetUserWaypointOnMap'),map)
     if allowed~=true or type(field(mapApi,'SetUserWaypoint'))~='function' then guideMessage('Waypoint API unavailable; coordinates: '..coordinates);return end
     local point=call(field(public(UiMapPoint),'CreateFromCoordinates'),map,x,y)
     if not point then guideMessage('Waypoint API unavailable; coordinates: '..coordinates);return end
     local setter=field(mapApi,'SetUserWaypoint')
     local ok=pcall(setter,point)
-    if ok then guideMessage((phase=='r' and 'Reference marker (check availability): ' or 'Quest waypoint: ')..coordinates)
+    if ok then
+        call(BackstageForeverRememberNativeWaypoint,point)
+        guideMessage(description)
     else guideMessage('Waypoint restricted; coordinates: '..coordinates) end
 end
 if type(CreateFrame)=='function' then

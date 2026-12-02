@@ -2,7 +2,7 @@
 // The app owns saved state and its mutation queue; this module owns local UI drafts.
 window.Company = (() => {
   let host, model = null, signature = "", generation = 0, read = 0, loading = false;
-  let error = "", errorKind = "", retry = null, creating = false, focus = null, painting = false;
+  let error = "", errorKind = "", retry = null, creating = false, creatingDungeon = false, focus = null, painting = false;
   let guard, requestedFocus = null, requestedJourney = null;
   const drafts = new Map(), pending = new Map();
   const saving = (type, journeyId) => [...pending.values()].some(action=>action.type===type&&action.journeyId===journeyId);
@@ -57,7 +57,7 @@ window.Company = (() => {
   function invalidate(clear=false) {
     guard?.invalidate();requestedFocus=null;requestedJourney=null;
     generation++;read++;loading=false;pending.clear();model=null;signature="";error="";errorKind="";retry=null;focus=null;
-    if(clear){drafts.clear();creating=false;}
+    if(clear){drafts.clear();creating=false;creatingDungeon=false;}
   }
   async function refresh() {
     if(!active()||loading)return;
@@ -117,6 +117,7 @@ window.Company = (() => {
     const quests=character?.quests.items.filter(q=>q.trackable)||[],quest=value("quest",journey.id,"","");
     return `<article class="company-plan" data-company-journey="${esc(journey.id)}">
       <header><div><span class="eyebrow">SHARED JOURNEY · ${journey.steps.length} STEPS</span><input aria-label="Plan title" maxlength="100" value="${esc(value("title",journey.id,"",journey.title))}" ${field("title",journey.id)} data-company-edit="title"></div><button class="subtle" data-company-command="remove" data-company-focus="${esc(fieldKey("remove",journey.id))}" aria-label="Delete plan ${esc(journey.title)}">Delete plan</button><button class="subtle" data-company-share="${esc(journey.id)}" data-company-focus="${esc(fieldKey("share",journey.id))}" ${journey.steps.length?"":"disabled"}>Share plan</button></header>
+      ${journey.dungeon ? `<p class="company-coverage">Dungeon plan · <time datetime="${esc(journey.dungeon.date)}">${esc(journey.dungeon.date)}</time> · ${esc(model.characters.find(c => c.id === journey.dungeon.profileId)?.name || "Character missing")} · ${esc(model.dungeon?.roles.find(role => role.id === journey.dungeon.role)?.name || journey.dungeon.role)}</p>` : ""}
       <ol class="company-checklist">${journey.steps.map(s=>stepRow(journey,s)).join("")||'<li class="company-empty-step">A clear page. Add your first note or saved quest below.</li>'}</ol>
       <div class="company-add"><form data-company-form="note"><label>Note step<input name="note" maxlength="300" required placeholder="A small next step…" value="${esc(value("note",journey.id,"",""))}" ${field("note",journey.id)}></label><button type="submit" ${saving("add-note",journey.id)?"disabled":""}>Add note</button></form>
       <form data-company-form="quest"><label>Saved character<select aria-label="Saved character" name="character" ${field("picker",journey.id)}>${characterOptions(selected)}</select></label><label>Saved quest<select aria-label="Saved quest" name="quest" ${field("quest",journey.id)} ${quests.length?"":"disabled"}><option value="">${quests.length?"Choose a saved quest":"No trackable saved quests"}</option>${quests.map(q=>`<option value="${q.id}" ${String(q.id)===quest?"selected":""}>${esc(q.title)}${q.ready?" · Ready to turn in":""}</option>`).join("")}</select></label><button type="submit" ${saving("add-quest",journey.id)||!quests.some(q=>String(q.id)===quest)?"disabled":""}>Track saved quest</button></form>
@@ -146,6 +147,17 @@ window.Company = (() => {
     if(!creating)return "";
     return `<form class="company-create" data-company-form="create"><div><span class="eyebrow">New plan</span><h2>Start from a checklist</h2><p>Pick a starting checklist, then edit or add steps.</p></div><label>Plan name<input name="title" maxlength="100" required placeholder="Tonight’s adventure" value="${esc(value("create-title","","",""))}" ${field("create-title")}></label><label>Starting checklist<select aria-label="Starting checklist" name="template" ${field("create-template")}><option value="blank" ${value("create-template","","","blank")==="blank"?"selected":""}>Blank plan</option><option value="quest-session" ${value("create-template","","","")==="quest-session"?"selected":""}>Quest session</option><option value="dungeon-prep" ${value("create-template","","","")==="dungeon-prep"?"selected":""}>Dungeon preparation</option></select></label><div class="actions"><button class="primary" type="submit" ${saving("create")?"disabled":""}>Save plan</button><button type="button" data-company-command="cancel">Cancel</button></div></form>`;
   }
+  function dungeonPlanner() {
+    if (!window.CampaignView || !model?.dungeon?.roster.length) return "";
+    const overview = CampaignView.dungeonOutlook(model.dungeon, { esc, planPage: true });
+    const form = creatingDungeon ? CampaignView.dungeonForm(model.dungeon, {
+      esc, busy: saving("plan-dungeon"),
+      value: (name, fallback) => value("dungeon-" + name, "", "", fallback),
+      field: name => field("dungeon-" + name),
+    }) : "";
+    return `<section class="company-dungeon" aria-label="Dungeon planning">${overview}<div class="actions">
+      <button type="button" class="subtle" data-company-command="${creatingDungeon ? "cancel-dungeon" : "create-dungeon"}">${creatingDungeon ? "Close dungeon planner" : "Plan a dungeon run"}</button></div>${form}</section>`;
+  }
   function page() {
     const totals=model?.totals,recommendation=model?.recommendation;
     const name=model?.characters.find(c=>c.id===recommendation?.profileId)?.name||"Character";
@@ -154,7 +166,7 @@ window.Company = (() => {
       aside: `<button class="primary" data-company-command="create">Create plan <span aria-hidden="true">＋</span></button>${recommendation?`<button class="company-recommended-open" data-company-open="${esc(recommendation.profileId)}" aria-label="Open recommended ${esc(name)} Adventure">Worth a look · ${esc(name)} ↗</button>`:""}` })}
       ${error?`<div class="company-error" role="alert"><p>${esc(error)}</p><button data-company-command="retry">Retry</button></div>`:""}${createForm()}
       ${totals?`<div class="company-totals" aria-label="Collected character totals"><div><b>${totals.characters}</b><span>Collected characters</span></div><div><b>${totals.questLogsKnown ? totals.quests : "—"}</b><span>Quests in saved logs</span></div><div><b>${totals.questLogsKnown ? totals.ready : "—"}</b><span>Ready to turn in</span></div><div><b>${totals.goalsPending}</b><span>Private goals</span></div></div>${totals.questLogsUnknown?`<p class="company-coverage">${totals.questLogsUnknown} character${totals.questLogsUnknown===1?" has":"s have"} no saved quest log yet.</p>`:""}`:`<p class="company-coverage">${error?"You can still create a plan, or retry.":"Opening your plans…"}</p>`}
-      ${journeys()}${roster()}</section>`;
+      ${dungeonPlanner()}${journeys()}${roster()}</section>`;
   }
   function context(node) {
     return {journeyId:node.closest("[data-company-journey]")?.dataset.companyJourney,stepId:node.closest("[data-company-step]")?.dataset.companyStep};
@@ -187,8 +199,10 @@ window.Company = (() => {
       if(button.hasAttribute("data-company-open")){host.open(button.dataset.companyOpen);return;}
       const {journeyId,stepId}=context(button);
       switch(button.dataset.companyCommand){
-        case "create":creating=true;requestedFocus=fieldKey("create-title");paint();break;
+        case "create":creating=true;creatingDungeon=false;requestedFocus=fieldKey("create-title");paint();break;
         case "cancel":creating=false;paint();break;
+        case "create-dungeon":creatingDungeon=true;creating=false;requestedFocus=fieldKey("dungeon-instanceId");paint();break;
+        case "cancel-dungeon":creatingDungeon=false;paint();break;
         case "retry":retry?.();break;
         case "remove":if(confirm("Delete this shared plan and all its steps?"))perform({type:"remove",journeyId});break;
         case "remove-step":perform({type:"remove-step",journeyId,stepId});break;
@@ -200,6 +214,14 @@ window.Company = (() => {
       if(form.dataset.companyForm==="create"){
         const title=data.get("title"),template=data.get("template");
         perform({type:"create",title,template},[[fieldKey("create-title"),title],[fieldKey("create-template"),template]],()=>{creating=false;});
+      }else if(form.dataset.companyForm==="dungeon"){
+        const selection = [...data.entries()];
+        const request = Object.fromEntries(selection);
+        perform({type:"plan-dungeon",...request},selection.map(([name,sent])=>[fieldKey("dungeon-"+name),sent]),()=>{
+          creatingDungeon=false;
+          requestedJourney=model?.journeys.find(row=>row.dungeon && row.dungeon.instanceId===request.instanceId &&
+            row.dungeon.profileId===request.profileId && row.dungeon.date===request.date)?.id;
+        });
       }else if(form.dataset.companyForm==="note"){
         const text=data.get("note");perform({type:"add-note",journeyId,text},[[fieldKey("note",journeyId),text]]);
       }else if(form.dataset.companyForm==="quest"){

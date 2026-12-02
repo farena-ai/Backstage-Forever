@@ -247,10 +247,57 @@ window.LiveGuild = (() => {
       return `<li><strong>${esc(recipe.name)}</strong>${ingredients ? ` · ${esc(ingredients)}` : ""}</li>`;
     }).join("")}</ul><p>Saved recipe requirements stay on this device. Check live ingredients and cooldowns in WoW.</p>`;
   }
+  function rallyTarget(result) {
+    const place = result?.rally?.place;
+    if (result?.status !== "open" || !/^[a-f0-9]{64}$/.test(result.rallyRevision || "") ||
+        typeof place !== "string" || place.length > 40 || /[\x00-\x1f\x7f]/.test(place)) return null;
+    const match = /^Map ([1-9]\d{0,5}) @ (\d{1,3}(?:\.\d{1,2})?), (\d{1,3}(?:\.\d{1,2})?)$/.exec(place);
+    if (!match) return null;
+    const [, map, percentX, percentY] = match;
+    const mapId = Number(map), x = Number(percentX) / 100, y = Number(percentY) / 100;
+    const mapName = window.ZoneArt?.nameFor?.(mapId);
+    return mapName && x <= 1 && y <= 1 ? { mapId, x, y, label: "Guild meeting point", mapName } : null;
+  }
+  function rallyFromLive(status, activeProfile, guildProfile) {
+    if (!guildProfile || activeProfile !== guildProfile || status?.liveProfileId !== guildProfile ||
+        !status.enabled || status.signal !== "live") return null;
+    const frame = status.frame, point = frame?.position;
+    const age = Date.now() - frame?.receivedAt;
+    if (!point || frame.combat || frame.dead || !Number.isFinite(age) || age < 0 || age > 4000 ||
+        ![point.x, point.y].every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+        (point.x === 0 && point.y === 0)) return null;
+    if (!window.ZoneArt?.nameFor?.(point.mapId) || !Number.isSafeInteger(point.mapId)) return null;
+    return `Map ${point.mapId} @ ${(point.x * 100).toFixed(2)}, ${(point.y * 100).toFixed(2)}`;
+  }
+  function readyRallyTarget(displayed, fresh) {
+    if (displayed?.rallyRevision !== fresh?.rallyRevision || displayed?.rally?.place !== fresh?.rally?.place) return null;
+    return rallyTarget(fresh);
+  }
+  function rallyChanged(previous, fresh) {
+    return previous?.status === "open" && fresh?.status === "open" &&
+      (previous.rally?.place || "") !== (fresh.rally?.place || "");
+  }
   function rallyCard(result, attrs, pending) {
-    const rally = result.rally;
+    const rally = result.rally, target = rallyTarget(result);
     const manage = myGuild(S.data)?.canManage;
-    return `<section class="lg-rally" data-lg-rally><h4>Rally point & camp</h4>${rally ? `<p><strong>${esc(rally.place)}</strong>${rally.supplies ? ` · ${esc(rally.supplies)}` : ""}</p>` : "<p>No meeting point shared yet.</p>"}${rally && result.mine ? `<button type="button" data-lg="expedition-arrive" ${attrs}${pending ? " disabled" : ""}>${result.arrived ? "Clear my arrival" : "Share that I’ve arrived"}</button>` : ""}${rally && result.arrivals?.length ? `<ul>${result.arrivals.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : ""}${manage ? `<div class="lg-rally-edit"><label>Meeting point<input type="text" maxlength="80" data-lg-input="rally:place" value="${esc(draft("rally:place", rally?.place || ""))}" placeholder="Zone and landmark"></label><label>Supplies or camp features<input type="text" maxlength="120" data-lg-input="rally:supplies" value="${esc(draft("rally:supplies", rally?.supplies || ""))}" placeholder="Campfire, materials, profession feature"></label><button type="button" data-lg="expedition-rally" ${attrs}${pending ? " disabled" : ""}>${rally ? "Update meeting point" : "Share meeting point"}</button>${rally ? ` <button type="button" data-lg="expedition-clear-rally" ${attrs}${pending ? " disabled" : ""}>Remove meeting point</button>` : ""}</div>` : ""}<details><summary>How to prepare a camp</summary><p>Check your Cooking spellbook for Basic Campfire and check your profession recipes for Camp Features. Each contributor can add one feature to a Basic Campfire, up to three total. Rest or craft at the campsite for one minute to receive its benefits.</p><p>The meeting point, supplies, and arrival names are visible to linked guild members. Share arrival when you reach the meeting point.</p>${campSupplies()}<button type="button" class="subtle" data-link="campGuide">Read Blizzard’s camp guide</button></details></section>`;
+    const meeting = target
+      ? `${target.mapName} · ${(target.x * 100).toFixed(2)}, ${(target.y * 100).toFixed(2)}`
+      : rally?.place;
+    const disabled = pending ? " disabled" : "";
+    const map = target ? `<button type="button" data-lg="expedition-rally-map" ${attrs}${disabled}>Show meeting point on map</button>` : "";
+    const draftMap = manage ? `<button type="button" class="subtle" data-lg="expedition-rally-position" ${attrs}${disabled}>Use my live position</button>` : "";
+    const share = `<button type="button" data-lg="expedition-rally" ${attrs}${disabled}>${rally ? "Update meeting point" : "Share meeting point"}</button>`;
+    const clear = rally ? ` <button type="button" data-lg="expedition-clear-rally" ${attrs}${disabled}>Remove meeting point</button>` : "";
+    return `<section class="lg-rally" data-lg-rally>
+      <h4>Rally point & camp</h4>
+      ${rally ? `<p><strong>${esc(meeting)}</strong>${rally.supplies ? ` · ${esc(rally.supplies)}` : ""}</p>` : "<p>No meeting point shared yet.</p>"}
+      ${!target && rally ? "<p>Shared directions · ask your group for the exact point.</p>" : ""}${map}
+      ${rally && result.mine ? `<button type="button" data-lg="expedition-arrive" ${attrs}${disabled}>${result.arrived ? "Clear my arrival" : "Share that I’ve arrived"}</button>` : ""}
+      ${rally && result.arrivals?.length ? `<ul>${result.arrivals.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : ""}
+      ${manage ? `<div class="lg-rally-edit"><label>Meeting point<input type="text" maxlength="80" data-lg-input="rally:place" value="${esc(draft("rally:place", rally?.place || ""))}" placeholder="Zone and landmark"></label>
+      ${draftMap}<label>Supplies or camp features<input type="text" maxlength="120" data-lg-input="rally:supplies" value="${esc(draft("rally:supplies", rally?.supplies || ""))}" placeholder="Campfire, materials, profession feature"></label>${share}${clear}</div>` : ""}
+      <p role="status">${esc(S.expedition?.rallyMessage || "")}</p>
+      <details><summary>How to prepare a camp</summary><p>Check your Cooking spellbook for Basic Campfire and check your profession recipes for Camp Features. Each contributor can add one feature to a Basic Campfire, up to three total. Rest or craft at the campsite for one minute to receive its benefits.</p><p>The meeting point, supplies, and arrival names are visible to linked guild members. Share arrival when you reach the meeting point.</p>${campSupplies()}<button type="button" class="subtle" data-link="campGuide">Read Blizzard’s camp guide</button></details></section>`;
   }
   const guildProfileShown = () => document.querySelector("[data-guild-character]")?.value ||
     document.querySelector('[data-lg-root="guild"]')?.dataset.lgProfile || null;
@@ -259,10 +306,15 @@ window.LiveGuild = (() => {
   async function fetchExpedition(x, change = {}, passive = false) {
     if (!ownsExpedition(x) || x.request) return;
     x.request = true;
+    const prior = x.value || x.previous;
     const before = JSON.stringify([x.value, x.error]);
     try {
       x.value = await api.liveExpedition({ profileId: x.profile, guildId: x.guild, eventId: x.event, ...change });
+      x.previous = null;
       x.error = "";
+      if (ownsExpedition(x) && rallyChanged(prior, x.value)) {
+        x.rallyMessage = x.value.rally ? "Meeting point updated. Review the latest location." : "The guild removed the meeting point.";
+      }
       if (ownsExpedition(x) && change.intent && Object.hasOwn(change.intent, "rally")) {
         delete S.drafts["rally:place"]; delete S.drafts["rally:supplies"];
       }
@@ -580,7 +632,8 @@ window.LiveGuild = (() => {
     const b = t.closest("[data-lg]");
     if (!b || b.disabled) return;
     const a = b.dataset.lg, guild = b.dataset.guild, id = host.profileId?.() ?? null, pid = S.loadedFor ?? id;
-    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share", "expedition-arrive", "expedition-rally", "expedition-clear-rally"].includes(a)) {
+    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share", "expedition-arrive", "expedition-rally",
+      "expedition-clear-rally", "expedition-rally-position", "expedition-rally-map"].includes(a)) {
       const profile = guildProfileShown();
       if (host.page() !== "guild" || !profile || S.loadedFor !== profile || myGuild(S.data)?.memberId !== guild) return;
       const event = b.dataset.event || null, past = b.dataset.past === "true", previous = S.expedition;
@@ -592,6 +645,37 @@ window.LiveGuild = (() => {
       }
       const mine = previous?.value?.mine;
       const current = previous?.guild === guild && previous.event === event && !previous.busy ? previous.value : null;
+      if (a === "expedition-rally-position") {
+        if (!current || !ownsExpedition(previous) || !myGuild(S.data)?.canManage) return;
+        const place = rallyFromLive(window.LiveLink?.status(), id, profile);
+        if (place) S.drafts["rally:place"] = place;
+        previous.rallyMessage = place
+          ? "Position ready to share. Review it and select the meeting point button."
+          : "Choose the same character here and in WoW, then wait for a live map position outside combat.";
+        paint();
+        return;
+      }
+      if (a === "expedition-rally-map") {
+        if (!rallyTarget(current) || !ownsExpedition(previous) || previous.request) return;
+        if (id !== profile) {
+          previous.rallyMessage = "Select this guild character as your active character before opening its map.";
+          paint();
+          return;
+        }
+        previous.busy = true;
+        await fetchExpedition(previous);
+        if (!ownsExpedition(previous) || host.profileId?.() !== id) return;
+        const target = readyRallyTarget(current, previous.value);
+        if (!target) {
+          if (previous.value && !previous.rallyMessage) previous.rallyMessage = "The meeting point was refreshed. Review it and open it again.";
+          paint();
+          return;
+        }
+        if (window.WorldMapView?.focus({ ...target, advisorProfile: profile, goal: {
+          title: target.label, steps: ["This point was shared by your guild. Confirm the route and any access requirements in WoW."],
+        } }, { revealGoal: true })) document.querySelector('[data-nav="world-map"]')?.click();
+        return;
+      }
       let intent;
       if (a === "expedition-ready" || a === "expedition-arrive") {
         if (!current || !mine || (a === "expedition-arrive" && !current.rallyRevision)) return;
@@ -612,7 +696,7 @@ window.LiveGuild = (() => {
         try { recap = JSON.parse(b.dataset.recap); } catch { return; }
         if (!recap) return;
       }
-      const owned = S.expedition = { guild, event, past, profile, busy: true, value: null, error: "" };
+      const owned = S.expedition = { guild, event, past, profile, busy: true, value: null, previous: current, error: "" };
       paint();
       await fetchExpedition(owned, recap ? { recap } : intent ? { intent } : {});
       return;
@@ -742,5 +826,6 @@ window.LiveGuild = (() => {
     setTimeout(() => { if (!S.data) void load(host.profileId?.() ?? null); }, 2500);
   }
   return { init, mounted, guildHtml, partyHtml, guidePage, privacyHtml, eventsFor, answerRow, summaryRow, reload: load,
-    _state: () => S, _test: { offerCard, setupCard, memberCard, plannerCard, boardCard, regularsCard, countdown } };
+    _state: () => S, _test: { offerCard, setupCard, memberCard, plannerCard, boardCard, regularsCard, countdown,
+      rallyTarget, rallyFromLive, readyRallyTarget, rallyChanged } };
 })();

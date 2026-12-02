@@ -118,6 +118,8 @@ Company summaries and shared journeys are local to this Windows account. Journey
 
 Quest baselines use a local hash of the existing stable addon identity, the client build and saved game evidence. They do not add account authorization or a network feed. Company displays bounded local goal previews but excludes private notes, raw source identities, account paths and provider secrets. Deliberate backup/export includes journeys; import/reset follows the existing confirmation/replacement behavior. Protect these backups. Ordinary form saves cannot manufacture game-owned completion evidence.
 
+A dungeon plan stores the chosen instance, character, local calendar date and role in a Company journey. The reminder uses that date on this device and adds no guild event. BF compares relevant bag and Workshop observations from eligible saved characters locally. The details identify their age and any gaps. Choosing a new character or opening a recipe happens after the player's click. The planned date, roster stock and role are excluded from automatic Companion requests and support reports.
+
 ## Portable party plans
 
 A party-plan file is separate from a private profile backup. Its portable content is only the title and step text you review before explicitly saving it. BF does not automatically attach profiles, character/source identifiers, local paths, notes, goals, credentials, saved conversation memory or completion proof. Your own step wording can contain personal information; review every line and edit it before sharing. BF does not claim to recognize or redact arbitrary personal prose automatically.

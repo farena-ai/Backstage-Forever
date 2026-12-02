@@ -3,6 +3,7 @@
 const { buildProfessionCoach } = require("./profession-coach.cjs");
 const { legacyPlan } = require("./legacy-planner.cjs");
 const { usable } = require("./build-compat.cjs");
+const { buildDungeonCampaign } = require("./dungeon-campaign.cjs");
 
 const DAY = 86400000;
 const SUPPLY_AGE = 7 * DAY;
@@ -208,6 +209,8 @@ function legacyOutlook(roster, profileId, now) {
 function buildCampaign(state, profileId, { now = Date.now(), attunements = null, workshop, acquisitionPack = null, vendorPack = null } = {}) {
   const empty = { profileId, next: null, outlook: [], supplies: [] };
   if (!profileId || state?.activeProfileId !== profileId) return empty;
+  const dungeon = state.journeys?.some(journey => journey.dungeon) ? buildDungeonCampaign(state, profileId, { now, includeChoices: false }) : null;
+  if (dungeon?.next) empty.dungeon = dungeon;
   const profile = state.profiles.find(p => p.id === profileId);
   const through = savedAt(profile, now);
   if (through === null) return empty;
@@ -235,7 +238,7 @@ function buildCampaign(state, profileId, { now = Date.now(), attunements = null,
   const legacy = legacyOutlook(roster, profileId, now);
   const current = workshopStep(workshop, profile, supplies, now, inventoryExact);
   const outlook = [attunement, savings, legacy].filter(Boolean);
-  return { profileId, next: current || outlook.shift() || null, outlook, supplies };
+  return { ...empty, next: current || outlook.shift() || null, outlook, supplies };
 }
 
 module.exports = { buildCampaign };

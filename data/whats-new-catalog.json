@@ -8988,7 +8988,7 @@
           ],
           "action": null,
           "section": "Changes",
-          "text": "See when a detour is worth it. Now, World Map and Companion share one live comparison. Preview numbered stops for eligible turn-ins or training near your current destination, or keep your original plan. Combat, stale observations, and quest pins suppress the suggestion."
+          "text": "See when a detour is worth it. Now, World Map and Companion share one live comparison. See numbered stops for eligible turn-ins or training near your current destination, or keep your original plan. Combat, stale observations, and quest pins suppress the suggestion."
         },
         {
           "id": "connected-campaign-outlook",
@@ -8998,7 +8998,7 @@
           ],
           "action": null,
           "section": "Changes",
-          "text": "See what comes next on Now. Open On the horizon for upcoming stops and a local campaign outlook. Compare observed supplies, missing ingredients, saved alt stock, class and profession milestones, attunements and your savings goal."
+          "text": "See what comes next on Now. Open On the horizon for upcoming stops and a local campaign outlook. Compare saved supplies, recipe alternatives, alt stock, Legacy and savings. In Plans, choose a character, dungeon, role and date to bring preparation onto Now and Companion."
         },
         {
           "id": "compatible-partner-addons",
@@ -9020,7 +9020,7 @@
           ],
           "action": null,
           "section": "Changes",
-          "text": "See the quest your party can work on together. Opt in to Party Guide in WoW to find shared progress and catch-up opportunities. BF shows an anonymous live summary on the Party screen."
+          "text": "See the quest your party can work on together. Opt in to Party Guide in WoW to find shared progress and catch-up opportunities. Guild members can open an exact rally point shared by an officer and see when it moves."
         },
         {
           "id": "expedition-wrap-and-flight-history",
@@ -9052,6 +9052,26 @@
           "action": "companion",
           "section": "Changes",
           "text": "Ask about your current target or report outdated guidance. Companion can answer simple live target questions offline. Use Review and report answer to check a draft before sending it to support."
+        },
+        {
+          "id": "atlas-landmarks-and-journey-chapters",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Keep a landmark and revisit the chapter. Save your live location with a private name in Living Atlas. Journey groups recorded milestones into illustrated chapters you can step through at your own pace."
+        },
+        {
+          "id": "partner-waypoint-choice",
+          "kind": "new",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Choose one arrow. If you use TomTom, enable Use my other addon’s arrow in the in-game Panels settings. Compatible waypoint clicks go to TomTom when it is available."
         }
       ]
     }

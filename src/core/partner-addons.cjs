@@ -32,12 +32,19 @@ const PUBLISHERS = new Map([
     description: "Build shopping lists and review observed prices at the auction house.",
     folders: { Auctionator: ["Auctionator_Forever.toc", "Auctionator.toc"] },
   }],
+  ["tomtom", {
+    name: "TomTom", publisher: "TomTom team",
+    url: "https://www.curseforge.com/wow/addons/tomtom",
+    description: "Use this arrow for destinations you select in BF. Enable it in the in-game Panels settings.",
+    folders: { TomTom: ["TomTom_Forever.toc", "TomTom.toc"] },
+  }],
 ]);
 const ZIP_BYTES = 120 * 1024 * 1024;
 const JSON_BYTES = 256 * 1024;
 const TOC_HEADER_BYTES = 64 * 1024;
 const CACHED_MS = 5 * 60 * 1000;
 const VERSION = /^\d{1,5}(?:\.\d{1,5}){1,3}$/;
+const INSTALLED_VERSION = /^v?(\d{1,5}(?:\.\d{1,5}){0,3})(?:-release)?$/i;
 const RESPONSE_ORIGINS = new Set(["https://github.com", "https://release-assets.githubusercontent.com", "https://objects.githubusercontent.com"]);
 
 function interfaces(value) {
@@ -92,7 +99,7 @@ async function tocHeader(file) {
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     const toc = buffer.toString("utf8", 0, bytesRead).replace(/^\uFEFF/, "");
     const version = toc.match(/^##\s*Version:\s*([^\r\n]+)/mi)?.[1].trim();
-    return {version: VERSION.test(version || "") ? version : null, interfaces: interfaces(toc.match(/^##\s*Interface:\s*([^\r\n]+)/mi)?.[1])};
+    return {version: version?.match(INSTALLED_VERSION)?.[1] || null, interfaces: interfaces(toc.match(/^##\s*Interface:\s*([^\r\n]+)/mi)?.[1])};
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;

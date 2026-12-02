@@ -66,6 +66,14 @@ test("keeps the material key stable despite player motion or recommendation orde
   assert.equal(buildLiveDetour(advice, context).key, first.key);
 });
 
+test("a known shared hand-in adds a reason without replacing the character's expedition", () => {
+  const { advice, context } = fixture();
+  const group = { stage: "turn-in", questId: advice.recommendations[1].questId, ownReady: true, ready: 2 };
+  const proposal = buildLiveDetour(advice, { ...context, cooperative: group });
+  assert.match(proposal.why, /Your party is ready for one of these hand-ins/);
+  assert.equal(proposal.original.key, advice.nextAction.key);
+});
+
 test("invalid live receipts do not offer detours", () => {
   const variations = [
     (a, c) => { c.liveStatus.signal = "stale"; },

@@ -7,7 +7,7 @@
     unrecognized: "Review existing files", "unknown-build": "Forever build is unavailable",
     "unsupported-build": "Waiting for a compatible release",
   };
-  const ICONS = {questie: "✦", gathermate2: "❧", auctionator: "◈"};
+  const ICONS = {questie: "✦", gathermate2: "❧", auctionator: "◈", tomtom: "➶"};
   let app, busy = false;
   let nextRefresh = 0;
   let section;

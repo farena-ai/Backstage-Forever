@@ -25,7 +25,8 @@ window.AdventureOutlook = (() => {
     if (!view) return "";
     const { current, detour, outlook, campaign, cooperative } = view;
     const includeCurrent = surface === "assistant" && current;
-    const campaignCard = campaign && surface === "now" ? window.CampaignView?.render(campaign, { esc }) : "";
+    const campaignCard = campaign && surface === "now" ? window.CampaignView?.render(campaign, { esc })
+      : campaign?.dungeon && surface === "assistant" ? window.CampaignView?.dungeonOutlook(campaign.dungeon, { esc, compact: true }) : "";
     if (!detour && !outlook.length && !includeCurrent && !campaignCard && !cooperative) return "";
     const source = current?.source === "live" ? "Live" : current?.source === "saved" ? "Last saved" : "Forever reference";
     const upcoming = outlook.length ? `<ul>${outlook.map(step => `<li>${esc(step.title)}${step.destination ? ` <small>· ${esc(step.destination)}</small>` : ""}</li>`).join("")}</ul>` : "";

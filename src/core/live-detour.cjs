@@ -140,7 +140,7 @@ function gainText(stops) {
 }
 
 /** Offer a small route comparison from trusted, already collected game observations. */
-function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trainerPack, travelPack } = {}) {
+function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trainerPack, travelPack, cooperative } = {}) {
   if (advice?.status !== "ok" || !profile?.id || (advice.profileId != null && advice.profileId !== profile.id) ||
       pinnedQuest != null || !advice.character?.live || advice.character.dead) return null;
   const frame = matchingLiveFrame(profile, liveStatus);
@@ -166,10 +166,12 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trai
   if (!added.length) return null;
   const stops = [...added, original];
   const material = added.map(step => step.key).sort().join(",");
+  const partyGoal = cooperative?.stage === "turn-in" && cooperative.ownReady && cooperative.ready > 1
+    && stops.find(step => step.kind === "turnin" && step.questId === cooperative.questId)?.questId;
   return structuredClone({
-    key: [player.mapId, anchor.mapId, original.key, material, road?.id || "local"].join("|"),
+    key: [player.mapId, anchor.mapId, original.key, material, road?.id || "local", partyGoal || ""].join("|"),
     status: "opportunity", original, first: stops[0], stops, added,
-    why: `You can ${gainText(stops)} near your current destination.`,
+    why: `You can ${gainText(stops)} near your current destination.${partyGoal ? " Your party is ready for one of these hand-ins." : ""}`,
     comparison: {
       kind: local ? "same-map" : "documented-road", minutes: null, road,
       detail: local

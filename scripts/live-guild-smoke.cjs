@@ -327,6 +327,26 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       await fitsBoth("member");
     });
 
+    await check("a linked member sees the moved guild meeting point and opens the exact current map marker", async () => {
+      const eventId = "mc7k2m9q";
+      const event = page.locator(`[data-guild-event="${eventId}"]`);
+      fake.setTestRally(guildId, eventId, { place: "Crossroads inn", supplies: "" }, "a".repeat(64));
+      await event.getByRole("button", { name: "Expedition readiness" }).click();
+      const rally = event.locator("[data-lg-rally]");
+      await rally.getByText("Crossroads inn", { exact: true }).waitFor();
+      assert.equal(await rally.getByRole("button", { name: "Show meeting point on map" }).count(), 0);
+      fake.setTestRally(guildId, eventId, { place: "Map 1413 @ 51.20, 32.40", supplies: "" }, "b".repeat(64));
+      await rally.getByText("Meeting point updated. Review the latest location.", { exact: true }).waitFor();
+      await rally.getByRole("button", { name: "Show meeting point on map" }).click();
+      await page.locator("[data-world-map]").waitFor();
+      await page.waitForFunction(() => {
+        const mark = WorldMapView._state().focused?.pin;
+        return mark?.mapId === 1413 && Math.abs(mark.x - .512) < .00001 && Math.abs(mark.y - .324) < .00001;
+      });
+      fake.setTestRally(guildId, eventId, null, null);
+      await navigate(page, "guild");
+    });
+
     await check("Link my Discord: one sentence, one code, the linked name, Unlink", async () => {
       const box = guildRoot.locator("[data-lg-discord-me]");
       assert.match(await box.innerText(), /In your guild's Discord, type \/backstage link/);

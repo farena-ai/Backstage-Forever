@@ -768,7 +768,81 @@ local function apply()
         if not okLine then lastError=tostring(errLine) end
     end)
 end
--- /bf way MapID X Y [label]: a native user waypoint plus the game's own navigation arrow.
+local ownedNative,ownedPartner,ownedTomTom
+local directionSource='Backstage Forever'
+local function directionSay(message)
+    local chat=public(DEFAULT_CHAT_FRAME)
+    call(field(chat,'AddMessage'),chat,'Backstage Forever: '..(BackstageForeverTr or tostring)(message))
+end
+local function safeMember(object,key)
+    return call(function()return object and object[key]end)
+end
+function BackstageForeverOtherDirectionsEnabled()
+    return safeMember(plain(BackstageForeverBesideSettings),'otherDirections')==true
+end
+function BackstageForeverRememberNativeWaypoint(point)
+    local api=plain(C_Map)
+    local current=call(safeMember(api,'GetUserWaypoint'))
+    -- Only retain an exact handle, so another addon's or the player's waypoint stays in place.
+    ownedNative=current~=nil and rawequal(current,point) and current or nil
+end
+local function releaseNative()
+    local api=plain(C_Map)
+    local current=call(safeMember(api,'GetUserWaypoint'))
+    if ownedNative and current~=nil and rawequal(current,ownedNative) then
+        call(safeMember(api,'ClearUserWaypoint'))
+    end
+    ownedNative=nil
+end
+local function releasePartner()
+    if ownedPartner and rawequal(plain(TomTom),ownedTomTom)
+        and safeMember(ownedPartner,'from')==directionSource then
+        call(safeMember(ownedTomTom,'RemoveWaypoint'),ownedTomTom,ownedPartner)
+    end
+    ownedPartner,ownedTomTom=nil,nil
+end
+function BackstageForeverDirectionsCommand(message)
+    local choice=type(message)=='string' and message:lower():match('^directions%s*(%a*)%s*$')
+    if choice=='on' or choice=='off' then
+        if call(InCombatLockdown)~=false then return directionSay('Change directions after combat.') end
+        if type(plain(BackstageForeverBesideSettings))~='table' then BackstageForeverBesideSettings={} end
+        local other=choice=='on'
+        if other~=BackstageForeverOtherDirectionsEnabled() then
+            if other then releaseNative() else releasePartner() end
+            BackstageForeverBesideSettings.otherDirections=other
+        end
+    elseif choice~='' and choice~='status' then
+        return directionSay('Use /bf directions on, off or status.')
+    end
+    directionSay(BackstageForeverOtherDirectionsEnabled()
+        and 'Using another addon for directions. BF sends selected waypoints to TomTom when available.'
+        or 'Using the Backstage Forever arrow.')
+end
+-- nil lets the caller keep its native behaviour. A false selection must never fall back
+-- to the native arrow while another addon owns directions. Background cues stay text-only.
+function BackstageForeverOtherWaypoint(map,x,y,label,explicit)
+    if not BackstageForeverOtherDirectionsEnabled() then return nil end
+    if explicit~=true or call(InCombatLockdown)~=false then return false end
+    map,x,y=plain(map),plain(x),plain(y)
+    if type(map)~='number' or map~=floor(map) or map<1 or map>2147483647
+        or type(x)~='number' or x~=x or x<0 or x>1 or type(y)~='number' or y~=y or y<0 or y>1 then return false end
+    local partner=public(plain(TomTom))
+    local add=safeMember(partner,'AddWaypoint')
+    if type(add)~='function' or type(safeMember(partner,'RemoveWaypoint'))~='function' then return false end
+    -- TomTom owns one arrow. Clear only the previous BF transient waypoint, never its settings.
+    releasePartner()
+    label=plain(label)
+    local title=type(label)=='string' and label:gsub('[|%c]',''):sub(1,60) or 'Waypoint'
+    local uid=call(add,partner,map,x,y,{
+        title='BF · '..title,source=directionSource,from=directionSource,
+        persistent=false,crazy=true,silent=true,
+    })
+    if type(uid)~='table' or safeMember(uid,'from')~=directionSource then return false end
+    ownedTomTom,ownedPartner=partner,uid
+    return true
+end
+
+-- /bf way MapID X Y [label]: a user-selected waypoint and arrow.
 -- X and Y accept map percentages (51.5) or fractions (0.515). Never in combat.
 function BackstageForeverWay(message)
     local say=function(m) if type(DEFAULT_CHAT_FRAME)=='table' then pcall(DEFAULT_CHAT_FRAME.AddMessage,DEFAULT_CHAT_FRAME,'Backstage Forever: '..(BackstageForeverTr or tostring)(m)) end end
@@ -779,15 +853,21 @@ function BackstageForeverWay(message)
     if x>1 or y>1 then x,y=x/100,y/100 end
     if x<0 or x>1 or y<0 or y>1 then return say('Coordinates must be between 0 and 100.') end
     if call(InCombatLockdown) then return say('Waypoints wait until you leave combat.') end
+    label=(label and label~='' and label:sub(1,60)) or 'waypoint'
+    local partner=BackstageForeverOtherWaypoint(map,x,y,label,true)
+    if partner~=nil then
+        local message=partner and 'TomTom waypoint: ' or 'Other arrow selected. Use the coordinates: '
+        return say(message..('%s at %.1f, %.1f.'):format(label,x*100,y*100))
+    end
     local mapApi=public(C_Map)
     if call(field(mapApi,'CanSetUserWaypointOnMap'),map)~=true then return say(('Cannot place a waypoint on map %d here; head to %.1f, %.1f.'):format(map,x*100,y*100)) end
     local point=call(field(public(UiMapPoint),'CreateFromCoordinates'),map,x,y)
     if not point then return say('Waypoint unavailable.') end
     local ok=pcall(field(mapApi,'SetUserWaypoint'),point)
     if not ok then return say('Waypoint unavailable.') end
+    BackstageForeverRememberNativeWaypoint(point)
     local st=public(C_SuperTrack)
     if type(field(st,'SetSuperTrackedUserWaypoint'))=='function' then pcall(st.SetSuperTrackedUserWaypoint,true) end
-    label=(label and label~='' and label:sub(1,60)) or 'waypoint'
     say(('Waypoint set: %s at %.1f, %.1f. Follow the arrow on your minimap and screen.'):format(label,x*100,y*100))
 end
 local function say(m) if type(DEFAULT_CHAT_FRAME)=='table' and type(DEFAULT_CHAT_FRAME.AddMessage)=='function' then pcall(DEFAULT_CHAT_FRAME.AddMessage,DEFAULT_CHAT_FRAME,m) end end

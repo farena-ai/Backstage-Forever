@@ -1950,6 +1950,14 @@ root.addEventListener("click", (event) => {
   }
   if (button.closest("[data-campaign-owner]")) {
     if (!CampaignView.handleHandoff(button, characterSelectionPending() ? null : profile()?.id, Preparation)) return;
+    const switchTo = button.dataset.campaignSwitch;
+    if (switchTo) {
+      if (state.profiles.some(character => character.id === switchTo)) action(async () => {
+        page = "now";
+        await selectActiveCharacter(switchTo);
+      });
+      return;
+    }
     if (button.hasAttribute("data-campaign-legacy")) {
       requestAnimationFrame(() => root.querySelector("[data-legacy-roster]")?.scrollIntoView({ block: "start" }));
     }
@@ -2065,6 +2073,8 @@ root.addEventListener("click", (event) => {
         if (button.dataset.atlasProfile !== state.activeProfileId || document.getElementById("active-character")?.value !== state.activeProfileId) return;
         SheetView.focusItem(state.activeProfileId, Number(button.dataset.atlasCompare));
       }
+      if (navigation.page === "company" && button.dataset.campaignJourney) Company.showJourney(button.dataset.campaignJourney);
+      if (navigation.page === "dungeons" && button.dataset.campaignDungeon) DungeonAtlas.focus(button.dataset.campaignDungeon);
       page = navigation.page;
       render();
       if (button.hasAttribute("data-dispatch-destination")) root.querySelector("#main-content")?.focus();

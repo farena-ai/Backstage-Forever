@@ -1,5 +1,18 @@
 # Backstage Forever next release roadmap
 
+## 1.30.0 candidate
+
+| Area | Player workflow |
+| --- | --- |
+| Live decisions | Now, World Map, and Companion use the same character-scoped evidence to show an alternate set of stops and the current plan. A preview opens numbered stops. Dismissing it keeps the original plan. A short wrap-up reduces the itinerary to one stop. |
+| Character campaigns | On the horizon uses observed profession and roster data to explain shortages, intermediate crafts, eligible alt stock, savings and Legacy milestones. Plans can save a dungeon, date, character and role, with preparation visible on Now and Companion. |
+| Map and exploration | Focus on my plan filters known stops and matching supplies. Living Atlas keeps private landmarks. Adventure replay groups recorded observations into illustrated chapters. |
+| Group plans | Opt-in Party Guide shares aggregate quest-stage progress with the desktop. Guild rallies can use an exact officer-approved map point and highlight changes before mapping a new point. |
+| Addon management | Game Connection verifies and updates the official Questie and GatherMate2 packages on supported Windows clients. QuestieDB can clarify a receiver in Compass. GatherMate2 observations remain historical. Explicit native waypoints can use TomTom where installed. |
+| Companion and travel | Live-target and detour questions stay local. Answer review prepares a single editable excerpt for support. Repeated observed flights can refine the time shown for the same directed route. |
+
+Remaining acceptance includes live Forever movement and character switching, using partner addons in the native client, and a two-client party and guild session. The wider plan still includes calibrated walking and mounted travel, verified floor and entrance routing, more quest-choice and collection evidence, independently published signed reference data, and richer opt-in group replanning. Treat game caveats and publisher compatibility as data to verify before surfacing them to players.
+
 The live expedition and five follow-on workflows shipped in 1.29.13. The 1.29.14 candidate adds Companion guidance that arrives as the player makes progress.
 
 ## Proactive Companion

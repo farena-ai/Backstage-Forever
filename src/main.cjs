@@ -998,8 +998,9 @@ app.whenReady().then(async () => {
   }
   function currentDetour(profileId, advice) {
     if (advice.status !== "ok" || advice.expedition?.wrapUp || profileId !== activeOwner()) return null;
+    const profile = leveling.profile(profileId);
     return buildLiveDetour({ ...advice, profileId }, {
-      profile: leveling.profile(profileId), liveStatus: liveBridge.status(),
+      profile, liveStatus: liveBridge.status(), cooperative: partyCooperation.read(profile),
       pinnedQuest: stepOptions(profileId).pinnedQuest, trainerPack: insights, travelPack: travelReference,
     });
   }
