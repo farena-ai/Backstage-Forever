@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { identityHash, rememberLiveKey } = require("../src/core/live-bridge.cjs");
-const { buildLiveDetour } = require("../src/core/live-detour.cjs");
+const { buildLiveDetour, sharedQuestStop } = require("../src/core/live-detour.cjs");
 const travelPack = require("../data/forever-travel/pack.json");
 
 const build = "1.60.1.71139";
@@ -72,6 +72,18 @@ test("a known shared hand-in adds a reason without replacing the character's exp
   const proposal = buildLiveDetour(advice, { ...context, cooperative: group });
   assert.match(proposal.why, /Your party is ready for one of these hand-ins/);
   assert.equal(proposal.original.key, advice.nextAction.key);
+});
+
+test("a shared quest can map its verified live stop without changing the pinned expedition", () => {
+  const { advice, context } = fixture();
+  const group = { questId: 3701, ownReady: true, ready: 2, active: 0 };
+  assert.deepEqual(sharedQuestStop(advice, group, context.liveStatus.frame), advice.recommendations[1]);
+  assert.equal(advice.nextAction.questId, 3700);
+  assert.equal(sharedQuestStop(advice, { ...group, ownReady: false }, context.liveStatus.frame), null);
+  assert.equal(sharedQuestStop(advice, group, { ...context.liveStatus.frame, combat: true }), null);
+  assert.equal(sharedQuestStop(advice, group, { ...context.liveStatus.frame, turnedIn: [3701] }), null);
+  advice.recommendations[1].evidence = "likely-quest-giver";
+  assert.equal(sharedQuestStop(advice, group, context.liveStatus.frame), null);
 });
 
 test("invalid live receipts do not offer detours", () => {

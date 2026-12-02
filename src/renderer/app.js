@@ -780,6 +780,28 @@ async function openCurrentDetour(key, id, control) {
   if (WorldMapView.previewDetour(now.detour, id) && page !== "world-map") root.querySelector('[data-nav="world-map"]')?.click();
 }
 
+async function openSharedQuest(expected, id, control) {
+  const advice = await api.levelingAdvice().catch(() => null);
+  if (!control.isConnected || characterSelectionPending() || state?.activeProfileId !== id) return;
+  const frame = companionCueFrame();
+  const step = advice?.cooperative?.stop;
+  if (!frame || frame.combat || frame.dead || CommandCenter.discoveryEnabled(id) ||
+      advice?.profileId !== id || !companionCueMatchesLog(frame, advice.log) ||
+      !step || frame.turnedIn?.includes(step.questId) || step.key !== expected.key || step.where.mapId !== expected.where.mapId ||
+      step.where.x !== expected.where.x || step.where.y !== expected.where.y) {
+    toast("The shared quest has changed. Check Party Guide for the current quest.");
+    return;
+  }
+  const target = {
+    ...step.where, advisorProfile: id, questId: step.questId,
+    kind: step.kind === "turnin" ? "quest-turnin" : "quest-objective", label: step.destination || step.title,
+    goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail].filter(Boolean) },
+  };
+  if (WorldMapView.focus(target, { revealGoal: true }) && page !== "world-map") {
+    root.querySelector('[data-nav="world-map"]')?.click();
+  }
+}
+
 function paintAdventureOutlook() {
   const slot = root.querySelector("[data-adventure-outlook]");
   if (!slot || !window.AdventureOutlook) return;
@@ -797,6 +819,7 @@ function paintAdventureOutlook() {
   WorldMapView.setPlanOutlook?.(view ? id : null, view?.campaign?.supplies);
   AdventureOutlook.paint(slot, view, { esc, surface: page,
     onPreview: detour => void openCurrentDetour(detour.key, id, slot),
+    onPartyMap: (stop, control) => void openSharedQuest(stop, id, control),
     onDismiss(detour) {
       const keys = outlookDismissals.get(context) || new Set();
       outlookDismissals.set(context, new Set([...keys, detour.key].slice(-30)));

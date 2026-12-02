@@ -57,6 +57,15 @@ function currentStop(step, log) {
   return null;
 }
 
+function sharedQuestStop(advice, group, frame) {
+  if (!group || !frame || frame.dead || frame.combat) return null;
+  const log = completeQuestLog(frame, advice.log);
+  if (!log || log.get(group.questId) !== group.ownReady) return null;
+  const step = [advice.nextAction, ...(advice.recommendations || []).slice(0, MAX_QUESTS)]
+    .find(candidate => candidate?.questId === group.questId && currentStop(candidate, log));
+  return step || null;
+}
+
 function nodeMap(node) {
   // A town may share its parent's map without representing where a road can be joined.
   if (!node || !["city", "zone"].includes(node.kind)) return null;
@@ -181,4 +190,4 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trai
   });
 }
 
-module.exports = { buildLiveDetour };
+module.exports = { buildLiveDetour, sharedQuestStop };

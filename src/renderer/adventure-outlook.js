@@ -31,6 +31,7 @@ window.AdventureOutlook = (() => {
     const source = current?.source === "live" ? "Live" : current?.source === "saved" ? "Last saved" : "Forever reference";
     const upcoming = outlook.length ? `<ul>${outlook.map(step => `<li>${esc(step.title)}${step.destination ? ` <small>· ${esc(step.destination)}</small>` : ""}</li>`).join("")}</ul>` : "";
     const party = cooperative ? `<p><strong>${esc(cooperative.title)}</strong> · ${cooperative.ready} ready, ${cooperative.active} still working
+      ${cooperative.stop ? '<button type="button" class="subtle" data-outlook-party-map>Show shared quest on map</button>' : ""}
       <button type="button" class="subtle" data-nav="party">Open Party Guide</button></p>` : "";
     return `<section class="adventure-outlook${detour ? " adventure-outlook-active" : ""}" aria-label="Adventure outlook">
       ${includeCurrent ? `<div class="outlook-current"><small>${source}</small><strong>${esc(current.title)}</strong></div>` : ""}
@@ -44,8 +45,9 @@ window.AdventureOutlook = (() => {
     </section>`;
   }
 
-  function paint(host, view, { esc, surface, onPreview, onDismiss } = {}) {
+  function paint(host, view, { esc, surface, onPreview, onDismiss, onPartyMap } = {}) {
     if (!host) return;
+    host.outlookPartyStop = view?.cooperative?.stop;
     const html = markup(view, esc, { surface });
     if (host.outlookMarkup === html) return;
     const focused = host.contains(document.activeElement);
@@ -61,7 +63,11 @@ window.AdventureOutlook = (() => {
     if (focused && retiring) disclosure?.querySelector("summary")?.focus({ preventScroll: true });
     const preview = host.querySelector("[data-outlook-preview]");
     const dismiss = host.querySelector("[data-outlook-dismiss]");
+    const partyMap = host.querySelector("[data-outlook-party-map]");
     if (preview) preview.onclick = () => onPreview(view.detour);
+    if (partyMap) partyMap.onclick = () => {
+      if (host.outlookPartyStop) onPartyMap(host.outlookPartyStop, partyMap);
+    };
     if (dismiss) dismiss.onclick = () => {
       dismiss.blur();
       onDismiss(view.detour);

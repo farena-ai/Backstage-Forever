@@ -46,7 +46,10 @@ test("an opted-in party opportunity appears in the same quiet outlook", () => {
   const coop = { title: "A shared question", titleKnown: true, ready: 1, active: 2, stage: "catch-up" };
   const selectionWithParty = selection({ ...advice, cooperative: coop }, { profileId: "first", live: true });
   assert.match(markup(selectionWithParty, String, { surface: "now" }), /A shared question.*1 ready.*2 still working/s);
-  const saved = selection({ ...advice, cooperative: coop }, { profileId: "first", live: false });
+  assert.doesNotMatch(markup(selectionWithParty, String, { surface: "now" }), /data-outlook-party-map/);
+  const mapped = { ...advice, cooperative: { ...coop, stop: { ...other, where: { mapId: 1454, x: .5, y: .5 } } } };
+  assert.match(markup(selection(mapped, { profileId: "first", live: true }), String, { surface: "assistant" }), /Show shared quest on map/);
+  const saved = selection(mapped, { profileId: "first", live: false });
   assert.doesNotMatch(markup(saved, String, { surface: "now" }), /A shared question/);
 });
 

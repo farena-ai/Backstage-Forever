@@ -933,7 +933,7 @@ app.whenReady().then(async () => {
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
   const { startExpedition, updateExpedition, repairStop, shortenExpedition } = require("./core/live-expedition.cjs");
-  const { buildLiveDetour } = require("./core/live-detour.cjs");
+  const { buildLiveDetour, sharedQuestStop } = require("./core/live-detour.cjs");
   const { buildCampaign } = require("./core/campaign.cjs");
   const nearbyLoops = new Map(), dismissedNow = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
@@ -1022,10 +1022,12 @@ app.whenReady().then(async () => {
     const advice = adviceWithNextAction(profileId);
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
+    const cooperative = partyCooperation.read(leveling.profile(profileId));
+    const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
     return { ...advice, profileId, log,
       detour: currentDetour(profileId, advice),
       campaign: currentCampaign(profileId),
-      cooperative: partyCooperation.read(leveling.profile(profileId)),
+      cooperative: cooperative && { ...cooperative, stop: partyStop },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
   handle("questLoop", (...args) => {
