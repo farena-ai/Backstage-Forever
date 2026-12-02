@@ -535,7 +535,13 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     });
     await navigate(page, "journey");
     const replay = page.locator("[data-adventure-replay]");
-    await replay.getByRole("heading", { name: "First flight" }).waitFor();
+    await replay.getByRole("heading", { name: "Level 13 recorded" }).waitFor();
+    await replay.getByText("Chapters of your adventure", { exact: true }).click();
+    await replay.locator("[data-replay-chapter]").first().getByText(/3 levels logged/).waitFor();
+    for (const milestone of ["First flight", "Level 14 recorded", "Level 15 recorded"]) {
+      await replay.getByRole("button", { name: "Next", exact: true }).click();
+      await replay.getByRole("heading", { name: milestone }).waitFor();
+    }
     await replay.getByRole("button", { name: "Next", exact: true }).click();
     await replay.getByRole("heading", { name: "The Barrens" }).waitFor();
     assert.equal(await replay.getByRole("img", { name: "Recorded path within this zone" }).count(), 1);
