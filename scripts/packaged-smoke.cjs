@@ -189,6 +189,18 @@ async function sourceFiles(folder, prefix = "src") {
       [],
       "Packaged source, reference data, notices and pinned update key must match reviewed source bytes",
     );
+    const lock = require("../package-lock.json");
+    const criticalDependencies = ["cross-spawn", "yauzl"];
+    const packagedDependencies = await app.evaluate(({ app }, names) => {
+      const fs = process.getBuiltinModule("node:fs");
+      const path = process.getBuiltinModule("node:path");
+      return names.map(name => JSON.parse(fs.readFileSync(path.join(app.getAppPath(), "node_modules", name, "package.json"), "utf8")).version);
+    }, criticalDependencies);
+    assert.deepEqual(
+      packagedDependencies,
+      criticalDependencies.map(name => lock.packages[`node_modules/${name}`].version),
+      "Packaged process and archive dependencies must match the reviewed lockfile",
+    );
     const sdk = await checkSdk(app, appDir);
     const gameRoot = path.join(data, "synthetic-client");
     await fs.mkdir(path.join(gameRoot, "WTF", "Account"), { recursive: true });
