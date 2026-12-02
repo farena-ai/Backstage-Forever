@@ -2,7 +2,7 @@
 (() => {
   const KEY = "bf-living-atlas-v1";
   const MAX_PROFILES = 20, MAX_MAPS = 16, MAX_POINTS = 300;
-  const MAX_TIMELINE_VISITS = 12;
+  const MAX_TIMELINE_VISITS = 12, MAX_LANDMARKS = 24;
   const GAP_MS = 60000, MIN_MOVEMENT = 0.004;
   const validId = id => typeof id === "string" && id.length > 0 && id.length <= 100;
   const validMap = id => Number.isSafeInteger(id) && id > 0;
@@ -11,6 +11,8 @@
   const validPoint = p => Array.isArray(p) && validCoordinate(p[0]) && validCoordinate(p[1]) &&
     validTime(p[2]) && typeof p[3] === "boolean";
   const rounded = n => Math.round(n * 10000) / 10000;
+  const validLandmark = value => validMap(value?.mapId) && validCoordinate(value.x) && validCoordinate(value.y) &&
+    validTime(value.at) && typeof value.label === "string" && value.label.trim() && value.label.length <= 60 && !/[\x00-\x1f\x7f]/.test(value.label);
 
   function create(storage) {
     let profiles = [];
@@ -22,6 +24,7 @@
         .map(row => ({
           id: row.id,
           enabled: row.enabled === true,
+          landmarks: (Array.isArray(row.landmarks) ? row.landmarks : []).slice(-MAX_LANDMARKS).filter(validLandmark),
           maps: row.maps.slice(-MAX_MAPS)
             .filter(map => validMap(map?.id) && Array.isArray(map.points))
             .map(map => ({ id: map.id, points: map.points.slice(-MAX_POINTS).filter(validPoint) })),
@@ -97,7 +100,26 @@
       return timeline.sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_TIMELINE_VISITS);
     }
     const visitTimeline = id => visitSegments(id).map(({ mapId, firstAt, lastAt }) => ({ mapId, firstAt, lastAt }));
-    return { enabled, enable, clear, remove, record, points, visits, visitTimeline, visitSegments, breakTrail: () => { previous = null; } };
+    const landmarks = id => (profile(id)?.landmarks || []).slice().reverse().map(point => ({ ...point }));
+    function saveLandmark(id, mapId, position, label, at = Date.now()) {
+      if (!validId(id)) return false;
+      const point = { mapId, x: position?.x, y: position?.y, label: typeof label === "string" ? label.trim() : null, at };
+      if (!validLandmark(point)) return false;
+      const old = profile(id);
+      if (!old && profiles.length >= MAX_PROFILES) return false;
+      const row = old || { id, maps: [], enabled: false };
+      const records = (row.landmarks || []).filter(record => record.mapId !== mapId || record.at !== at);
+      records.push({ ...point, x: rounded(point.x), y: rounded(point.y) });
+      return save([...profiles.filter(other => other !== old), { ...row, landmarks: records.slice(-MAX_LANDMARKS) }]);
+    }
+    function deleteLandmark(id, mapId, at) {
+      const row = profile(id);
+      if (!row?.landmarks?.some(point => point.mapId === mapId && point.at === at)) return false;
+      return save(profiles.map(other => other === row ? { ...row,
+        landmarks: row.landmarks.filter(point => point.mapId !== mapId || point.at !== at) } : other));
+    }
+    return { enabled, enable, clear, remove, record, points, visits, visitTimeline, visitSegments, landmarks, saveLandmark, deleteLandmark,
+      breakTrail: () => { previous = null; } };
   }
 
   if (typeof module === "object" && module.exports) module.exports = { create };

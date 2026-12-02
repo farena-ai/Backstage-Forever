@@ -19,6 +19,7 @@ function combineSnapshots(snapshots) {
       const gathering = require("./gathering-data.cjs").intersectGatheringProfiles(other.gathering, chosen.gathering);
       if (gathering === undefined) delete combined.gathering;
       else combined.gathering = gathering;
+      if (combined.travel?.timings) combined.travel = require("./personal-flight-timing.cjs").intersectTimings(combined.travel, other.travel);
       records.set(character.id, combined);
     }
   }

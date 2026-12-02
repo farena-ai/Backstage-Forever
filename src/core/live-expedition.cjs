@@ -8,12 +8,14 @@ const DURATIONS = [15, 30, 60];
 const QUEST_EVIDENCE = new Set(["verified-turn-in", "recorded-objective", "game-waypoint"]);
 const STOPS_FOR_DURATION = { 15: 2, 30: 3, 60: 4 };
 const MAX_HISTORY = 40;
+const WRAP_UP_MS = 5 * 60_000;
 const CHOICES = {
   pinned: "Your pinned quest takes priority.",
   "existing-stop": "You’re still on course for this stop.",
   "requested-repair": "You included a repair stop.",
   "same-zone": "This stop is in the zone used for your route.",
   "shared-priority": "This is the highest available stop in your shared plan.",
+  "wrap-up": "Time is short. Your live quest log shows this nearby hand-in is ready.",
 };
 const hasPoint = p => Number.isSafeInteger(p?.mapId) && p.mapId > 0 &&
   [p.x, p.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
@@ -26,6 +28,11 @@ function startExpedition(advice, { minutes, repairs = false }, now = Date.now())
     alreadyCompleted: new Set([...(advice.log?.completed || []), ...(advice.log?.liveCompleted || [])]),
     liveMap: null, nextKey: null, nextChoice: null, tracked: new Map(), confirmedTurnIns: new Set(), completed: [], progress: null,
   };
+}
+function shortenExpedition(session, now = Date.now()) {
+  if (!session || !Number.isSafeInteger(now) || session.endsAt - now <= WRAP_UP_MS) return false;
+  session.endsAt = now + WRAP_UP_MS;
+  return true;
 }
 
 function repairStop(pack, profile, here) {
@@ -55,7 +62,8 @@ function repairStop(pack, profile, here) {
 
 function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, repair = null, confirm = null } = {}) {
   const { character, log } = advice;
-  const result = { minutes: session.minutes, endsAt: session.endsAt, completed: session.completed, stops: [], next: null, progress: session.progress };
+  const wrapUp = session.endsAt - now <= WRAP_UP_MS;
+  const result = { minutes: session.minutes, endsAt: session.endsAt, completed: session.completed, stops: [], next: null, progress: session.progress, wrapUp };
   if (now >= session.endsAt) return { ...result, status: "expired" };
   if (character?.dead) return { ...result, status: "paused" };
   const savedAt = Date.parse(character?.savedAt) || 0;
@@ -85,10 +93,16 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
   }).map(step => step.kind === "training" ? { ...step, manual: true } : step);
   if (session.repairs && repair && !session.completed.some(stop => stop.kind === "repair")) candidates.push(repair);
   const liveMap = here?.mapId || null;
+  const finalHandIn = wrapUp && pinnedQuest == null && character?.live && log?.live &&
+    candidates.filter(step => step.kind === "turnin" && ready.has(step.questId) && step.source === "live" && step.where.mapId === liveMap)
+      .map(step => ({ step, distance: direction(here, step.where)?.distance }))
+      .filter(stop => Number.isFinite(stop.distance) && stop.distance <= .12)
+      .sort((a, b) => a.distance - b.distance)[0]?.step;
   // Same-map distance is useful for grouping, but never represents a walking time or a cross-zone route.
   const choices = [
     ["pinned", candidates.find(step => step.questId === pinnedQuest)],
-    [session.nextChoice === "pinned" ? "existing-stop" : session.nextChoice || "existing-stop", !moved && candidates.find(step => step.key === session.nextKey)],
+    ["wrap-up", finalHandIn],
+    [["pinned", "wrap-up", null].includes(session.nextChoice) ? "existing-stop" : session.nextChoice, !moved && candidates.find(step => step.key === session.nextKey)],
     ["requested-repair", candidates.find(step => step.kind === "repair")],
     ["same-zone", candidates.find(step => step.where.mapId === liveMap)],
     ["shared-priority", candidates[0]],
@@ -96,7 +110,8 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
   const [choice, preferred] = choices.find(([, stop]) => stop) || [];
   const stops = preferred ? [preferred] : [];
   const remaining = candidates.filter(step => step.key !== preferred?.key);
-  while (stops.length && stops.length < STOPS_FOR_DURATION[session.minutes] && remaining.length) {
+  const stopLimit = wrapUp ? 1 : STOPS_FOR_DURATION[session.minutes];
+  while (stops.length && stops.length < stopLimit && remaining.length) {
     const origin = stops.at(-1).where;
     const nearest = remaining.reduce((best, step, index) =>
       (direction(origin, step.where)?.distance ?? Infinity) < (direction(origin, remaining[best].where)?.distance ?? Infinity) ? index : best, 0);
@@ -115,4 +130,4 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
     status: next ? "active" : session.completed.length ? "complete" : "waiting" };
 }
 
-module.exports = { DURATIONS, startExpedition, updateExpedition, repairStop };
+module.exports = { DURATIONS, startExpedition, updateExpedition, repairStop, shortenExpedition };

@@ -29,6 +29,25 @@ local function loot()now=now+.1;event('LOOT_READY',true)end
 local function count()return #snap().records end
 `;
 function lua(body){assert.ok(fs.existsSync(path.resolve('addon/BackstageForever/BackstageForeverGathering.lua')),'Native gathering missing');const r=spawnSync(process.execPath,[require.resolve('./lua-stdin.cjs')],{cwd:path.join(__dirname,'..'),input:prelude+body,encoding:'utf8',timeout:20000});assert.equal(r.status,0,r.stderr);assert.equal(r.stderr,'');return r.stdout;}
+test('explicit GatherMate2 lookup reads nearby historical notes for learned professions without storing or marking them',()=>lua(String.raw`
+    C_SkillInfo={GetNumSkillLines=function()return 1 end,GetSkillLineInfo=function()return {isHeader=false,skillID=186,rank=65,maxRank=75}end}
+    local chats,queries={},0
+    DEFAULT_CHAT_FRAME={AddMessage=function(_,message) chats[#chats+1]=message end}
+    GatherMate2={
+        GetNodesForZone=function(_,zone,kind,all)
+            assert(zone==1411 and kind=='Mining' and all==true);queries=queries+1
+            return pairs({[1]=1,[2]=2,[3]=3,[4]=4})
+        end,
+        DecodeLoc=function(_,id) if id==1 then return .52,.4 elseif id==2 then return .55,.42 elseif id==3 then return .95,.9 else return .52,2 end end,
+        GetNameForNode=function(_,kind,id) assert(kind=='Mining');return ({'Copper Vein','Tin Vein','Far Vein','Invalid Vein'})[id] end
+    }
+    BackstageForeverWay=function()error('partner lookup must not place a waypoint')end
+    BackstageForeverNodesCommand('nodes partner')
+    assert(queries==1 and count()==0 and signals==0)
+    local results=table.concat(chats,'|');assert(results:find('GatherMate2',1,true) and results:find('Copper Vein',1,true) and results:find('Tin Vein',1,true))
+    assert(results:find('presence',1,true) and not results:find('Far Vein',1,true) and not results:find('Invalid Vein',1,true))
+    fighting=true;BackstageForeverNodesCommand('nodes partner');assert(queries==1)
+`));
 test('actual player cast and single GameObject loot record both plausible orders once without OPENED or private identifiers',()=>lua(`for order=1,2 do BackstageForeverGatheringDB=nil;BackstageForeverGatheringSession('PLAYER_LOGIN');sent();if order==1 then success();loot()else loot();success()end;assert(count()==1);loot();assert(count()==1);local r=snap().records[1];assert(r.clientBuild=='1.60.1.70888' and r.entityId==1731 and #r.itemIds==2 and r.itemIds[1]==2770);assert(r.precision=='recorded-standing-point' and r.approximate and r.evidence=='observed-gathering-loot');assert(not r.id:find('PRIVATE',1,true));for k,v in pairs(r)do assert(k~='castGUID' and k~='sourceGUID' and k~='ownerGUID' and k~='quantity');if type(v)=='string' then assert(not v:find('PRIVATE',1,true))end end end;assert(signals==2)`));
 test('collector rejects timing-only, corpse, multi-source, locale, method, material and target mismatches',()=>lua(`local cases={function()source='Creature-0-1-2-3-1731-PRIVATE'end,function()sources={source,1,'GameObject-0-1-2-3-1731-OTHER',1}end,function()source='GameObject-0-1-2-3-999-PRIVATE'end,function()GetLocale=function()return 'deDE'end end,function()items={2320}end,function()source={secret=true}end,function()GetLootSlotLink=function()return {secret=true}end end};for _,bad in ipairs(cases)do local oldSource,oldSources,oldItems,oldLocale,oldLink=source,sources,items,GetLocale,GetLootSlotLink;bad();sent();success();loot();assert(count()==0);source,sources,items,GetLocale,GetLootSlotLink=oldSource,oldSources,oldItems,oldLocale,oldLink end;sent('Copper');success();loot();assert(count()==0);sent('Copper Vein',2368);success(2368);loot();assert(count()==0);sent('',2368);success(2368);loot();assert(count()==0);event('LOOT_OPENED');assert(count()==0)`));
 test('collector retires interruption, competing cast, timeout, combat, map/build/owner, displacement, secret and missing clocks',()=>lua(`local cases={function()event('UNIT_SPELLCAST_INTERRUPTED','player','PRIVATE_CAST',2576)end,function()event('UNIT_SPELLCAST_SENT','player','Other','OTHER_CAST',1)end,function()now=now+11 end,function()fighting=true;event('PLAYER_REGEN_DISABLED');fighting=false end,function()map=1412 end,function()build='70889'end,function()owner='OTHER'end,function()x=.6 end,function()GetTime=nil end,function()time=nil end,function()C_Map.GetPlayerMapPosition=function()return {x={secret=true},y=.4}end end};for _,bad in ipairs(cases)do local a,b,c,d,e,f,g=map,build,owner,x,GetTime,time,C_Map.GetPlayerMapPosition;sent();bad();success();loot();assert(count()==0);map,build,owner,x,GetTime,time,C_Map.GetPlayerMapPosition=a,b,c,d,e,f,g;BackstageForeverGatheringSession('PLAYER_LOGIN')end;sent();success();now=now+3;loot();assert(count()==0)`));

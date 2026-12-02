@@ -2,7 +2,7 @@
 
 window.AdventureReplay = (() => {
   const reduced = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  const categories = { visit: "Recorded visit", quest: "Confirmed turn-in", encounter: "Recorded group encounter victory", first: "Character milestone" };
+  const categories = { visit: "Recorded visit", quest: "Confirmed turn-in", encounter: "Recorded group encounter victory", first: "Character milestone", level: "Recorded level" };
   let playback = null;
 
   function stop() {
@@ -12,7 +12,7 @@ window.AdventureReplay = (() => {
 
   function markup(profile) {
     if (profile?.source?.kind !== "wow-addon") return "";
-    return `<section class="jr-card jr-replay" data-adventure-replay data-faction="${profile.faction === "Alliance" ? "alliance" : profile.faction === "Horde" ? "horde" : "neutral"}"><h2>Adventure replay</h2><p>Replay visits and confirmed milestones from this character’s local journal.</p><div data-replay-stage hidden></div><div data-replay-empty hidden><p>Play with Keep my trail enabled or save recent milestones in WoW to begin the replay.</p><button type="button" data-nav="world-map">Open World Map</button></div><div class="jr-replay-controls" data-replay-controls hidden><button type="button" data-replay-action="previous">Previous</button><button type="button" data-replay-action="play"${reduced() ? " hidden" : ""}>Play</button><button type="button" data-replay-action="next">Next</button><button type="button" data-replay-action="map" hidden>Open saved stop on World Map</button><span data-replay-count aria-live="polite"></span></div></section>`;
+    return `<section class="jr-card jr-replay" data-adventure-replay data-faction="${profile.faction === "Alliance" ? "alliance" : profile.faction === "Horde" ? "horde" : "neutral"}"><h2>Adventure replay</h2><p>Replay visits and confirmed milestones from this character’s local journal.</p><details class="jr-chapters" hidden><summary>Chapters of your adventure</summary><div class="jr-chapter-grid" data-replay-chapters></div></details><div data-replay-stage hidden></div><div data-replay-empty hidden><p>Play with Keep my trail enabled or save recent milestones in WoW to begin the replay.</p><button type="button" data-nav="world-map">Open World Map</button></div><div class="jr-replay-controls" data-replay-controls hidden><button type="button" data-replay-action="previous">Previous</button><button type="button" data-replay-action="play"${reduced() ? " hidden" : ""}>Play</button><button type="button" data-replay-action="next">Next</button><button type="button" data-replay-action="map" hidden>Open saved stop on World Map</button><span data-replay-count aria-live="polite"></span></div></section>`;
   }
 
   function mount(root, profile, owns) {
@@ -27,6 +27,29 @@ window.AdventureReplay = (() => {
     const action = name => card.querySelector(`[data-replay-action="${name}"]`);
     const session = playback = { index: 0, timer: null, playing: false };
     const valid = () => playback === session && card.isConnected && owns();
+    const chapterList = card.querySelector("[data-replay-chapters]");
+    if (chapterList) {
+      const groups = AdventureReplayModel.buildChapters(rows, at => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" }));
+      const buttons = groups.map(chapter => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.replayChapter = String(chapter.first);
+        const image = document.createElement("img");
+        image.src = (chapter.mapId && ZoneArt.url(chapter.mapId)) || "art/heroes/journey.webp";
+        image.alt = "";
+        image.loading = "lazy";
+        const heading = document.createElement("strong");
+        heading.textContent = chapter.date;
+        const summary = document.createElement("small");
+        const counts = [[chapter.visits, "visit", "visits"], [chapter.levels, "level logged", "levels logged"],
+          [chapter.turnIns, "turn-in", "turn-ins"], [chapter.encounters, "encounter", "encounters"]];
+        summary.textContent = counts.filter(([count]) => count).map(([count, one, many]) => `${count} ${count === 1 ? one : many}`).join(" · ") || "Recorded milestones";
+        button.append(image, heading, summary);
+        return button;
+      });
+      chapterList.replaceChildren(...buttons);
+      chapterList.parentElement.hidden = !buttons.length;
+    }
     const display = () => {
       if (!valid()) { if (playback === session) stop(); return; }
       const row = rows[session.index];
@@ -83,6 +106,14 @@ window.AdventureReplay = (() => {
       }, 2200);
     }
     card.addEventListener("click", e => {
+      const chapter = e.target.closest("[data-replay-chapter]");
+      if (chapter && valid()) {
+        session.index = Number(chapter.dataset.replayChapter);
+        session.playing = false;
+        display();
+        schedule();
+        return;
+      }
       const button = e.target.closest("[data-replay-action]");
       if (!button || !valid()) return;
       const selected = button.dataset.replayAction;

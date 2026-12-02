@@ -39,6 +39,12 @@ The app follows you while you play (Windows, with the live link). Without it, th
 
 ## 4. Find your way around the app
 
+**Now** keeps your current recommendation and introduces alternate stops when there is a verified opportunity nearby. **Preview stops on map** shows the order and **Keep my plan** dismisses that suggestion. Open **On the horizon** for upcoming stops and saved profession or roster guidance. Use **Wrap up in 5 minutes** when your session needs to end sooner.
+
+**Game Connection → Addons for Forever** lists compatible partners. Close WoW before using Install or Update. BF downloads supported releases from their publisher and keeps the addon's saved settings. In WoW, you can review a watched quest with **Objectives** in the Compass or type `/bf nodes partner` to see nearby historical GatherMate2 notes if available.
+
+If you already use TomTom, open BF’s in-game **Options → Panels** and enable **Use my other addon’s arrow**. Map and Compass clicks send their destination to TomTom. If it is unavailable, use the coordinates shown by BF. Type `/bf directions off` to use the BF arrow again. For a gathering loop, `/bf loop arrow` sends the current stop to TomTom.
+
 - **Now**: your next step, where to level, your quest log and training. **Mini Now** keeps the next step in a small window beside the game; **Speak steps** reads it aloud.
 - **World Map**: your game's own map art with painted pins; click one for details or an arrow in game. ▶ replays your path this session.
 - **Adventure**: the guided route, every zone with your quest progress, dungeons and raids with their loot, and profession plans.

@@ -281,12 +281,17 @@ end
 local function setArrow(step)
     local stepMap=step and step.mapId or mapNow
     if not step or not stepMap or not step.x or combat() or not settings.arrow then return end
+    if call(BackstageForeverOtherWaypoint,stepMap,step.x,step.y,step.text,true)~=nil then
+        lastArrow=nil
+        return
+    end
     local key=stepMap..':'..floor(step.x*1000)..':'..floor(step.y*1000)
     if key==lastArrow then return end
     local mapApi=plain(C_Map)
     if call(field(mapApi,'CanSetUserWaypointOnMap'),stepMap)~=true then return end
     local point=call(field(plain(UiMapPoint),'CreateFromCoordinates'),stepMap,step.x,step.y)
     if not point or not pcall(field(mapApi,'SetUserWaypoint'),point) then return end
+    call(BackstageForeverRememberNativeWaypoint,point)
     local st=plain(C_SuperTrack)
     if type(field(st,'SetSuperTrackedUserWaypoint'))=='function' then pcall(st.SetSuperTrackedUserWaypoint,true) end
     lastArrow=key

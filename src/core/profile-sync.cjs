@@ -216,6 +216,7 @@ function mergeSnapshot(state, snapshot, { allowActiveSelection = true, onOmitted
       const gathering = require("./gathering-data.cjs").intersectGatheringProfiles(profile.gathering, incoming.gathering);
       if (gathering === undefined) delete profile.gathering;
       else profile.gathering = gathering;
+      if (profile.travel?.timings) profile.travel = require("./personal-flight-timing.cjs").intersectTimings(profile.travel, incoming.travel);
       mergeReputationScan(profile, incoming);
     }
     sources.set(incoming.source.id, profile);

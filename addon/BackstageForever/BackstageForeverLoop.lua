@@ -123,8 +123,10 @@ local function zoneName(mapId)
     return type(names[mapId])=='string' and names[mapId] or ('map '..mapId)
 end
 -- The game's own waypoint and arrow, quietly. Never in combat.
-local function point(loop,index)
+local function point(loop,index,explicit)
     local stop=loop.stops[index]
+    local other=call(BackstageForeverOtherWaypoint,loop.mapId,stop.x,stop.y,stop.name,explicit)
+    if other~=nil then return other end
     local api=plain(C_Map)
     if type(api)~='table' or call(InCombatLockdown)~=false then return false end
     if call(api.CanSetUserWaypointOnMap,loop.mapId)~=true then return false end
@@ -132,6 +134,7 @@ local function point(loop,index)
     local p=type(maker)=='table' and call(maker.CreateFromCoordinates,loop.mapId,stop.x,stop.y)
     if not p or type(api.SetUserWaypoint)~='function' then return false end
     if not pcall(api.SetUserWaypoint,p) then return false end
+    call(BackstageForeverRememberNativeWaypoint,p)
     local track=plain(C_SuperTrack)
     if type(track)=='table' and type(track.SetSuperTrackedUserWaypoint)=='function' then pcall(track.SetSuperTrackedUserWaypoint,true) end
     return true
@@ -145,10 +148,11 @@ local function stop(silent)
     active=nil
     if was and not silent then say(T('Gathering loop stopped. Your last waypoint stays until you clear it.')) end
 end
-local function announce(lap)
+local function announce(lap,explicit)
     local line=BackstageForeverLoopLine(active.loop,active.state.index)
     if lap then say(T('That was the whole loop. It starts again; /bf loop stop ends it.')) end
-    if point(active.loop,active.state.index) then say(line..'. '..T('Follow the arrow.'))
+    if point(active.loop,active.state.index,explicit) then say(line..'. '..T('Follow the arrow.'))
+    elseif call(BackstageForeverOtherDirectionsEnabled)==true then say(line..'. '..T('Type /bf loop arrow to send this stop to TomTom.'))
     else say(line..'. '..T('The game would not place a waypoint here; walk to those coordinates.')) end
 end
 local function tick()
@@ -172,10 +176,14 @@ function BackstageForeverLoopCommand(message)
         return stop(false)
     end
     if call(InCombatLockdown)~=false then return say(T('The gathering loop waits until you leave combat.')) end
+    if arg=='arrow' then
+        if not active then return say(T('No gathering loop is running. Type /bf loop to start it.')) end
+        return announce(false,true)
+    end
     if arg=='next' or arg=='skip' then
         if not active then return say(T('No gathering loop is running. Type /bf loop to start it.')) end
         local _,lap=BackstageForeverLoopAdvance(active.state,active.loop.stops,nil,nil,nil,true)
-        return announce(lap)
+        return announce(lap,true)
     end
     if arg~='' and arg~='start' and arg~='on' then return say(T('Use /bf loop, /bf loop next or /bf loop stop.')) end
     local loop=myLoop()
@@ -189,7 +197,7 @@ function BackstageForeverLoopCommand(message)
     local index=BackstageForeverLoopNearest(loop.stops,x,y,mapSize(mapId)) or 1
     active={loop=loop,state={index=index,count=0,visited=0}}
     say(T('Gathering loop in %s: %d stops. These are past spots, not live nodes. /bf loop next skips a stop, /bf loop stop ends it.'):format(zoneName(loop.mapId),#loop.stops))
-    announce(false)
+    announce(false,true)
     local timer=plain(C_Timer)
     if type(timer)=='table' and type(timer.NewTicker)=='function' then
         local ok,handle=pcall(timer.NewTicker,TICK,function() pcall(tick) end)

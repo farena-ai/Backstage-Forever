@@ -41,3 +41,24 @@
 .guild-run-feedback p:empty { margin: 0; }
 .guild-run-feedback [role="alert"] { font-weight: 700; }
 .guild-run [tabindex="-1"], .guild-run-actions button { scroll-margin-top: 12px; }
+
+.party-cooperation { min-width: 0; }
+.party-cooperation[hidden] { display: none; }
+.party-cooperation-card {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: clamp(10px, 2.5vw, 28px);
+  align-items: center;
+  padding: clamp(12px, 2.4vw, 24px);
+  border-inline-start: 4px solid #687753;
+  background: linear-gradient(105deg, #edf0d7, #f4e9c8 70%, #dcc797);
+  border-radius: inherit;
+}
+.party-cooperation-card > div { min-width: 0; overflow-wrap: anywhere; }
+.party-cooperation-card h2 { margin-block: .3rem .5rem; }
+.party-cooperation-card p { color: #3f3220; margin-block: .4rem; }
+.party-cooperation-note { font-size: .86rem; }
+.party-cooperation-help { padding: .65rem 1rem; }
+.party-cooperation-help summary { cursor: pointer; font-weight: 700; }
+.party-cooperation-help p { margin-block-end: 0; line-height: 1.5; }
+@media(max-width: 710px) { .party-cooperation-card { grid-template-columns: 1fr; } }

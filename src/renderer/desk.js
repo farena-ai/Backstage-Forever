@@ -159,6 +159,26 @@ window.DeskView = (() => {
     return true;
   }
 
+  function reportCompanionAdvice({ question, answer } = {}) {
+    if (sending || typeof question !== "string" || typeof answer !== "string" || !question.trim() || !answer.trim()) return false;
+    if (form.summary || form.details || form.expected) {
+      formNote = { bad: false, text: "Finish your open report before adding a Companion answer." };
+      host.navigate("report");
+      return false;
+    }
+    clearTimeout(previewTimer);
+    previewToken++;
+    preview = null;
+    sentResult = null;
+    formNote = null;
+    caret = null;
+    form = { ...blank(), kind: "data", area: "companion", areaChosen: true, summary: "Check a Companion answer",
+      details: `Question\n${question.trim().slice(0, 750)}\n\nReply excerpt\n${answer.trim().slice(0, 2000)}`,
+      diagnostics: false, scrub: true };
+    host.navigate("report");
+    return true;
+  }
+
   // ---------------------------------------------------------------- Help → My reports
   let inbox = null, inboxError = "", selected = null, conversation = null, conversationError = "", loading = false, replyText = "", replying = false, replyNote = null, confirmDelete = null, deleting = false, checking = false;
   function chip(t) {
@@ -442,6 +462,6 @@ window.DeskView = (() => {
     setInterval(checkNotices, 5 * 60 * 1000);
     window.addEventListener("focus", () => setTimeout(checkNotices, 500));
   }
-  return { init, mounted, reportPage, inboxPage, privacyPage, prefill, reportMissingLocation, caught, reportThis, checkNotices, KINDS, AREAS, FREQUENCIES, STATUS,
+  return { init, mounted, reportPage, inboxPage, privacyPage, prefill, reportMissingLocation, reportCompanionAdvice, caught, reportThis, checkNotices, KINDS, AREAS, FREQUENCIES, STATUS,
     _state: () => ({ form: { ...form }, preview, inbox, selected, conversation, status, unread, sentResult, notice }) };
 })();

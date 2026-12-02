@@ -269,7 +269,10 @@ class GameGuildFeed extends EventEmitter {
   /** Listens to a LiveBridge (subscribeSignals). Returns the unsubscribe function. */
   attach(bridge) {
     if (!bridge || typeof bridge.subscribeSignals !== "function") return () => {};
-    return bridge.subscribeSignals((s) => { this.signal(s.text); });
+    return bridge.subscribeSignals((s) => {
+      // The local Party quest guide owns this bounded signal. It is not guild or board data.
+      if (!s.text.startsWith("J1|")) this.signal(s.text);
+    });
   }
   /**
    * The saved file was read. live: [{ name, realm, faction?, live: <normalizeLiveCapture> }];

@@ -33,6 +33,34 @@ test('personalized next steps stay offline and out of later provider history',as
  assert.doesNotMatch(f.seen[1].prompt,/LOCAL_PIN_CANARY|LOCAL_LOOP_CANARY|You pinned this quest/);
 });
 
+test('detour questions stay local with a model configured and honor disabled character sharing',async()=>{
+ const f=fixture();
+ let reads=0;
+ f.service.advise=()=>{
+   reads++;
+   return {detour:{status:'opportunity',why:'Two nearby goals from the live plan.'}};
+ };
+ assert.match((await f.ask('Is it worth a detour?')).text,/Two nearby goals/);
+ assert.match((await f.ask('Any detours?', {shareProfile:false})).text,/Use my active character/);
+ assert.equal(reads,1);
+ assert.equal(f.seen.length,0);
+ assert.equal(f.memory.draft('Alpha'),null);
+});
+
+test('the current target answer stays offline and pauses when the game withholds it',async()=>{
+ const f=fixture();
+ const {identityHash, rememberLiveKey}=require('../src/core/live-bridge.cjs');
+ const guid='Player-4373-00000088';
+ rememberLiveKey(f.state.profiles[0].source.id,guid);
+ const live={characterHash:identityHash(guid),target:{npcId:774}};
+ f.service.live={status:()=>({enabled:true,signal:'live',frame:live})};
+ assert.match((await f.ask('What am I looking at?')).text,/NPC #774.*identity is not verified/);
+ live.combat=true;
+ assert.match((await f.ask('What is my target?')).text,/wait until combat ends/i);
+ assert.match((await f.ask('What am I looking at?',{shareProfile:false})).text,/Use my active character/);
+ assert.equal(f.seen.length,0);
+});
+
 test('player questions use the selected live quest and walking origin without sending character data',async()=>{
  const f=fixture(),p=f.state.profiles[0];
  const {KnowledgeIndex}=require('../src/core/knowledge.cjs');

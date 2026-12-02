@@ -105,6 +105,7 @@ local PAGES={
         switch('Copy and links in chat','A [+] after chat lines to copy them. Web addresses and coordinates become links you click.',off('BackstageForeverChatSettings','links'),'chat links'),
         switch('Gold seller filter','Hides chat lines that sell gold for real money. /bf chat filtered shows them. Never friends or guild.',off('BackstageForeverChatSettings','filter'),'chat filter'),
         switch('Step aside for other addons','Switches off what another addon already draws, and says so once. /bf addons lists it.',on('BackstageForeverBesideSettings','enabled'),'addons'),
+        switch('Use my other addon’s arrow','Send selected waypoints to TomTom when available. Otherwise BF shows coordinates.',off('BackstageForeverBesideSettings','otherDirections'),'directions'),
     }},
     {title='Sharing',rows={
         switch('Party sync','Shares quest needs with party members who also run Backstage Forever.',on('BackstageForeverPartySettings','enabled'),'party'),
@@ -131,7 +132,7 @@ BackstageForeverOptionsPages=PAGES
 -- beyond your party (screenshots, the quest list, the run panel, bag marks, guild sharing, raid comms,
 -- scout mode, the one-window bags, the chat tools, profiles to the desktop app, guild events and their loot notes,
 -- chat lines said in your name), are off in all three: a player turns those on one by one.
-local PRESET_KEEP={'Marks without colour','Larger window text','Large buttons','Owl button on the minimap','Live link to the desktop app','Step aside for other addons','Guild and party to the app'}
+local PRESET_KEEP={'Marks without colour','Larger window text','Large buttons','Owl button on the minimap','Live link to the desktop app','Step aside for other addons','Use my other addon’s arrow','Guild and party to the app'}
 BackstageForeverOptionsPresetKeep=PRESET_KEEP
 local PRESETS={
     {title='Quiet',about='Fewer interruptions: banners, enemy and rare alerts and detour offers off. Safety warnings stay on.',

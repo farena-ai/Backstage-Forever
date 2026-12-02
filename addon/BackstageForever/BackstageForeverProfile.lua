@@ -94,7 +94,7 @@ local SETTINGS={
     Lfg={global='BackstageForeverLfgSettings',keys={enabled=B,sort=E('age','dungeon'),pos=XY}},
     Guild={global='BackstageForeverGuildSettings',keys={share=B}},
     Shop={global='BackstageForeverShopSettings',keys={enabled=B}},
-    Beside={global='BackstageForeverBesideSettings',keys={enabled=B}},
+    Beside={global='BackstageForeverBesideSettings',keys={enabled=B,otherDirections=B}},
     Perf={global='BackstageForeverPerfSettings',keys={on=B}},
     Raid={global='BackstageForeverRaidSettings',keys={enabled=B}},
     Bag={global='BackstageForeverBagSettings',keys={enabled=B,sort=E('category','bag','name','quality'),pos=M({bag=XY})}},

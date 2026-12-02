@@ -32,9 +32,28 @@
       const at = event.at * 1000, label = FIRSTS[event.key];
       if (label && observed(at)) rows.push({ kind: "first", at, label, point: null });
     }
+    for (const record of profile.journal?.levels || []) {
+      const at = record.at * 1000, level = record.level;
+      if (observed(at) && Number.isInteger(level) && level >= 1 && level <= 60)
+        rows.push({ kind: "level", at, label: `Level ${level} recorded`, point: null });
+    }
     return rows.sort((a, b) => a.at - b.at).slice(-36);
   }
 
-  if (typeof module === "object" && module.exports) module.exports = { buildReplay };
-  else window.AdventureReplayModel = { buildReplay };
+  function buildChapters(timeline, dateKey = at => new Intl.DateTimeFormat("en-CA", { dateStyle: "medium" }).format(at)) {
+    const byDate = new Map();
+    for (const [index, row] of timeline.entries()) {
+      const date = dateKey(row.at);
+      const chapter = byDate.get(date) || { date, first: index, mapId: null, visits: 0, levels: 0, turnIns: 0, encounters: 0 };
+      if (row.kind === "visit") { chapter.visits++; chapter.mapId ??= row.mapId; }
+      if (row.kind === "level") chapter.levels++;
+      if (row.kind === "quest") chapter.turnIns++;
+      if (row.kind === "encounter") chapter.encounters++;
+      byDate.set(date, chapter);
+    }
+    return [...byDate.values()].slice(-6).reverse();
+  }
+
+  if (typeof module === "object" && module.exports) module.exports = { buildReplay, buildChapters };
+  else window.AdventureReplayModel = { buildReplay, buildChapters };
 })();

@@ -936,7 +936,7 @@ local function capture(event,eventId)
         end
     end
     local character={id=guid,name=name,realm=realm,className=class,level=level,location=location,updatedAt=now}
-    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='1.29.14'
+    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='1.30.0'
     character.race=clean((call(UnitRace,'player')));
     -- UnitSex: 2 male, 3 female; 1 (unknown) and anything else is left out.
     local sex=integer(call(UnitSex,'player'),1,3);if sex==2 then character.sex='male' elseif sex==3 then character.sex='female' end
@@ -1130,7 +1130,7 @@ local function capture(event,eventId)
         -- Budget trimming must not mutate the last successfully prepared export.
         for i,c in ipairs(chars) do
             local detached=copy(c);chars[i]=detached
-            for _,key in ipairs({'gathering','ledger','readiness'}) do
+            for _,key in ipairs({'gathering','ledger','readiness','travel'}) do
                 if type(c[key])=='table' then detached[key]=copy(c[key]) end
             end
             if type(c.quests)=='table' then
@@ -1167,6 +1167,10 @@ local function capture(event,eventId)
     for i=#chars,1,-1 do
         if fits() then break end
         discard(chars[i],'extras')
+    end
+    for i=#chars,1,-1 do
+        if fits() then break end
+        discard(chars[i].travel,'timings')
     end
     -- Personal history is the first optional export detail to shed. The private
     -- native store is detached; trimming never deletes retained observations.
@@ -1275,13 +1279,21 @@ function BackstageForeverGuide(message)
     local mapApi=public(C_Map);local info=call(field(mapApi,'GetMapInfo'),map)
     local name=clean(field(info,'name'),100) or ('Map #'..map)
     local coordinates=name..string.format(' %.2f, %.2f',x*100,y*100)
+    local description=(phase=='r' and 'Reference marker (check availability): ' or 'Quest waypoint: ')..coordinates
+    local other=call(BackstageForeverOtherWaypoint,map,x,y,name,true)
+    if other~=nil then
+        guideMessage((other and 'TomTom · ' or 'Other arrow selected. Use the coordinates. ')..description)
+        return
+    end
     local allowed=call(field(mapApi,'CanSetUserWaypointOnMap'),map)
     if allowed~=true or type(field(mapApi,'SetUserWaypoint'))~='function' then guideMessage('Waypoint API unavailable; coordinates: '..coordinates);return end
     local point=call(field(public(UiMapPoint),'CreateFromCoordinates'),map,x,y)
     if not point then guideMessage('Waypoint API unavailable; coordinates: '..coordinates);return end
     local setter=field(mapApi,'SetUserWaypoint')
     local ok=pcall(setter,point)
-    if ok then guideMessage((phase=='r' and 'Reference marker (check availability): ' or 'Quest waypoint: ')..coordinates)
+    if ok then
+        call(BackstageForeverRememberNativeWaypoint,point)
+        guideMessage(description)
     else guideMessage('Waypoint restricted; coordinates: '..coordinates) end
 end
 if type(CreateFrame)=='function' then

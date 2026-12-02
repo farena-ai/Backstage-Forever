@@ -1,0 +1,73 @@
+.partner-addons {
+  padding: 0;
+}
+
+.partner-addons > summary {
+  align-items: center;
+  cursor: pointer;
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  list-style: none;
+  padding: .85rem 1.15rem;
+}
+
+.partner-addons > summary::-webkit-details-marker { display: none; }
+.partner-addons > summary::after { content: "＋"; opacity: .75; }
+.partner-addons[open] > summary::after { content: "−"; }
+.partner-addons > summary strong,
+.partner-addons > summary small { display: block; }
+.partner-addons > summary small { margin-top: .15rem; }
+
+.partner-seal,
+.partner-addon-icon {
+  align-items: center;
+  background: radial-gradient(ellipse at 40% 30%, #26453e, #192721 74%);
+  border: 1px solid #8b8053;
+  border-radius: 45% 45% 37% 37%;
+  color: #f0db97;
+  display: inline-flex;
+  font-size: 1.2rem;
+  height: 2.25rem;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.partner-addons-body { padding: 0 1.15rem 1.1rem; }
+.partner-addons-bar {
+  align-items: center;
+  border-top: 1px solid #a4906044;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  justify-content: space-between;
+  padding: .6rem 0;
+}
+.partner-addons-bar p,
+.partner-addon-summary p,
+.partner-addons [data-partner-status] { margin: 0; }
+.partner-addons-bar .actions { margin: 0; }
+.partner-addons [data-partner-status]:not(:empty) { margin-bottom: .55rem; }
+.partner-addon-list { display: grid; gap: .44rem; }
+.partner-addon-row {
+  align-items: center;
+  background: linear-gradient(110deg, #bda47522, transparent 73%);
+  border: 1px solid #a4906044;
+  border-radius: .25rem;
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: .65rem .75rem;
+}
+.partner-addon-summary h3 { margin: 0 0 .12rem; }
+.partner-addon-summary small { display: block; margin-top: .22rem; }
+.partner-addon-controls { align-self: center; min-width: 8.4rem; }
+.partner-addon-controls .actions { gap: .3rem; margin-top: .22rem; }
+.partner-addon-status { font-weight: 650; }
+.partner-addon-row[data-partner-state="update"] { border-inline-start: .2rem solid #a8782f; }
+.partner-addons[aria-busy="true"] { cursor: progress; }
+
+@media (max-width: 680px) {
+  .partner-addon-row { grid-template-columns: auto minmax(0, 1fr); }
+  .partner-addon-controls { grid-column: 2; }
+}

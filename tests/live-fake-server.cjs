@@ -193,8 +193,10 @@ function fakeLive({ discord = true } = {}) {
           push("guild.expedition", { guildId: g.id, eventId: event.id }, toGuild(g.id));
         }
         const status = event.cancelled ? "cancelled" : Date.parse(event.at) < Date.now() ? "finished" : "open";
+        const rally = g.testRallies?.get(event.id);
         return send(res, 200, { ok: true, status, revision, mine: status === "open" && mine ? { ...mine, ready: g.ready.has(rowKey) } : null,
           ready: status === "open" ? [...g.ready].filter(([key]) => key.startsWith(`${event.id}:`)).map(([, row]) => row) : [],
+          ...(rally ? { rally: status === "open" ? rally.value : null, rallyRevision: status === "open" ? rally.revision : null, arrivals: [], arrived: false } : {}),
           recap: status === "finished" ? g.recaps?.get(event.id) || null : null });
       }
       const ev = /^\/events\/([A-Za-z0-9_-]{1,24})$/.exec(rest);
@@ -308,6 +310,13 @@ function fakeLive({ discord = true } = {}) {
     discordCode(name = "Abel#0420") { const code = `L-${token(6)}`; discordCodes.set(code, name); return code; },
     /** Another member's app or a Discord button. */
     putEvent(guildId, event) { const g = guilds.get(guildId); g.events.set(event.id, event); push("guild.event", { guildId, event }, toGuild(guildId)); },
+    setTestRally(guildId, eventId, value, revision) {
+      const g = guilds.get(guildId);
+      g.testRallies ??= new Map();
+      if (value) g.testRallies.set(eventId, { value, revision });
+      else g.testRallies.delete(eventId);
+      push("guild.expedition", { guildId, eventId }, toGuild(guildId));
+    },
     removeEvent(guildId, id) { const g = guilds.get(guildId); g.events.delete(id); g.signups.delete(id); push("guild.event.gone", { guildId, id }, toGuild(guildId)); },
     putSignup(guildId, eventId, signup) { const g = guilds.get(guildId); if (!g.signups.has(eventId)) g.signups.set(eventId, new Map()); g.signups.get(eventId).set(signup.who.name.toLowerCase(), signup); push("guild.signup", { guildId, eventId, signup }, toGuild(guildId)); },
     putListing(realm, faction, listing, install = "9f2b8c1e-9d4a-4b7e-8f21-0a1b2c3d4e5f") { lfg.set(listing.id, { install, realm, faction, listing, at: Date.now() }); push("lfg", { op: "put", listing }, toBoard(realm, faction)); },

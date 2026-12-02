@@ -2,6 +2,7 @@
 const buildCompat = require("./build-compat.cjs");
 const { createHash } = require("node:crypto");
 const { validateState } = require("./validation.cjs");
+const { buildDungeonCampaign } = require("./dungeon-campaign.cjs");
 
 /** Local, last-saved facts only. Never copy source identity or private journals. */
 function buildCompany(state, { now = Date.now() } = {}) {
@@ -49,6 +50,7 @@ function buildCompany(state, { now = Date.now() } = {}) {
   };
   const journeys = state.journeys.map((j) => ({
     id: j.id, title: j.title, createdAt: j.createdAt,
+    ...(j.dungeon ? { dungeon: j.dungeon } : {}),
     steps: j.steps.map((s) => {
       const p = profiles.get(s.profileId);
       let tracking = s.profileId === null ? "unassigned" : !p ? "orphan" : "manual";
@@ -81,7 +83,7 @@ function buildCompany(state, { now = Date.now() } = {}) {
     text: candidate.quests.ready > 0 ? `${candidate.quests.ready} ready quest(s) in the last saved log.` : `${candidate.goals.pending} unfinished private goal(s).`,
   } : null;
   return {
-    characters, totals, journeys, recommendation,
+    characters, totals, journeys, recommendation, dungeon: buildDungeonCampaign(state, state.activeProfileId, { now }),
     limitations: ["Only collected characters and their last saved observations are shown.", "Unknown quest logs and manual characters are excluded from quest totals.", "Ready quests are not turned in. Suggestions do not select a character or establish routes, dungeon eligibility or equipment upgrades."],
   };
 }

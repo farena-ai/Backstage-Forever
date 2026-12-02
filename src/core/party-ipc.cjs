@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const { atomic } = require("./store.cjs");
 const { buildCompany } = require("./company.cjs");
 const party = require("./party.cjs");
+const { createPartyCooperation } = require("./party-cooperation.cjs");
 /** Read at most the limit plus one byte, including files growing after stat. */
 async function readPartyFile(file) {
   let handle;
@@ -19,7 +20,8 @@ async function readPartyFile(file) {
     return buffer.subarray(0, offset);
   } finally { await handle?.close(); }
 }
-function registerPartyHandlers({ handle, getState, saveState, context, getEpoch = () => 0, isBlocked = () => false, dialog, getWindow, readFile = readPartyFile, writeFile = atomic }) {
+function registerPartyHandlers({ handle, getState, saveState, context, getEpoch = () => 0, isBlocked = () => false, dialog, getWindow, getLive, questTitle, readFile = readPartyFile, writeFile = atomic }) {
+  const cooperation = createPartyCooperation({ getLive, questTitle });
   let dialogEpoch = 0;
   const count = (args, n) => { if (args.length !== n) throw Error("Party plan request is invalid."); };
   const token = () => ({ local: ++dialogEpoch, epoch: getEpoch(), context: context.snapshot() });
@@ -28,7 +30,10 @@ function registerPartyHandlers({ handle, getState, saveState, context, getEpoch 
   handle("partyBrief", (...args) => {
     count(args, 1); const input = args[0];
     if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== 2 || !Object.hasOwn(input, "profileId") || !Object.hasOwn(input, "role")) throw Error("Party plan request is invalid.");
-    return party.buildPartyBrief(getState(), input.profileId, { role: input.role });
+    const state = getState();
+    const brief = party.buildPartyBrief(state, input.profileId, { role: input.role });
+    const profile = state.profiles.find(row => row.id === input.profileId);
+    return { ...brief, cooperative: isBlocked() ? null : cooperation.read(profile) };
   });
   handle("partyPreview", (...args) => { count(args, 1); return party.previewPartyPlan(getState(), args[0]); });
   handle("createPartyJourney", (...args) => { count(args, 1); return saved(party.createPartyJourney(getState(), args[0])); });
@@ -51,5 +56,6 @@ function registerPartyHandlers({ handle, getState, saveState, context, getEpoch 
     if (!current(t)) return null;
     return party.parsePartyPlan(raw);
   });
+  return cooperation;
 }
 module.exports = { registerPartyHandlers, readPartyFile };

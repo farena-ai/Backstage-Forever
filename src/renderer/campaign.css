@@ -1,0 +1,36 @@
+.campaign-card {
+  background: linear-gradient(112deg, #242b24, #1b2220 67%, #121918);
+  border: 1px solid #746444;
+  border-inline-start: 3px solid #bda365;
+  border-radius: 4px;
+  color: #f2e6c7;
+  display: grid;
+  gap: .65rem 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: .85rem 1rem;
+}
+
+.campaign-copy, .campaign-details { min-width: 0; }
+.campaign-card h3 { color: #f0d994; margin: .2rem 0 .3rem; }
+.campaign-card p { color: inherit; line-height: 1.45; margin: 0; }
+.campaign-evidence { color: #d5c69f; font-size: .78rem; }
+.campaign-action { align-self: center; }
+.campaign-details { border-top: 1px solid #62563d; grid-column: 1 / -1; padding-top: .55rem; }
+.campaign-details summary { color: #e8d4a1; cursor: pointer; }
+.campaign-details ul { margin-bottom: 0; padding-inline-start: 1.1rem; }
+.campaign-details li + li { margin-top: .45rem; }
+.campaign-details .campaign-outlook { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); list-style: none; padding: 0; }
+.campaign-outlook li { background: #131b18; border: 1px solid #5b523d; padding: .6rem; }
+.campaign-outlook li + li { margin-top: 0; }
+.campaign-outlook button { margin-top: .45rem; }
+.campaign-materials strong + span { color: #d5c69f; }
+.campaign-compact { font-size: .88rem; }
+.campaign-dungeon { margin-block-end: .55rem; }
+.campaign-dungeon .campaign-action { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: flex-end; max-width: 18rem; }
+.company-dungeon { margin-block: .85rem; }
+.campaign-dungeon-form { margin-block-start: .65rem; }
+.campaign-card :is(button, summary):focus-visible { outline: 2px solid #ffd88a; outline-offset: 3px; }
+
+@media (max-width: 680px) {
+  .campaign-card { grid-template-columns: minmax(0, 1fr); }
+}

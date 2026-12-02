@@ -1,0 +1,37 @@
+.adventure-outlook {
+  margin: .35rem 0 1.15rem;
+  border: 1px solid #98734b;
+  border-radius: .65rem;
+  background: #211a1e;
+  color: #f6e8cc;
+  overflow: hidden;
+}
+.adventure-outlook-active {
+  border-color: var(--faction-accent, #ce9d61);
+  background: radial-gradient(ellipse at 10% 0, var(--faction-deep, #473121), transparent 75%), #211a1e;
+  box-shadow: inset 0 1px #e5b87242;
+}
+.outlook-decision, .outlook-current {
+  display: flex;
+  gap: .55rem 1.25rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: .8rem 1rem;
+}
+.outlook-current { justify-content: flex-start; }
+.outlook-decision h2 { color: #ffe2a5; margin: .15rem 0; font-size: 1.25rem; }
+.outlook-decision p { margin: .2rem 0 0; }
+.outlook-evidence { font-size: .86em; color: #e5cda9; }
+.adventure-outlook small { color: #eec88f; }
+.outlook-actions { display: flex; flex-wrap: wrap; gap: .45rem; flex: 0 0 auto; }
+.adventure-outlook details { padding: .65rem 1rem; border-block-start: 1px solid #b68f5b55; }
+.adventure-outlook details:only-child { border-block-start: 0; }
+.adventure-outlook summary { color: #f7d99d; cursor: pointer; }
+.adventure-outlook ul { margin-block: .65rem .3rem; }
+.wm-detour-stops { padding: .65rem .8rem; border-inline-start: 2px solid #e9b876; }
+.wm-detour-stops p { margin: .25rem 0; }
+.wm-detour-stops ol { padding-inline-start: 1.45rem; margin-block: .35rem .5rem; }
+.companion-report { margin-top: .4rem; font-size: .85em; }
+@media (max-width: 950px) {
+  .outlook-decision { align-items: flex-start; flex-direction: column; }
+}

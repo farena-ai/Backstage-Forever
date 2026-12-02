@@ -6,7 +6,7 @@ const {ConversationSession}=require('./companion-conversation.cjs');
 const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
 const {createCompanionTools}=require('./companion-tools.cjs');
-const {quickAnswer,isNextQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
+const {quickAnswer,isNextQuestion,isDetourQuestion,isTargetQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
 const {isBoardingQuestion}=require('./travel.cjs');
 const {loreAnswer,fieldNoteAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
@@ -102,6 +102,18 @@ class CompanionService {
       const replyContext = () => characterContext(profile, usedLive, input.shareProfile, checkedAt);
       const localEvidence = usesLive => characterContext(profile, usesLive && liveFrame, input.shareProfile, checkedAt);
       const toolsFor = (live, liveStatus) => createCompanionTools({profile,shareProfile:input.shareProfile,knowledgeIndex:options.knowledge||this.knowledge.bundled||null,npcReference:this.npcReference,travelReference:this.travelReference,vendorPack:this.vendorPack,acquisitionPack:this.acquisitionPack,contextOptions:options,live,liveStatus,planner:this.planner});
+      if(isTargetQuestion(input.prompt)){
+        const observed = input.shareProfile && liveFrame && !liveFrame.combat && !liveFrame.dead
+          ? toolsFor(liveFrame).lookup('get_live_state',{}).target : null;
+        let answer = 'Select an NPC in WoW with the Live Link connected, then ask again.';
+        if(!input.shareProfile) answer = 'Turn on Use my active character to look up your live target.';
+        else if(liveFrame?.combat) answer = 'Wait until combat ends so the Live Link can read your target.';
+        else if(Number.isSafeInteger(observed?.npcId)&&observed.npcId>0){
+          answer = observed.name ? `Your live target is NPC #${observed.npcId}. The Forever reference names it **${observed.name}**.`
+            : `Your live target is NPC #${observed.npcId}. Its identity is not verified in the Forever reference.`;
+        }
+        return finishPrivateQuick(answer, 'current-target', prepared.meta, localEvidence(Boolean(liveFrame)));
+      }
       if(!talentFirst && !needsSynthesis.test(input.prompt)){
         const lore=fieldNoteAnswer(input.prompt)||loreAnswer(input.prompt);
         if(lore)return finishQuick(lore,{kind:'none'});
@@ -159,8 +171,13 @@ class CompanionService {
         this.travel?.clear();return {text:verified.answer,kind:'intent',intent:verified.intent,characterContext:savedContext,conversation:prepared.meta};
       }
       const advise=input.shareProfile&&this.advise?()=>this.advise(profileId):null;
-      const finishNext = next => finishPrivateQuick(next.text, next.topic, prepared.meta, localEvidence(next.usedLive));
-      if(advise&&isNextQuestion(input.prompt)){
+      const finishNext = next => ({
+        ...finishPrivateQuick(next.text, next.topic, prepared.meta, localEvidence(next.usedLive)),
+        ...(typeof next.detourKey === 'string' ? { detourKey: next.detourKey } : {}),
+      });
+      const lookingForDetour=isDetourQuestion(input.prompt);
+      if(lookingForDetour&&!advise) return finishPrivateQuick("Turn on Use my active character to compare a detour with your current plan.",'detour',prepared.meta);
+      if(advise&&(lookingForDetour||isNextQuestion(input.prompt))){
         const next=quickAnswer(input.prompt,{advise});
         if(next)return finishNext(next);
       }
