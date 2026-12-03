@@ -4,11 +4,11 @@ window.HowToView = (() => {
   const journalView = { query: "", category: "", selectedId: topics[0].id };
   const setupView = { query: "", category: "setup", selectedId: topics[0].id };
 
-  function page({ setup = false } = {}) {
+  function page({ setup = false, returnLabel = "Back to setup" } = {}) {
     return `<div class="how-to" data-how-to ${setup ? "data-how-to-setup" : ""}>
       ${PageHero.render({ art: "field-guide", compact: true, eyebrow: "Help", title: "How-To",
         subtitle: "Find step-by-step instructions for Backstage Forever.",
-        aside: setup ? '<button type="button" data-command="close-setup-how-to">Back to setup</button>' : "" })}
+        aside: setup ? `<button type="button" data-command="close-setup-how-to">${returnLabel}</button>` : "" })}
       <div class="how-to-layout">
         <section class="how-to-index" aria-label="Find a guide">
           <label for="how-to-search">Search the guide</label>
@@ -48,7 +48,7 @@ window.HowToView = (() => {
         <h2 id="how-to-topic-heading" tabindex="-1">${esc(entry.title)}</h2>
         <ol>${entry.steps.map(step => `<li>${esc(step)}</li>`).join("")}</ol>
         ${entry.note ? `<p class="how-to-note">${esc(entry.note)}</p>` : ""}
-        ${setup || entry.route === "how-to" ? "" : `<button type="button" class="primary" data-nav="${esc(entry.route)}">Open ${esc(label)}</button>`}`;
+        ${setup || entry.route === "how-to" ? "" : `<button type="button" class="primary" data-how-to-destination data-nav="${esc(entry.route)}">Open ${esc(label)}</button>`}`;
     }
 
     function paint() {

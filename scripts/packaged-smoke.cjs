@@ -109,7 +109,7 @@ async function sourceFiles(folder, prefix = "src") {
     await welcome.waitFor({ state: "hidden" });
     await page.getByRole("searchbox", { name: "Search the guide" }).fill("/reload");
     await page.getByRole("heading", { name: "Import your first character", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Back to setup", exact: true }).click();
+    await page.getByRole("button", { name: "Back to tour", exact: true }).click();
     await welcome.waitFor();
     const reference = await page.evaluate(() =>
       window.backstage.knowledgeStatus(),

@@ -164,6 +164,16 @@ test("verified update status includes bounded release highlights as text", async
   await assert.rejects(h.updater.install({ expectedVersion: "0.2.9" }), /ready update changed/);
   assert.equal(h.launches(), 0);
 });
+test("long release highlights end on a sentence or word boundary", async (t) => {
+  const complete = "Search the guide for a feature and open its screen from the numbered instructions.";
+  const ascii = "a".repeat(238);
+  const h = harness(t, { releaseBody: `- ${complete} ${"extraordinary".repeat(20)}\n- ${"instructions ".repeat(30)}\n- ${ascii}😀more` });
+  const { items } = (await h.updater.check()).releaseHighlights;
+  assert.equal(items[0], complete);
+  assert.match(items[1], /(?:^| )instructions…$/);
+  assert.equal(items[2], ascii + "…");
+  assert.ok(items.every(item => item.length <= 240));
+});
 test("hash mismatch never becomes an installer or leaves a partial file", async (t) => {
   const h = harness(t, { corrupt: true });
   assert.equal((await h.updater.check()).phase, "error");

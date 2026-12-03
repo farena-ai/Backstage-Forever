@@ -26,7 +26,7 @@
     ["Leave Follow WoW on to let BF switch to a known character as you play.",
      "Choose a different character in the top picker to pin that view while you play another.",
      "Choose Resume Follow WoW when you want Now, World Map, and Companion to follow your game again."]);
-  topic("setup", "repair-game", "game", "Fix a connection that is stuck waiting", "stuck waiting not working addon missing no data fix connection refresh repair can't read",
+  topic("setup", "repair-game", "game", "Fix a connection that is stuck waiting", "stuck waiting not working addon disabled addon missing no data fix connection refresh repair can't read",
     ["Choose Fix connection in the header, or open Settings → Game connection and review the current status.",
      "If BF prepared the addon while WoW was open, restart the game so it can find the new files. Check AddOns at the character screen.",
      "Enter the world, then log out or voluntarily reload to give BF the first save. Use the repair action if BF reports missing files."],
@@ -70,7 +70,7 @@
     ["Open World Map and select a zone or follow your character’s position.",
      "Search for a place or select a marker. Read its source and use the waypoint action when one is available.",
      "Choose Focus on my plan to reduce unrelated markers. Expand Living Atlas for private landmarks and recorded trail."]);
-  topic("play", "quest", "quest-guide", "Find a quest, its objective, and its receiver", "quest guide npc turn in hand-in missing pin rewards quest chain",
+  topic("play", "quest", "quest-guide", "Find a quest, its objective, and its receiver", "quest guide npc quest giver turn in hand-in missing pin rewards quest chain",
     ["Open Quests and search by title. Check whether the quest is active, ready, or a reference entry.",
      "Open the quest and read its objectives, rewards and chain details where available.",
      "Use the map action if BF has a location. Check whether it is a game point, a reviewed reference, or an approximate area."]);
@@ -101,7 +101,7 @@
      "Leave Use my active character checked if you want BF to use that character’s details. Review the current context and freshness label.",
      "Press Enter to send or Shift+Enter for a new line. Check the sources and any map action in the response."],
     "Local references can answer supported travel, quest and NPC questions without an AI provider.");
-  topic("ai", "providers", "connections", "Connect an AI provider and choose a model", "openai chatgpt anthropic claude grok xai ollama cloud api key oauth model picker subscription",
+  topic("ai", "providers", "connections", "Connect an AI provider and choose a model", "ai openai chatgpt anthropic claude grok xai ollama cloud api key oauth model picker subscription",
     ["Open Settings → AI connection and choose a provider. For local Ollama, start Ollama and install a model using Ollama before selecting it in BF.",
      "For a cloud API, save its key in the provider’s API mode. If BF offers subscription sign-in for that provider, choose it and finish the official sign-in.",
      "Choose an available model. Use Refresh models if the list is empty, then try a short WoW question in Companion."],
@@ -222,7 +222,7 @@
      "On Windows, wait for Ready, then choose Restart and update. Watch the installer window for progress.",
      "If the update cannot download, retry or use Open Releases for the correct platform installer."],
     "Update options depend on your desktop platform. Keep the app open while it downloads a Windows update.");
-  topic("support", "sharing", "privacy", "Review privacy and community sharing", "privacy sharing disable telemetry analytics map upload contributor community diagnostics",
+  topic("support", "sharing", "privacy", "Review privacy and community sharing", "privacy stop sharing disable telemetry analytics map upload contributor community diagnostics",
     ["Open Settings → Privacy & sharing and review each switch for community sharing, install reporting and error reports.",
      "Change the switches you want and read the descriptions of what they control.",
      "Use the community controls in Game connection to review or forget contributions when available."]);
@@ -242,27 +242,33 @@
     ["Open Help → My reports to find reports sent from this installation.",
      "Select the relevant report and review its status or reply.",
      "Keep any report reference handy if you need to follow up from another installation."]);
-  topic("support", "using-help", "how-to", "Find answers in How-To", "how-to help offline manual topic search instructions",
-    ["Open Help → How-To from the top menu or the Help tabs inside BF.",
+  topic("support", "using-help", "how-to", "Find answers in How-To", "how-to help F1 offline manual topic search instructions",
+    ["Open Help → How-To from the top menu, press F1, or use the Help tabs inside BF.",
      "Search for a feature, a command, or the words you see on screen. Pick a topic and read its steps.",
      "Use the screen button below the steps to go straight to the tool."]);
 
-  const stop = new Set(["a", "an", "can", "do", "how", "i", "is", "me", "my", "the", "to", "where"]);
+  const stop = new Set(["a", "an", "can", "could", "do", "how", "i", "is", "me", "my", "please", "should", "the", "to", "where", "would", "you"]);
   const normalize = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
   const index = topics.map(entry => ({
     entry,
-    title: normalize(entry.title),
-    words: normalize(entry.keywords),
-    body: normalize([...entry.steps, entry.note || ""].join(" ")),
+    fields: [entry.title, entry.keywords, [...entry.steps, entry.note || ""].join(" ")].map(value => {
+      const text = normalize(value);
+      return { text: ` ${text} `, tokens: text.split(" ") };
+    }),
   }));
   function findTopics(value = "", category = "") {
     const phrase = normalize(value);
     const tokens = phrase.split(" ").filter(word => word && !stop.has(word));
-    return index.filter(({ entry }) => !category || entry.category === category).map(({ entry, title, words, body }) => {
+    return index.filter(({ entry }) => !category || entry.category === category).map(({ entry, fields }) => {
       if (!tokens.length) return { entry, score: 1 };
-      const weights = tokens.map(token => title.includes(token) ? 6 : words.includes(token) ? 4 : body.includes(token) ? 1 : 0);
-      return { entry, score: weights.every(Boolean) ? weights.reduce((sum, weight) => sum + weight, 0) +
-        (phrase && (title.includes(phrase) || words.includes(phrase)) ? 12 : 0) : 0 };
+      const weights = tokens.map(token => Math.max(...fields.map(({ tokens: terms }, field) => {
+        const weight = [8, 5, 2][field];
+        if (terms.includes(token)) return weight;
+        return token.length >= 3 && terms.some(term => term.startsWith(token)) ? Math.floor(weight / 2) : 0;
+      })));
+      const phraseBonus = fields.slice(0, 2).reduce((bonus, { text }, field) =>
+        bonus + (text.includes(` ${phrase} `) ? [12, 8][field] : 0), 0);
+      return { entry, score: weights.every(Boolean) ? weights.reduce((sum, weight) => sum + weight, phraseBonus) : 0 };
     }).filter(row => row.score).sort((left, right) => right.score - left.score).map(row => row.entry);
   }
   const content = { categories, topics, findTopics };

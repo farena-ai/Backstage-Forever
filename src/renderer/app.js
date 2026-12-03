@@ -1007,7 +1007,8 @@ function characterFields(p = {}) {
 function onboarding() {
   root.innerHTML = `<main class="onboarding"><section class="onboarding-art">${brand()}<div><div class="eyebrow">Your world. Your adventure.</div><h1>A companion for<br>the road ahead.</h1><p>Your next quest, your trainer and your map,<br>right beside the game.</p></div><small>DESIGNED BY FRANK ARENA &amp; JASON BABIUCH</small></section><section class="onboarding-form"><div class="eyebrow">Welcome, adventurer · 01 / 01</div><h2>Every adventure starts somewhere.</h2><p>Start with a character, then connect your game to import saved character snapshots. Your journal stays on this computer.</p><form id="onboard">${characterFields()}<div class="actions"><button class="primary" type="submit">Begin my adventure</button></div></form><div class="callout">◈ &nbsp; No account. No subscription required for the app.<br>Profiles and planning work offline. AI is optional and uses your own provider access.</div><p class="snapshot-hint">${savedHelp}</p><button type="button" class="subtle" data-command="setup-company" ${setupBusy ? "disabled" : ""}>Plan without a character</button><button type="button" class="subtle" data-command="open-setup-how-to">How-To</button><p class="onboarding-footer">Independent companion for World of Warcraft: Forever.<br>Not affiliated with or endorsed by Blizzard Entertainment.</p></section></main>`;
 }
-let setupHowTo = false;
+let howToOverlay = false;
+let restoreHowToFocus = false;
 function render() {
   syncCompanion();
   Support.sync();
@@ -1058,9 +1059,10 @@ function render() {
     ? selected.faction.toLowerCase()
     : "neutral";
   document.body.classList.toggle("setup-mode", setupOpen);
-  if (!setupOpen && state.onboarded) setupHowTo = false;
-  if (setupHowTo) {
-    root.innerHTML = `<main>${HowToView.page({ setup: true })}</main>`;
+  const tourOpen = window.Onboarding?.isOpen();
+  if (!setupOpen && state.onboarded && !tourOpen) howToOverlay = false;
+  if (howToOverlay) {
+    root.innerHTML = `<main>${HowToView.page({ setup: true, returnLabel: tourOpen ? "Back to tour" : "Back to setup" })}</main>`;
     HowToView.mount(root.querySelector("[data-how-to]"), esc);
     root.querySelector(focusedShell || "#how-to-search")?.focus();
     return;
@@ -1172,6 +1174,12 @@ function render() {
   Party.endRender();
     Director.endRender();
     AdventureCoach.endRender();
+    if (restoreHowToFocus && !howToOverlay) {
+      restoreHowToFocus = false;
+      const control = document.querySelector(".bf-onboarding:not(.out) .ob-primary") ||
+        root.querySelector('[data-command="open-setup-how-to"]');
+      control?.focus({ preventScroll: true });
+    }
   }
 }
 function classKey(className) {
@@ -1637,8 +1645,8 @@ api.onInGameExchange?.((x) => {
 // The Guild & Party panel opens Plans → Guild, Plans → Party and its guide the same way.
 api.onOpenPage?.((target) => {
   if (!["now", "assistant", "guild", "party", "guild-guide", "how-to"].includes(target) || !state) return;
-  if (target === "how-to" && (setupOpen || !state.onboarded)) {
-    setupHowTo = true;
+  if (target === "how-to" && (setupOpen || !state.onboarded || window.Onboarding?.isOpen())) {
+    howToOverlay = true;
     render();
     return;
   }
@@ -2124,7 +2132,7 @@ root.addEventListener("click", (event) => {
       page = navigation.page;
       render();
       if (page === "how-to") root.querySelector("#how-to-search")?.focus();
-      if (button.hasAttribute("data-dispatch-destination")) root.querySelector("#main-content")?.focus();
+      if (button.matches("[data-dispatch-destination], [data-how-to-destination]")) root.querySelector("#main-content")?.focus();
       if (page === "quest-guide") {
         const epoch = stateMutationEpoch;
         const id = state.activeProfileId,request=++questStatusRequest,saved=JSON.stringify(profile());
@@ -2341,13 +2349,13 @@ root.addEventListener("click", (event) => {
         toast("Windows could not open the installer. Try again.", true);
         break;
       case "open-setup-how-to":
-        setupHowTo = true;
+        howToOverlay = true;
         render();
         break;
       case "close-setup-how-to":
-        setupHowTo = false;
+        howToOverlay = false;
+        restoreHowToFocus = true;
         render();
-        (document.querySelector(".bf-onboarding .ob-primary") || root.querySelector('[data-command="open-setup-how-to"]'))?.focus();
         break;
       case "dismiss-update":
         dismissedUpdateVersion = updateOffer()?.target ?? null;

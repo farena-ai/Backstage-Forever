@@ -47,5 +47,5 @@ window.Onboarding = (() => {
   const start = () => decision ??= decide();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else void start();
   document.addEventListener("click", (e) => { if (e.target.closest?.("[data-ob-replay]")) open(); });
-  return { open, start, CARDS };
+  return { open, start, CARDS, isOpen: () => Boolean(el?.isConnected) };
 })();

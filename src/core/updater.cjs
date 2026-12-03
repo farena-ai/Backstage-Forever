@@ -106,8 +106,14 @@ function releaseHighlights(version, body) {
   for (const line of body.slice(0, 16000).split(/\r?\n/)) {
     const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
     if (!bullet || /[<>]/.test(bullet[1])) continue;
-    const text = bullet[1].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .replace(/[*`]/g, "").replace(/[\p{C}]/gu, "").trim().slice(0, 240);
+    let text = bullet[1].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[*`]/g, "").replace(/[\p{C}]/gu, "").trim();
+    if (text.length > 240) {
+      const clipped = text.slice(0, 239).replace(/[\uD800-\uDBFF]$/, "");
+      const sentence = clipped.match(/^.*[.!?](?=\s)/)?.[0];
+      const wordEnd = clipped.lastIndexOf(" ");
+      text = sentence?.length >= 60 ? sentence : (wordEnd >= 60 ? clipped.slice(0, wordEnd) : clipped) + "…";
+    }
     if (text && !items.includes(text)) items.push(text);
     if (items.length === 5) break;
   }
