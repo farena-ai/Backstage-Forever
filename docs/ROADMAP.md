@@ -1,6 +1,6 @@
 # Backstage Forever roadmap
 
-The [next release roadmap](ADVENTURE-ROADMAP.md) brings the core tracks and all eight adventure features into one release plan.
+The [adventure roadmap](ADVENTURE-ROADMAP.md) covers the next development milestones, including the shared live plan, player recovery, and coordinated party and guild play.
 
 **Current planning:** The feature plan for what players install the addon for is the [leading-addon roadmap](LEADING-ADDON-ROADMAP.md). For evidence and delivery gates, start with [Field Dispatch and Forever-only Companion](FOREVER-COMPANION-NEXT-ROADMAP.md) and its [expansion backlog](FOREVER-EXPANSION-BACKLOG.md). The existing [All-in-One roadmap](ALL-IN-ONE-ROADMAP.md) carries the broader delivery and live validation gates. The historical suggestion below for open-web lookups through providers is superseded by the current Forever-only evidence rules.
 

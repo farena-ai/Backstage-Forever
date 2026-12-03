@@ -1,6 +1,51 @@
-# Backstage Forever next release roadmap
+# Backstage Forever adventure roadmap
 
-## 1.30.0 candidate
+## One plan that follows play
+
+BF already shares a quest next step across Now, World Map, and Companion. The desktop currently calculates the expedition before attaching its detour, campaign supplies, and optional party context. Extend the existing expedition and next-action path so an agreed deadline, a verified blocker, or an accepted group goal can affect the choice itself. Keep the existing tools as places to examine facts and act on them. [Desktop planning entry point](../src/main.cjs)
+
+### First milestone
+
+Extend an existing expedition so the player can choose **what to finish** and **when to stop**. Let the player start with a pinned quest or an existing dated guild event. Use one verified interruption at first, such as a newly ready turn-in along the route or an officer moving an accepted rally point. Show why the plan changed and give the player a way to keep a pinned objective or accept the new group destination.
+
+1. **Now** shows the next action, a short reason, and the next commitment. The player can reveal upcoming stops or dismiss an optional suggestion.
+2. **World Map** shows the exact verified target for that action and the next relevant stop when available. An approximate area or an unknown entrance is labeled at the point of use.
+3. **Companion** answers what changed, why this stop comes next, and what to do if the plan stalls. Use the same recorded decision and evidence. Provide the map or quest action directly when supported.
+4. **Party and Guild** keep the shared objective, rally, and voluntary readiness. Each player gets a personal route and preparation steps from their own observations. Group members can preview and accept a changed commitment from the plan.
+
+A player has a guild run soon and wants to finish a quest before meeting the group. A verified hand-in near the route earns a suggestion. A newly shared rally point can revise the trip once accepted. Now explains the change, World Map updates its relevant markers, and Companion explains the same sequence. The group sees the agreed destination and voluntary readiness while the player's journal, bags, and position stay local.
+
+### How decisions stay current
+
+- Reuse the quest advisor, expedition, campaign, and party services. A linked checklist can display their existing results together. A shared decision lets those results change the next action on every screen. Start with the shared decision in the desktop main process. Extend the existing group services when two-client acceptance shows how players use shared plans.
+- Publish the selected character, plan revision, next action, reason, and evidence timestamps together. Match each fact to its character, source, and applicable build. A fresh position can coexist with a dated quest log or bag record.
+- Replan when a material observation changes an eligible stop, a time constraint, or an accepted group goal. Preserve explicit pins, snoozes, and dismissals. Use a new revision for a meaningful change and retire stale map actions. Brief capture interruptions fall back to saved evidence and carry its date into the explanation.
+- Model time as a range when reviewed routes or applicable observations support it. Show unknown travel time otherwise. Use explicit player actions for waypoints, group participation, and game commands.
+- Begin with the current anonymous Party Guide summaries and officer-approved rallies. Show uncertainty for unshared readiness. Require explicit consent and an expiry for any later per-member readiness or shared plan data. Keep characters' exact positions, inventories, and private notes local by default. Clear group guidance on revocation, unlinking, expiry, or character changes.
+
+### Roadmap additions
+
+| Priority | Player feature | What changes the plan |
+| --- | --- | --- |
+| 1 | **Get me unstuck** | When guidance stalls, check supported quest prerequisites, eligible receivers, map floors, entrances, and freshness. Offer one verified recovery action or a nearby alternative. Include a setup check that explains whether BF is waiting for addon activation, a first save, or the live link. |
+| 2 | **Finish a goal before I log off** | Replan the expedition around a useful result, such as an on-route hand-in or gathering an exact recipe shortfall. Use travel evidence, eligibility, and the player's cutoff to decide what to keep or drop. Start with one personal goal and one time constraint. |
+| 3 | **Get ready for my next dungeon or raid** | Use the chosen run, date, character, role, documented access requirements, wishlist, and dated supplies. Show the first verified preparation blocker and hand it into an expedition. A later milestone can plan supply stops and offer an explicitly shared checklist. |
+| 4 | **Catch up after a patch or a break** | Expand the existing patch-impact notices for pinned goals, routes and accepted group plans. Add independently published, signed reference packs with applicable-build checks, a preview of affected guidance, and a safe fallback to an older valid pack. |
+| 5 | **Find something worth doing together** | Propose a shared objective that fits the party, surface known prerequisite gaps, and suggest a verified meeting point. Keep individual next steps local and share only the mission, accepted rally, and readiness players opt to reveal. |
+
+Ship the first milestone with the recovery and session-goal slice. Next, connect dungeon preparation and opt-in guild-night changes to that same plan. Expand shared missions and signed data coverage after the flow works with two players. Later additions can use the same plan for gathering and crafting, alt catch-up, achievement goals, and player-authored guild routes. Carry advanced controls in the existing tools and keep the default Now view to one next action and one optional suggestion.
+
+- **Meet up after different starts.** Let players join a shared objective at their own quest stage. Offer individual catch-up steps and identify the first verified stop they can do together.
+- **Prepare on your own time.** Let a guildmate volunteer for a supplies task and share its completion. The craft or stock check runs locally, and every member can still review their own preparation.
+- **Bring an alt or return tomorrow.** Keep an accepted group's plan available through the event. Recheck access and readiness on the newly selected character and suggest a personal route from the latest evidence.
+
+### Acceptance for the connected experience
+
+- One player changes zone, finishes a quest, temporarily loses the live link, reconnects, and changes character. Now, World Map, and Companion agree on the active plan revision, target, freshness, and reason. A stale map action retires cleanly. Keep a pinned objective and a typed Companion draft through ordinary live updates.
+- Two independently installed players opt in, accept a rally, see it move, and replan without mixing their character state. Verify delayed messages, one missing or unknown prerequisite, a player declining, expiry, revocation, and an offline player rejoining. A missing report stays unknown.
+- Exercise a short leveling session, a profession errand, and a dungeon deadline using the same plan path. In trials, observe whether a player reaches the next verified action without help, understands why it changed, and can resume after a disruption. Record native WoW results separately from Windows fixtures.
+
+## 1.30.0 foundation
 
 | Area | Player workflow |
 | --- | --- |
