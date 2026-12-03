@@ -529,6 +529,7 @@ window.LiveGuild = (() => {
         <h4>A guild event (members whose rank allows it)</h4>${rows(W.FIELDS.guildEvent)}
         <h4>A party board listing</h4>${rows(W.FIELDS.board)}
         <h4>Reading the party board</h4>${rows(W.FIELDS.boardRead)}
+        <h4>Community quest meetups</h4><p>${esc(W.GUILD.meetups)}</p>${rows(W.FIELDS.meetups)}
         <h4>The live connection</h4>${rows(W.FIELDS.live)}
         <h4>How to leave and delete</h4><ul>${W.GUILD.leave.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
         <p class="desk-muted">${esc(W.GUILD.never)} ${esc(W.GUILD.planner)}</p></details></div>`;

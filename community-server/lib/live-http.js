@@ -12,6 +12,7 @@ const crypto = require("node:crypto");
 const V = require("./validate-live");
 const G = require("./guilds");
 const D = require("./discord");
+const solo = require("./solo-notices");
 const { topic } = require("./hub");
 const { RateLimiter } = require("./ratelimit");
 const { esc } = require("./admin/html");
@@ -32,6 +33,8 @@ function createLiveHttp({ live, store, config, now, http }) {
     member: new RateLimiter(L.guildCallsPerMember),
     lfgWrite: new RateLimiter(L.lfgWritePerInstall),
     lfgRead: new RateLimiter(L.lfgReadPerIp),
+    soloRead: new RateLimiter(L.lfgReadPerIp),
+    soloWrite: new RateLimiter(L.lfgWritePerInstall),
     discordStart: new RateLimiter(L.discordStartPerGuild),
     discordTest: new RateLimiter(L.discordTestPerGuild),
     interactions: new RateLimiter(L.discordInteractionsGlobal),
@@ -342,7 +345,26 @@ function createLiveHttp({ live, store, config, now, http }) {
       },
     }],
 
-    // -------------------------------------------------------- party board
+    // -------------------------------------------------------- solo meetups and party board
+    [/^\/v1\/solo-notices$/, "/v1/solo-notices", {
+      POST: async (req, res) => {
+        limit(limiters.soloRead, clientKey(req));
+        const v = solo.parse(await readJson(req, LIMITS.small));
+        const install = installHash(v.installId);
+        const at = now();
+        if (v.action === "browse") return send(res, 200, { ok: true, ...store.soloNotices.browse(install, v, at) });
+        limit(limiters.soloWrite, install);
+        if (v.action === "publish") {
+          const view = store.soloNotices.publish(install, v, at, config.maxListings);
+          if (!view) throw new HttpError(503, "busy", { retryAfterSec: 600 });
+          return send(res, 201, { ok: true, ...view });
+        }
+        const changed = store.soloNotices.change(install, v, at, config.maxReports);
+        if (changed === "full") throw new HttpError(409, "full");
+        if (!changed) throw notFound();
+        return send(res, 200, { ok: true, ...store.soloNotices.browse(install, v, at) });
+      },
+    }],
     [/^\/v1\/lfg$/, "/v1/lfg", {
       GET: (req, res, url) => {
         const q = V.validateLfgQuery(url.searchParams);

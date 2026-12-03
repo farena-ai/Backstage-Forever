@@ -100,9 +100,17 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.screenshot({ path: path.join(capture, "now-arrival.png") });
     await page.locator(".bf-arrive").click(); await page.locator(".bf-arrive").waitFor({ state: "detached" });
     await page.screenshot({ path: path.join(capture, "now.png") });
+    const watch = page.locator("[data-field-watch-panel]");
+    await watch.locator("summary").click();
+    await watch.getByRole("button", { name: "Tell me when I reach level 16", exact: true }).click();
+    await watch.getByText("Watching for class training at level 16.").waitFor();
+    assert.equal(await watch.getByText("Level 16 class training", { exact: true }).count(), 0);
     // Live frame in another zone: Now refreshes from it.
     await app.evaluate(() => { const b = liveFixture.bridge; b.enabled = true; b.frame = { version: 2, seq: 1, combat: false, characterHash: fixtureCharacterHash, mounted: false, position: { mapId: 1413, x: 0.51, y: 0.30, facing: 1 }, level: 16, receivedAt: Date.now() }; b.signal = "live"; b.emit(); });
     await page.locator("[data-now-live]").getByText(/Level 16/).waitFor({ timeout: 15000 });
+    await watch.getByText("Level 16 class training", { exact: true }).waitFor({ timeout: 15000 });
+    await watch.getByRole("button", { name: "Stop watching", exact: true }).click();
+    await watch.getByText("Level 16 class training", { exact: true }).waitFor({ state: "detached" });
     // First-run checklist and this session's card.
     assert.match(await page.locator(".now-setup h2").innerText(), /Get set up/);
     // One click sets up what the app can do itself (stubbed here: never touch a real game folder in tests).
@@ -385,7 +393,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 13, questLog: [{ id: 845, complete: true }, { id: 844, complete: false }] });
     await navigate(page, "assistant");
     await page.waitForFunction(() => companionCueHistory?.active.has(844));
-    const cue = page.locator("[data-companion-cue-body]");
+    const cue = page.locator("[data-live-opportunity]");
     assert.equal(await cue.isVisible(), false, "Opening a ready log establishes a quiet baseline");
     const draft = page.locator('#chat-form [name="prompt"]');
     await draft.fill("My question in progress");
@@ -396,30 +404,70 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.waitForFunction(() => LiveLink.status().frame?.seq === 14 && !LiveLink.status().questPreview);
     assert.equal(await cue.isVisible(), false, "A partial live log is never announced");
     await frame({ seq: 15, questLog: ready, questLogHash: readyHash });
-    await cue.getByText(/is ready to turn in/).waitFor();
+    await cue.getByText(/Hand in.*Plainstrider Menace/).waitFor();
+    assert.equal(await page.locator("[data-companion-cue-body]").isVisible(), false, "A verified opportunity replaces the duplicate cue");
+    const cueReceipts = await page.evaluate(async () => [(await backstage.levelingAdvice()).opportunity, (await backstage.questLoop()).opportunity]);
+    assert.deepEqual(cueReceipts[0], cueReceipts[1]);
+    assert.equal(cueReceipts[0].step.questId, 844);
+    await cue.screenshot({ path: path.join(capture, "live-opportunity.png") });
     assert.deepEqual(await draft.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, document.activeElement === el]),
       ["My question in progress", 3, 8, true]);
-    await cue.getByRole("button", { name: "Show hand-in on map" }).click();
+    await cue.getByRole("button", { name: "Show on map" }).click();
     await page.waitForFunction(() => {
-      const pin = WorldMapView._state().focused?.pin;
-      return pin?.questId === 844 && pin.advisorPin === true;
+      const target = WorldMapView._state().focused;
+      return target?.pin.questId === 844 && Boolean(target.opportunityId);
     });
-    await cue.getByText(/is ready to turn in/).waitFor();
+    const mapPin = page.locator("[data-wm-card] [data-objective-change]");
+    assert.deepEqual(JSON.parse(await mapPin.getAttribute("data-objective-change")).target,
+      { kind: "quest", questId: 844, title: "Plainstrider Menace" });
+    await cue.getByText(/Hand in.*Plainstrider Menace/).waitFor();
     await navigate(page, "now");
-    await cue.getByText(/is ready to turn in/).waitFor();
+    await cue.getByText(/Hand in.*Plainstrider Menace/).waitFor();
     await navigate(page, "assistant");
-    await cue.getByText(/is ready to turn in/).waitFor();
+    await cue.getByText(/Hand in.*Plainstrider Menace/).waitFor();
     assert.equal(await page.locator("[data-companion-live-cue] [role=status]").textContent(), "", "Switching pages does not announce the same quest again");
     await frame({ seq: 16, combat: true });
     await cue.waitFor({ state: "hidden" });
-    await frame({ seq: 17, questLog: [{ id: 844, complete: false }, { id: 845, complete: false }] });
+    const pinnedQuest = { id: 5728, complete: false };
+    await frame({ seq: 17, questLog: [{ id: 844, complete: false }, { id: 845, complete: false }, pinnedQuest] });
     await page.waitForFunction(() => companionCueHistory?.active.has(845));
-    await frame({ seq: 18, questLog: [{ id: 844, complete: false }, ready[1]] });
-    await cue.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await page.evaluate(async build => {
+      state = await backstage.changeObjective({
+        profileId: "Alpha", expectedId: null, sourceId: "synthetic-alpha", build,
+        target: { kind: "quest", questId: 5728, title: "Hidden Enemies" },
+      });
+    }, profile.clientBuild);
     await navigate(page, "now");
-    await frame({ seq: 18, questLog: [{ id: 844, complete: false }, ready[1]] });
-    await page.waitForFunction(() => companionCueHistory?.active.has(844));
+    await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
+    const prior = await page.evaluate(() => backstage.questLoop());
+    assert.equal(prior.nextAction.questId, pinnedQuest.id);
+    assert.equal(prior.expedition, null);
+
+    await frame({ seq: 18, questLog: [{ id: 844, complete: false }, ready[1], pinnedQuest] });
+    const take = cue.getByRole("button", { name: "Take this stop", exact: true });
+    await take.waitFor();
+    const offered = await page.evaluate(() => backstage.questLoop());
+    assert.equal(offered.opportunity.step.questId, ready[1].id);
+    assert.equal(offered.opportunity.canAdd, true);
+    await take.click();
+    const goBack = page.getByRole("button", { name: "Return to previous route", exact: true });
+    await goBack.waitFor();
+    const accepted = await page.evaluate(async () => ({ now: await backstage.levelingAdvice(), map: await backstage.questLoop() }));
+    assert.equal(accepted.now.nextAction.choice, "accepted-detour");
+    assert.equal(accepted.now.nextAction.key, offered.opportunity.step.key);
+    assert.deepEqual(accepted.now.nextAction, accepted.map.expedition.next);
+    assert.equal(await page.evaluate(() => state.objectives[0].questId), pinnedQuest.id);
     assert.equal(await cue.isVisible(), false);
+
+    await goBack.click();
+    await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
+    const returned = await page.evaluate(() => backstage.questLoop());
+    assert.equal(returned.nextAction.key, prior.nextAction.key);
+    assert.equal(returned.expedition, null, "undo retires the temporary expedition and restores the original route");
+    assert.equal(await page.evaluate(id => backstage.adventureOpportunity(id, "add"), offered.opportunity.id), false);
+    await page.getByRole("button", { name: "Clear objective", exact: true }).click();
+    await page.waitForFunction(async () => !(await backstage.questLoop()).expedition && state.objectives.length === 0);
+
     await navigate(page, "assistant");
     await draft.fill("");
     await navigate(page, "now");
@@ -468,6 +516,14 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await expeditionCard.getByRole("button", { name: "Show next stop" }).click();
     const mapStop = page.locator(".wm-guide").filter({ hasText: "Expedition next stop" });
     await mapStop.getByText(expeditionStart.next.title, { exact: true }).waitFor();
+    const future = expeditionStart.stops[1];
+    await mapFocus.click();
+    const futureStop = page.locator("[data-wm-expedition-stop]").filter({ hasText: future.title });
+    await futureStop.click();
+    await page.waitForFunction((questId) => WorldMapView._state().focused?.pin.questId === questId, future.questId);
+    await mapStop.getByRole("button", { name: "Show next step on map" }).click();
+    await page.waitForFunction((questId) => WorldMapView._state().focused?.pin.questId === questId, expeditionStart.next.questId);
+    await mapFocus.click();
     const stillReady = ready.filter(q => q.id !== expeditionStart.next.questId);
     await frame({ seq: 20, questLog: stillReady, turnedIn: [expeditionStart.next.questId] });
     await page.waitForFunction(async (id) => (await backstage.questLoop()).nextAction?.questId === id, stillReady[0].id);

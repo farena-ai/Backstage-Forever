@@ -946,3 +946,24 @@ install id is needed to read (600 per network address per hour).
 - **Leaving** removes the member row and that member's own sign-ups. An event that member created
   stays until it expires (its creator name is part of the event the guild planned).
 - Title and note limits count characters; the addon counts bytes and cuts on its side.
+
+### Solo quest meetups
+
+`POST /v1/solo-notices` needs `schema: 1`, `installId`, `action`, `realm`, `faction`, and a supported outdoor `mapId`.
+The app uses this only when a player takes an explicit action on the meetup board. Browsing shares no character name.
+
+| Action | Additional fields | Effect |
+| --- | --- | --- |
+| `browse` | None | Lists up to 30 open notices for that zone, realm, and faction, plus the install's own notice if it has one. |
+| `publish` | `questId`, `contact`, `consent: true` | Shares one character name for manual in-game contact. Replaces the install's earlier notice and expires in 20 minutes. The server checks that the quest/zone/faction pairing is in the public Forever reference. Contact names are reported by the app. |
+| `remove` | `id` | Removes the install's own notice. |
+| `block` | `id` | Hides future notices between the requester and the notice author. |
+| `report` | `id`, `reason` | Hides the notice for the reporter and queues a report for the moderator. Allowed reasons are `spam`, `harassment`, and `wrong-objective`. |
+
+Responses contain `ok`, `mine`, and `notices`; each notice carries its opaque ID, public quest title and ID,
+zone map ID, contact, realm, and expiry in milliseconds. The server stores only salted install hashes.
+Requests contain no coordinates, chat, journal, or profile ID. Dismissals stay on the desktop.
+The moderator inbox retains reports for at most 14 days. **Forget me** removes the install's
+notice and any associated blocks and reports. Reference titles and observed locations come
+from Efficient Games, CC BY 4.0, through the repo's Forever pack. Rebuild the coarse server
+catalog from the repository root with `node scripts/build-solo-notice-catalog.cjs`.

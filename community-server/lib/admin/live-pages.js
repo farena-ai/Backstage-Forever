@@ -15,6 +15,7 @@ const FLASH = Object.freeze({
   gmember: "That member was removed from the guild.",
   lremoved: "The listing was removed.",
   lblocked: "The listing was removed and that install is blocked.",
+  soloreviewed: "The meetup report was reviewed.",
 });
 const DISCORD_CHIP = { none: ["not connected", ""], pending: ["being connected", "st-looking"], connected: ["connected", "st-fixed"], problem: ["problem", "sev-high"] };
 const FACTION = { horde: "Horde", alliance: "Alliance" };
@@ -153,6 +154,7 @@ ${g.discord_guild || g.discord_state === "pending" ? `<form method="post" action
 
   function partyList(ctx) {
     const rows = guilds.adminListings(now());
+    const reports = store.soloNotices.adminReports(now());
     const roles = (r) => (r.roles ? r.roles.split(",").map(x => ROLE_NAME[x] || x).join(", ") : "–");
     const needText = (r) => { if (!r.need) return "–"; let n; try { n = JSON.parse(r.need); } catch { return "–"; } return `${n.tank} tank, ${n.healer} healer, ${n.damage} damage`; };
     ctx.html({
@@ -164,7 +166,14 @@ ${rows.length ? `<div class="card flush"><div class="scroll"><table class="grid-
 ${rows.map(r => `<tr><th scope="row" class="nowrap" dir="auto">${text(r.name)}</th><td class="nowrap" dir="auto">${text(r.realm)}</td><td>${esc(FACTION[r.faction] || r.faction)}</td><td class="nowrap">${esc(r.kind === "lfm" ? "Looking for more" : "Looking for group")}</td><td class="n">${num(r.level)}</td><td class="nowrap">${text(r.class || "–")}</td><td class="nowrap">${esc(roles(r))}</td><td class="nowrap">${text(r.place)}</td><td class="nowrap">${esc(needText(r))}</td><td class="nowrap" dir="auto">${r.note ? text(r.note) : '<span class="dim">–</span>'}</td><td class="nowrap">${when(r.at)}</td><td><code>${esc(label(r.install))}</code></td>
 <td class="nowrap"><form method="post" action="/admin/party/${esc(r.id)}/remove" class="inline-form">${csrfInput(ctx.session)}<button class="btn quiet" type="submit">Remove</button></form>
 <form method="post" action="/admin/party/${esc(r.id)}/block" class="inline-form">${csrfInput(ctx.session)}<button class="btn danger quiet" type="submit" data-confirm="Remove this listing and refuse everything this install sends from now on?">Block install</button></form></td></tr>`).join("")}
-</tbody></table></div></div>` : '<p class="card empty">Nobody is looking for a party right now.</p>'}`,
+</tbody></table></div></div>` : '<p class="card empty">Nobody is looking for a party right now.</p>'}
+<section class="card"><h2>Quest meetup reports</h2>
+${reports.length ? `<ul>${reports.map(r => `<li><strong>${text(r.title)}</strong> · ${text(r.place)} · ${text(r.reason)} · ${num(r.reports)} report(s) · <code>${esc(label(r.author))}</code>
+<form method="post" action="/admin/party/meetup/${esc(r.notice)}" class="inline-form">${csrfInput(ctx.session)}
+<button class="btn quiet" name="action" value="dismiss" type="submit">Dismiss report</button>
+<button class="btn quiet" name="action" value="remove" type="submit">Remove notice</button>
+<button class="btn danger quiet" name="action" value="block" type="submit" data-confirm="Block this install from Backstage Live?">Block install</button></form></li>`).join("")}</ul>` : '<p class="dim">No quest meetup reports to review.</p>'}
+</section>`,
     });
   }
 
@@ -184,6 +193,20 @@ ${rows.map(r => `<tr><th scope="row" class="nowrap" dir="auto">${text(r.name)}</
     ctx.redirect("/admin/party?done=lblocked");
   }
 
+  function meetupModerate(ctx, id) {
+    const action = ctx.form.get("action");
+    need(["dismiss", "remove", "block"].includes(action), "Choose a report action.");
+    const result = store.tx(() => store.soloNotices.moderate(id, action, now(), store));
+    if (!result) throw new Refuse(404, "There is no open report for that notice.");
+    if (action === "block") {
+      const listing = guilds.get("SELECT id FROM lfg WHERE install = ?", result.author);
+      if (listing) live.adminRemoveListing(listing.id);
+      live.hub.dropInstall(result.author);
+    }
+    desk.audit(ctx.session.admin, `solo_notice_${action}`, `notice ${id}`, "", now());
+    ctx.redirect("/admin/party?done=soloreviewed");
+  }
+
   const ROUTES = [
     ["GET", /^\/admin\/guilds\/?$/, "/admin/guilds", guildList],
     ["GET", new RegExp(`^/admin/guilds/${GUILD_ROUTE}$`), "/admin/guilds/:id", guildView],
@@ -194,6 +217,7 @@ ${rows.map(r => `<tr><th scope="row" class="nowrap" dir="auto">${text(r.name)}</
     ["GET", /^\/admin\/party\/?$/, "/admin/party", partyList],
     ["POST", /^\/admin\/party\/([A-Za-z0-9_-]{16})\/remove$/, "/admin/party/:id/remove", partyRemove],
     ["POST", /^\/admin\/party\/([A-Za-z0-9_-]{16})\/block$/, "/admin/party/:id/block", partyBlock],
+    ["POST", /^\/admin\/party\/meetup\/([0-9a-f]{24})$/, "/admin/party/meetup/:id", meetupModerate],
   ];
   return { ROUTES };
 }

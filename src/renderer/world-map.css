@@ -218,7 +218,10 @@
 .world-map-page .wm-quest-loop button::before, .world-map-page .wm-quest-loop button::after { display: none; }
 .world-map-page .wm-quest-loop button:focus-visible { outline: 2px solid #774318; outline-offset: 1px; }
 .world-map-page .wm-quest-loop [data-wm-quest-stop] { display: flex; align-items: start; gap: 8px; width: 100%; }
-.world-map-page .wm-quest-loop [data-wm-quest-stop]:hover, .world-map-page .wm-quest-loop [aria-current="step"] { background: #fff2ce; border-color: #b1894f; }
+.world-map-page .wm-quest-loop [data-wm-expedition-stop] { display: flex; align-items: start; gap: 8px; width: 100%; }
+.world-map-page .wm-quest-loop [data-wm-quest-stop]:hover, .world-map-page .wm-quest-loop [data-wm-expedition-stop]:hover, .world-map-page .wm-quest-loop [aria-current="step"] { background: #fff2ce; border-color: #b1894f; }
+.wm-expedition-stops { margin-block-start: .65rem; padding-block-start: .6rem; border-block-start: 1px solid #b1894f; }
+.wm-expedition-stops summary { font-weight: 700; cursor: pointer; }
 .wm-quest-loop button[data-wm-act] { text-decoration: underline; text-underline-offset: 2px; font-size: 11px; }
 .wm-quest-loop strong { display: block; font-size: 12px; }
 .wm-quest-loop small { display: block; color: #68462e; font-size: 11px; }

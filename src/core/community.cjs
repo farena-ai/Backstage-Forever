@@ -325,6 +325,7 @@ function friendly(code) {
     rate: "Too many requests right now. Try again in a little while.",
     inbox: "The report inbox is full right now. Try again later.",
     invalid: "The community service did not accept this request.",
+    busy: "Your community data is being removed. Try again when it finishes.",
   }[code] || "The community service could not be reached. Try again later.";
 }
 class CommunityError extends Error { constructor(code, message) { super(message || friendly(code)); this.name = "CommunityError"; this.code = code; } }
@@ -337,6 +338,8 @@ class CommunityService {
     this.preview = null;
     this.handles = [];
     this.busy = { submit: false, pack: false, mine: false };
+    this.pendingSoloNotices = new Set();
+    this.forgetting = false;
     this.settings = this.readSettings();
     this.sent = this.readSent();
     this.pack = this.readPack();
@@ -422,6 +425,13 @@ class CommunityService {
     let json = null;
     if (text) try { json = JSON.parse(text); } catch { json = null; }
     return { status: res.status, headers: res.headers, json, text };
+  }
+  async requestSoloNotice(body) {
+    if (this.forgetting || body.installId !== this.settings.installId) throw new CommunityError("busy");
+    const request = this.request("POST", "/v1/solo-notices", { body });
+    this.pendingSoloNotices.add(request);
+    try { return await request; }
+    finally { this.pendingSoloNotices.delete(request); }
   }
   backoff(code, retryAfterSec = null) {
     const s = this.settings;
@@ -583,20 +593,27 @@ class CommunityService {
   }
   /** POST /v1/forget, then a fresh install id. Errors are user-facing and safe to show. */
   async forget() {
-    const s = this.settings;
-    let res;
-    try { res = await this.request("POST", "/v1/forget", { body: { schema: 1, installId: s.installId } }); } catch (e) { throw e instanceof CommunityError ? e : new CommunityError("offline"); }
-    if (res.status === 429) throw new CommunityError("rate");
-    if (res.status !== 200 || res.json?.ok !== true) throw new CommunityError(res.status === 400 ? "invalid" : "offline");
-    const removed = res.json.removed && typeof res.json.removed === "object" ? { observations: Number(res.json.removed.observations) || 0, reports: Number(res.json.removed.reports) || 0 } : { observations: 0, reports: 0 };
-    this.clearMine(); // the list of this install's own contributions goes with the install id
-    s.installId = this.randomUUID(); s.sentTotal = 0; s.lastSubmitAt = null; s.lastAttemptAt = null; s.blocked = false; s.backoffUntil = null; s.failures = 0; s.lastError = null;
-    // Re-sharing the same finds would be allowed by the contract, but the user just asked us to forget
-    // them: keep them marked as sent so only new finds are shared from now on.
-    this.saveSettings(); this.saveSent();
-    this.log("forget: contributions removed; new install id");
-    try { this.onForgot?.(); } catch { /* Desk drops its local tickets; never blocks the answer */ }
-    return { removed, status: this.status() };
+    if (this.forgetting) throw new CommunityError("busy");
+    this.forgetting = true;
+    try {
+      // Let a confirmed public write finish before deleting the old install's data.
+      if (this.pendingSoloNotices.size) await Promise.allSettled(this.pendingSoloNotices);
+      const s = this.settings;
+      let res;
+      try { res = await this.request("POST", "/v1/forget", { body: { schema: 1, installId: s.installId } }); } catch (e) { throw e instanceof CommunityError ? e : new CommunityError("offline"); }
+      if (res.status === 429) throw new CommunityError("rate");
+      if (res.status !== 200 || res.json?.ok !== true) throw new CommunityError(res.status === 400 ? "invalid" : "offline");
+      const removed = res.json.removed && typeof res.json.removed === "object" ? { observations: Number(res.json.removed.observations) || 0, reports: Number(res.json.removed.reports) || 0 } : { observations: 0, reports: 0 };
+      this.clearMine(); // the list of this install's own contributions goes with the install id
+      s.installId = this.randomUUID(); s.sentTotal = 0; s.lastSubmitAt = null; s.lastAttemptAt = null; s.blocked = false; s.backoffUntil = null; s.failures = 0; s.lastError = null;
+      // Preserve the sent keys so the next pass shares only new finds.
+      this.saveSettings(); this.saveSent();
+      this.log("forget: contributions removed; new install id");
+      try { this.onForgot?.(); } catch { /* Desk drops its local tickets; never blocks the answer */ }
+      return { removed, status: this.status() };
+    } finally {
+      this.forgetting = false;
+    }
   }
   /** The exact log text that would be attached, redacted. The renderer shows it; send() uses this copy. */
   reportPreview() {

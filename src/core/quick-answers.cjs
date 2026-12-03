@@ -5,7 +5,7 @@
 
 const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’‘']/g, "").replace(/[^a-z0-9#]+/g, " ").trim();
 const { talentQuickAnswer } = require("./talent-context.cjs");
-const { recommendSteps } = require("./next-step.cjs");
+const { direction, recommendSteps } = require("./next-step.cjs");
 const { usable } = require("./build-compat.cjs");
 const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : "?");
 
@@ -13,6 +13,8 @@ const QUEST = /\b(how (do|can|should|would) i( do| finish| complete| get| beat)?
 const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where should i (level|go|quest)|next step|what to do next|where (do|should) i level)\b/;
 const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on)|where did (?:we|i) leave off|why this next step)(?: in wow forever)?$/.test(norm(question));
 const isDetourQuestion = (question) => /^(?:is it worth (?:a|the) detour|any detours|should i detour|show (?:a|the|my) detour)(?: in wow forever)?$/.test(norm(question));
+const isRecoveryQuestion = question => /^(?:get me unstuck|i (?:am|m) stuck|im stuck|help me get unstuck)(?: in wow forever)?$/.test(norm(question));
+const isShortFinishQuestion = question => /^(?:(?:help me do |give me )?one (?:quick|worthwhile) thing(?: before i log off)?|what can i (?:do|finish) before i log off|i (?:only )?have (?:5|five|10|ten) minutes(?: what (?:can|should) i do)?)(?: in wow forever)?$/.test(norm(question));
 const isTargetQuestion = (question) => /^(?:what am i looking at|(?:who|what) is my (?:current )?target|what am i targeting)(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
 const COMPLETION_QUERY = /^(?:(?:have|do) i (?:already )?(?:have |completed? )?|did i (?:already )?complete )(.+?)(?: (?:already|completed?|yet))+$/;
@@ -179,6 +181,11 @@ function nextAnswer(advice) {
     const expedition = advice.expedition;
     const progress = expedition?.progress;
     if (progress) out.push(`Turn-in confirmed · ${progress.title} (${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}).`);
+    if (expedition?.status === "parked") out.push("Your full expedition is parked. Open Now to resume it.");
+    const opportunity = advice.opportunity;
+    if (opportunity && opportunity.step.key !== step?.key) {
+      out.push(`Nearby opportunity · ${opportunity.title}. ${opportunity.reason}`);
+    }
     if (!step) return { text: [...out, "No next action is available from your current journal.", `${freshness}.`].join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
     const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
     const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
@@ -197,6 +204,42 @@ function nextAnswer(advice) {
   out.push(lines("Suggested next steps", steps));
   out.push(`${freshness}. Open Now for destination evidence and maps.`);
   return { text: out.join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+}
+
+function nearbyHandIn(advice, excludedKey) {
+  if (advice.character.dead) return null;
+  const here = advice.character.position;
+  return (advice.recommendations || [])
+    .filter(candidate => candidate.key !== excludedKey && candidate.kind === "turnin" &&
+      ["verified-turn-in", "game-waypoint"].includes(candidate.evidence))
+    .map(step => ({ step, distance: direction(here, step.where)?.distance ?? Infinity }))
+    .filter(candidate => candidate.distance <= .075)
+    .sort((a, b) => a.distance - b.distance)[0]?.step;
+}
+
+function recoveryAnswer(advice, shortFinish = false) {
+  if (advice?.status !== "ok") return null;
+  const step = advice.nextAction;
+  const fallback = nearbyHandIn(advice, shortFinish ? null : step?.key);
+  const out = [];
+  if (step && !shortFinish) {
+    out.push(`**Your current step · ${step.title}**`);
+    if (step.detail) out.push(step.detail);
+  }
+  if (fallback) {
+    const { where } = fallback;
+    out.push(`**${shortFinish ? "One nearby finish" : "Nearby alternative"} · ${fallback.title}** · ${where.mapName || `Map ${where.mapId}`} ${pct(where.x)}, ${pct(where.y)}. ${fallback.detail || ""}`.trim());
+    out.push(shortFinish
+      ? "You can keep your current plan for later. Walking time here is unknown."
+      : "You can keep your current plan and do this hand-in first.");
+  } else {
+    out.push(shortFinish
+      ? "There’s no verified nearby hand-in I can suggest. You can stop here and resume your plan when you return."
+      : "There’s no verified nearby hand-in I can suggest from this view. Open the current quest in your WoW journal and check what is still incomplete.");
+  }
+  out.push(`${advice.character.live ? "Live position" : "Last saved position"} · ${advice.log?.live ? "Live quest log" : "Saved quest evidence when available"}.`);
+  return { text: out.join("\n\n"), kind: "quick", topic: shortFinish ? "short-finish" : "recovery",
+    usedLive: Boolean(advice.character.live || advice.log?.live) };
 }
 
 // 1.4 (J16): "I have 90 minutes", "an hour", "2 hours", "half an hour" -> minutes (10 to 600).
@@ -277,6 +320,8 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   const q = norm(question);
   if (!q) return null;
   try {
+    if (advise && isRecoveryQuestion(question)) return recoveryAnswer(advise());
+    if (advise && isShortFinishQuestion(question)) return recoveryAnswer(advise(), true);
     // Talents first: resolved by talent-context.cjs from the game client's own talent trees.
     if (talent) { const a = talentQuickAnswer(talent); if (a) return a; }
     if (advise && isDetourQuestion(q)) {
@@ -297,4 +342,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isRecoveryQuestion, isShortFinishQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

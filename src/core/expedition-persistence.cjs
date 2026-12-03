@@ -60,17 +60,24 @@ function cleanProgress(progress, completed, turnIns) {
 
 function cleanRecord(raw, now) {
   const s = raw?.session;
+  const fullEndsAt = stamp(s?.fullEndsAt) && s.fullEndsAt > s.endsAt ? s.fullEndsAt : null;
+  const deadline = fullEndsAt ?? s?.endsAt;
   if (!validOwner(raw?.owner) || !DURATIONS.includes(s?.minutes) || typeof s.repairs !== "boolean" ||
-      !stamp(s.endsAt) || s.endsAt <= now || s.endsAt > now + s.minutes * 60_000 || !stamp(s.seenSave)) return null;
+      !stamp(s.endsAt) || deadline <= now || deadline > now + s.minutes * 60_000 || !stamp(s.seenSave)) return null;
   const alreadyCompleted = cleanIds(s.alreadyCompleted), baseline = new Set(alreadyCompleted);
   const confirmedTurnIns = cleanIds(s.confirmedTurnIns).filter(id => !baseline.has(id));
   const completed = cleanStops(s.completed);
   const done = new Set(completed.map(stop => stop.key));
   const tracked = cleanStops(s.tracked).filter(stop => !done.has(stop.key) && !baseline.has(stop.questId));
   const nextKey = tracked.some(stop => stop.key === s.nextKey) ? s.nextKey : null;
+  const fullNextKey = tracked.some(stop => stop.key === s.fullNextKey) ? s.fullNextKey : null;
+  const detourQuest = positiveId(s.detourQuest) && tracked.some(stop => stop.key === `hand-in:${s.detourQuest}`) ? s.detourQuest : null;
+  const detourReturnKey = tracked.some(stop => stop.key === s.detourReturnKey) ? s.detourReturnKey : null;
   const progress = cleanProgress(s.progress, completed, confirmedTurnIns);
   return { owner: raw.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
-    alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey, progress, lastLiveMapId: cleanMapId(s.lastLiveMapId) } };
+    alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey, progress, lastLiveMapId: cleanMapId(s.lastLiveMapId),
+    ...(fullEndsAt && { fullEndsAt, fullNextKey }),
+    ...(detourQuest && { detourQuest, detourReturnKey, ...(s.opportunityOnly === true && { opportunityOnly: true }) }) } };
 }
 
 function hydrate(record) {
@@ -91,6 +98,9 @@ function snapshot(entry, old) {
   const tracked = cleanStops([...s.tracked.values()]);
   return { owner: entry.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey: s.nextKey,
+    ...(s.fullEndsAt && { fullEndsAt: s.fullEndsAt, fullNextKey: s.fullNextKey ?? null }),
+    ...(s.detourQuest && { detourQuest: s.detourQuest, detourReturnKey: s.detourReturnKey ?? null,
+      ...(s.opportunityOnly === true && { opportunityOnly: true }) }),
     progress: cleanProgress(s.progress, completed, confirmedTurnIns),
     // The map ID only detects a zone change against the next matching live frame.
     lastLiveMapId: cleanMapId(s.liveMap) } };
@@ -132,7 +142,7 @@ class ExpeditionStore {
   #retireInvalid(owners) {
     const now = this.now(), records = new Map(this.#records);
     for (const [id, entry] of this.#entries) {
-      if (now < entry.session.endsAt && (!owners || owners.get(id) === entry.owner)) continue;
+      if (now < (entry.session.fullEndsAt ?? entry.session.endsAt) && (!owners || owners.get(id) === entry.owner)) continue;
       this.#entries.delete(id);
     }
     for (const id of records.keys()) if (!this.#entries.has(id)) records.delete(id);

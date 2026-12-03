@@ -61,7 +61,11 @@
   topic("play", "expedition", "now", "Start or wrap up an expedition", "live expedition session length detour plan route wrap up keep my plan",
     ["On Now, pick a session length under Live Expedition and choose Start expedition.",
      "Follow the same next stop on Now, World Map, or Companion. BF advances when it observes supported progress.",
-     "Preview a suggested detour if it is useful, or keep your plan. Use the wrap-up option when you are nearly done."]);
+     "Choose Wrap up in 5 minutes for a shorter finish. Choose Resume full expedition to return to the longer route before its original deadline."]);
+  topic("play", "live-opportunity", "now", "Catch a nearby hand-in while you play", "live opportunity catch nearby ready quest turn-in hand-in map companion keep route get unstuck",
+    ["Play with Live Link connected. When BF confirms a newly actionable hand-in nearby, the same opportunity appears on Now, World Map, and Companion.",
+     "Choose Show on map to see the receiver, or dismiss the opportunity and keep your current route.",
+     "If you’re blocked, ask Companion “Get me unstuck.” It checks your current step and looks for a verified hand-in nearby when character sharing is enabled."]);
   topic("play", "adventure", "adventure", "Choose a goal and plan a session", "adventure director discovery mode hints what if goal pin",
     ["Open Adventure → Next step and choose what you want to work on.",
      "Review the suggested steps and pin a quest, profession, or reputation goal when offered.",
@@ -70,6 +74,10 @@
     ["Open World Map and select a zone or follow your character’s position.",
      "Search for a place or select a marker. Read its source and use the waypoint action when one is available.",
      "Choose Focus on my plan to reduce unrelated markers. Expand Living Atlas for private landmarks and recorded trail."]);
+  topic("play", "solo-help", "world-map", "Ask for company on a quest", "solo help meetups draft chat whisper elite outdoor quest find a player block report",
+    ["Select a supported quest or landmark on World Map, then choose Ask in WoW chat. Edit and copy the message before sending it yourself.",
+     "To preview a meetup, paste the reply into BF and review the recognized place before opening it on the map.",
+     "For a supported outdoor quest, open Community quest meetups to browse. Review the details before you post. You can remove your notice, hide or block another listing, or report a problem."]);
   topic("play", "quest", "quest-guide", "Find a quest, its objective, and its receiver", "quest guide npc quest giver turn in hand-in missing pin rewards quest chain",
     ["Open Quests and search by title. Check whether the quest is active, ready, or a reference entry.",
      "Open the quest and read its objectives, rewards and chain details where available.",

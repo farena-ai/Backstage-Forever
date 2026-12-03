@@ -1,0 +1,36 @@
+.live-opportunity {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem 1rem;
+  margin-block: .6rem 1rem;
+  padding: .75rem 1rem .75rem 4.15rem;
+  border: 1px solid #b68b51;
+  border-radius: .65rem;
+  background:
+    url("art/icons/adventure-compass.png") .75rem .85rem / 46px auto no-repeat,
+    radial-gradient(ellipse at top left, #594022, #211f1b 65%);
+  color: #fff1d4;
+  animation: live-opportunity-arrive .22s ease-out both;
+}
+.live-opportunity-source {
+  display: block;
+  margin-block-end: .15rem;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #edc791;
+}
+.live-opportunity-copy { min-width: 0; overflow-wrap: anywhere; }
+.live-opportunity-copy strong { color: #ffebbb; font-size: 1.05rem; }
+.live-opportunity-copy p { margin: .2rem 0 0; color: #f4dfc4; }
+.live-opportunity .button-row { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; }
+
+@keyframes live-opportunity-arrive {
+  from { opacity: .6; transform: translateY(-.18rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-opportunity { animation: none; }
+}

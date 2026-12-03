@@ -38,14 +38,22 @@
     return materialRecord({ ...row, build, sources });
   }
 
+  function trainingRecord(value) {
+    const className = label(value?.className, null);
+    if (!className || !["Alliance", "Horde"].includes(value.faction) || !buildPatch(value.referenceBuild) ||
+        !idNumber(value.level) || value.level > 255) return null;
+    return { className, faction: value.faction, referenceBuild: value.referenceBuild, level: value.level };
+  }
+
   function normalize(settings) {
     const materials = new Map();
     for (const item of items(settings?.materials).slice(0, maxMaterials)) {
       const material = materialRecord(item);
       if (material) materials.set(material.itemId, material);
     }
+    const training = trainingRecord(settings?.training);
     return { quests: settings?.quests === true, trainers: settings?.trainers === true,
-      gathering: settings?.gathering === true, materials: [...materials.values()] };
+      gathering: settings?.gathering === true, materials: [...materials.values()], ...(training ? { training } : {}) };
   }
 
   function createStore(storage) {
@@ -70,7 +78,7 @@
     }
 
     function write(id, data) {
-      if (!data.quests && !data.trainers && !data.gathering && !data.materials.length) return remove(id);
+      if (!data.quests && !data.trainers && !data.gathering && !data.materials.length && !data.training) return remove(id);
       try {
         storage.setItem(prefix + id, JSON.stringify(data));
         return true;
@@ -92,7 +100,14 @@
       return write(id, { ...current, materials: enabled ? [...remaining, material] : remaining });
     }
 
+    function setTraining(id, candidate) {
+      const training = trainingRecord(candidate);
+      if (!validOwner(id) || (!training && candidate !== null)) return false;
+      return write(id, { ...read(id), training });
+    }
+
     return { read, setCategory, updateMaterial, remove,
+      setTraining,
       setMaterial: (id, row, build, enabled) => updateMaterial(id, observedMaterial(row, build), enabled) };
   }
 
@@ -111,6 +126,19 @@
     }
 
     const mapId = character?.position?.mapId;
+    const training = settings.training;
+    if (training && liveSignal === "live" && liveProfileId === profileId && character?.live === true &&
+        idNumber(mapId) && liveMapId === mapId && character.className === training.className &&
+        character.faction === training.faction && buildPatch(character.clientBuild) === buildPatch(training.referenceBuild) &&
+        buildPatch(advice.training?.referenceBuild) === buildPatch(training.referenceBuild) &&
+        Number.isSafeInteger(character.liveLevel) && character.liveLevel >= training.level) {
+      const trainer = advice.training.watchedTrainer;
+      const map = trainer?.mapId === mapId && idNumber(trainer.npcId) && coordinates(trainer) && label(trainer.name, null)
+        ? { x: trainer.x, y: trainer.y, mapId, npcId: trainer.npcId, label: label(trainer.name), sub: "Class trainer reference" }
+        : null;
+      const key = `training:${training.level}`;
+      rows.set(key, { key, title: `Level ${training.level} class training`, evidence: "live-training-level", ...(map ? { map } : {}) });
+    }
     const currentZone = ownsLive && character?.live === true && zone?.live === true && (liveMapId === undefined || liveMapId === mapId);
     if (zone?.profileId !== profileId || !idNumber(mapId) || zone.mapId !== mapId || (!currentZone && (!dated || character.live || zone.live))) return [...rows.values()];
     const zoneEvidence = currentZone ? "live-zone" : "last-saved-zone";
@@ -165,6 +193,10 @@
   const keyAttr = key => ` data-field-watch-control="${esc(key)}"`;
 
   function resultRow(row) {
+    if (row.evidence === "live-training-level") {
+      return `<li><strong>${esc(row.title)}</strong><br><small>Live level reached. Check which class skills are available in WoW.</small>${row.map
+        ? ` <button type="button" data-field-watch-map="${esc(row.key)}"${keyAttr(row.key)}>Show on map</button>` : ""}</li>`;
+    }
     if (row.questId) {
       const evidence = row.evidence === "live-quest-log" ? "Ready in your live quest log"
         : `Ready in your last saved quest log · ${new Date(row.observedAt).toLocaleString()}`;
@@ -180,13 +212,23 @@
     return `<li><strong>${esc(row.title)}</strong><br><small>Historical gathering reference · ${esc(zone)} · ${esc(sources)}. Current nodes and access are unknown.</small></li>`;
   }
 
-  function panel(settings, rows, error, opportunities) {
-    const selected = (!opportunities && settings.quests) || settings.trainers || settings.gathering || settings.materials.length > 0;
+  function nextTraining(advice) {
+    const { character, training } = advice || {};
+    if (!idNumber(character?.level) || !(training?.nextAt > character.level) || training.className !== character.className ||
+        buildPatch(training.referenceBuild) !== buildPatch(character.clientBuild)) return null;
+    return trainingRecord({ className: training.className, faction: character.faction,
+      level: training.nextAt, referenceBuild: training.referenceBuild });
+  }
+
+  function panel(settings, rows, error, opportunities, training) {
+    const selected = (!opportunities && settings.quests) || settings.trainers || settings.gathering || settings.materials.length > 0 || settings.training;
     const controls = Object.entries(categories).filter(([kind]) => !opportunities || kind !== "quests").map(([kind, name]) => `<label class="check-label"><input type="checkbox" data-field-watch-category="${kind}"${keyAttr(kind)}${settings[kind] ? " checked" : ""}>${esc(name)}</label>`).join("");
     const materials = settings.materials.map(({ itemId, name }) => `<li>${esc(name)} <button type="button" data-field-watch-remove="${itemId}"${keyAttr(`remove:${itemId}`)} aria-label="Stop watching ${esc(name)}">Remove</button></li>`).join("");
+    const trainer = settings.training ? `<p>Watching for class training at level ${settings.training.level}. <button type="button" class="subtle" data-field-watch-training="clear"${keyAttr("trainer-level")}>Stop watching</button></p>`
+      : training ? `<p><button type="button" class="subtle" data-field-watch-training="set"${keyAttr("trainer-level")}>Tell me when I reach level ${training.level}</button> <small>Next recorded class training level</small></p>` : "";
     return `<details class="${opportunities ? "nearby-watches" : "now-card"}" data-field-watch-panel><summary${keyAttr("summary")}>${opportunities ? "Nearby Watches" : "Field Watch"}${rows.length ? ` · ${rows.length} ${rows.length === 1 ? "match" : "matches"}` : ""}</summary>
       <p>Choose what to watch for this character. Watches are stored on this device.</p>
-      ${controls}${materials ? `<h3>Watched materials</h3><ul>${materials}</ul>` : ""}
+      ${controls}${trainer}${materials ? `<h3>Watched materials</h3><ul>${materials}</ul>` : ""}
       <p><button type="button" class="subtle" data-nav="preparation"${keyAttr("workshop")}>Choose materials in Workshop</button></p>
       ${error ? `<p role="status">${esc(error)}</p>` : ""}
       ${rows.length ? `<ul>${rows.map(resultRow).join("")}</ul>` : selected ? "<p>No matches in the available game or reference data.</p>" : ""}
@@ -213,9 +255,13 @@
       update(saved);
     });
     node.addEventListener("click", event => {
-      const control = event.target.closest("[data-field-watch-remove], [data-field-watch-map]");
+      const control = event.target.closest("[data-field-watch-remove], [data-field-watch-map], [data-field-watch-training]");
       if (!control || !actionable(view, node)) return;
-      if (control.dataset.fieldWatchRemove) {
+      if (control.dataset.fieldWatchTraining) {
+        const candidate = control.dataset.fieldWatchTraining === "set" ? nextTraining(view.context.advice) : null;
+        if (!candidate && control.dataset.fieldWatchTraining !== "clear") return;
+        update(store.setTraining(view.context.profileId, candidate));
+      } else if (control.dataset.fieldWatchRemove) {
         update(store.updateMaterial(view.context.profileId, { itemId: Number(control.dataset.fieldWatchRemove) }, false));
       } else {
         const map = view.rows.find(row => row.key === control.dataset.fieldWatchMap)?.map;
@@ -238,7 +284,7 @@
     const settings = store.read(context.profileId);
     view.rows = evaluate(settings, context);
     const hasCharacter = validOwner(context.profileId) && !context.pending && context.advice?.profileId === context.profileId && context.advice.status !== "no-character";
-    const markup = hasCharacter ? panel(settings, view.rows, view.error, context.opportunities) : "";
+    const markup = hasCharacter ? panel(settings, view.rows, view.error, context.opportunities, nextTraining(context.advice)) : "";
     if (markup === view.markup && (!markup || node.firstElementChild)) return;
     const open = sameOwner && node.querySelector("details")?.open;
     const active = root.document.activeElement;

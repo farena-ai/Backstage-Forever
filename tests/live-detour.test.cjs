@@ -66,6 +66,32 @@ test("keeps the material key stable despite player motion or recommendation orde
   assert.equal(buildLiveDetour(advice, context).key, first.key);
 });
 
+test("combines a ready hand-in and a documented supply lead without replacing the expedition", () => {
+  const { advice, context } = fixture();
+  const supply = { key: "supply:42:2320", kind: "supply", title: "Check supplies at a vendor",
+    detail: "A saved shortfall and historical listing. Confirm stock in WoW.", reason: "Reagent for the recipe.",
+    where: point(1454, .57), npcId: 42, source: "reference", evidence: "reference", manual: true };
+  const result = buildLiveDetour(advice, { ...context, supplyStops: [supply] });
+  assert.deepEqual(result.added.map(stop => stop.key), ["hand-in:3701", supply.key]);
+  assert.equal(result.original.key, advice.nextAction.key);
+  assert.match(result.why, /check a reagent vendor/);
+  assert.equal(result.added[1].detail, supply.detail);
+
+  supply.where = point(1454, .8);
+  assert.equal(buildLiveDetour(advice, { ...context, supplyStops: [supply] }).added.some(stop => stop.kind === "supply"), false);
+  supply.where = point(1454, .57);
+  context.liveStatus.signal = "stale";
+  assert.equal(buildLiveDetour(advice, { ...context, supplyStops: [supply] }), null);
+});
+
+test("a nearby eligible hand-in can advance a pinned reputation goal without inventing earned points", () => {
+  const { advice, context } = fixture();
+  advice.recommendations[1].reputation = { faction: "Orgrimmar", target: "Friendly", amount: 75, estimated: false };
+  const result = buildLiveDetour(advice, context);
+  assert.match(result.why, /lists 75 Orgrimmar reputation toward Friendly/);
+  assert.match(result.why, /hand-in reward/i);
+});
+
 test("a known shared hand-in adds a reason without replacing the character's expedition", () => {
   const { advice, context } = fixture();
   const group = { stage: "turn-in", questId: advice.recommendations[1].questId, ownReady: true, ready: 2 };

@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { startExpedition, updateExpedition } = require("../src/core/live-expedition.cjs");
+const { startExpedition, updateExpedition, shortenExpedition, resumeExpedition } = require("../src/core/live-expedition.cjs");
 const { recommendSteps } = require("../src/core/next-step.cjs");
 
 const started = Date.parse("2026-12-01T00:00:00Z");
@@ -71,6 +71,21 @@ test("immediate live resume keeps an unpinned stop on the same map and replans a
   const moved = advance(open().get("alpha").session, journal({ position: changedMap, active: [quest(1), quest(2, changedMap)] }));
   assert.equal(moved.next.questId, 2);
   assert.equal(moved.next.where.mapId, 1411);
+});
+
+test("a parked full expedition survives a restart until its original deadline", t => {
+  const { open } = fixture(t);
+  const initial = journal();
+  const session = startExpedition(initial, { minutes: 15 }, started);
+  assert.equal(advance(session, initial).next.questId, 1);
+  shortenExpedition(session, started + 500);
+  open().set("alpha", { owner, session });
+  const afterWrap = started + 6 * 60_000;
+  const recovered = open({ now: () => afterWrap }).get("alpha").session;
+  assert.equal(advance(recovered, initial, { now: afterWrap }).status, "parked");
+  assert.equal(resumeExpedition(recovered, afterWrap), true);
+  assert.equal(advance(recovered, initial, { now: afterWrap }).next.questId, 1);
+  assert.equal(open({ now: () => started + 15 * 60_000 }).get("alpha"), undefined);
 });
 
 test("a confirmed live turn-in is remembered and an older save cannot revive it", t => {

@@ -9150,6 +9150,74 @@
           "text": "Reach Party setup in a smaller window. The first checklist action fits in the compact layout, and Quest together uses darker text on parchment."
         }
       ]
+    },
+    {
+      "version": "1.31.0",
+      "channel": "stable",
+      "source": "docs/releases/1.31.0.md",
+      "title": "Backstage Forever 1.31.0 — Live Adventure",
+      "changes": [
+        {
+          "id": "live-adventure-opportunities",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Catch a hand-in while you’re still nearby. When the live quest log and a verified location agree, Now, World Map, and Companion can offer the same stop. Review it on the map or keep your current plan."
+        },
+        {
+          "id": "live-adventure-resume",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Take the short route and come back to the full expedition. A five-minute wrap-up keeps your original session available to resume before its deadline, even after a restart. BF also records confirmed turn-ins you complete out of order."
+        },
+        {
+          "id": "live-adventure-personal-goals",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Make a trip count toward your other goals. A detour can include a documented supply lead, and a verified hand-in can show its expected benefit to a pinned reputation goal. Field Watch can remind you when you reach a documented training level."
+        },
+        {
+          "id": "live-adventure-solo-chat",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Ask for help from a map stop. Draft and copy a message for a supported quest or landmark. Paste a reply back into BF to find a recognized meeting place on the map."
+        },
+        {
+          "id": "live-adventure-meetups",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Find company for a supported outdoor quest. Browse same-realm, same-faction quest meetups from a supported World Map pin. Post only after reviewing what will be shared. Your notice expires after 20 minutes, and you can remove it sooner."
+        },
+        {
+          "id": "independently-signed-forever-quest-reference",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Receive verified quest-reference refreshes between app releases. BF checks that a published pack is signed and compatible with your saved Forever patch, and keeps the last usable reference if a refresh fails."
+        }
+      ]
     }
   ],
   "excluded": [

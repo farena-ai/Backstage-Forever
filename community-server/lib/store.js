@@ -161,6 +161,7 @@ class Store {
     }
     this.desk = new (require("./desk").Desk)(this);
     this.guilds = new (require("./guilds").Guilds)(this);
+    this.soloNotices = new (require("./solo-notices").SoloNotices)(this);
   }
 
   migrate() {
@@ -295,6 +296,7 @@ COMMIT;`);
       const reports = Number(this.q.delReports.run(hash).changes);
       const desk = this.desk.purgeInstall(hash);
       const live = this.guilds.purgeInstall(hash);
+      this.soloNotices.purgeInstall(hash);
       if (block) this.q.block.run(hash, day(now));
       this.q.bump.run();
       const out = { observations, reports, tickets: desk.tickets, heartbeats: desk.heartbeats, blocked: block };

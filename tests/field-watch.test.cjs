@@ -71,6 +71,33 @@ test("clearing a character or the journal removes its local watches", () => {
   assert.equal(s.read("character-b").trainers, false);
 });
 
+test("scheduled class training only appears when this character crosses a documented level", () => {
+  const s = store();
+  const training = {
+    className: "Rogue", referenceBuild, nextAt: 24,
+    watchedTrainer: { mapId: 14, npcId: 1234, name: "A trainer", x: .4, y: .25 },
+  };
+  const character = { ...advice.character, className: "Rogue", level: 23, live: true, liveLevel: 23 };
+  const data = { ...context, advice: { ...advice, character, training }, liveSignal: "live", liveProfileId: id, liveMapId: 14 };
+  assert.equal(s.setTraining(id, { ...training, faction: "Horde", level: 24 }), true);
+  assert.deepEqual(watch.evaluate(s.read(id), data), []);
+  const crossed = { ...data, advice: { ...data.advice, character: { ...character, level: 24, liveLevel: 24 } } };
+  const [match] = watch.evaluate(s.read(id), crossed);
+  assert.equal(match.evidence, "live-training-level");
+  assert.equal(match.map.npcId, 1234);
+  assert.equal(match.title, "Level 24 class training");
+  assert.deepEqual(watch.evaluate(s.read(id), { ...crossed, liveSignal: "stale" }), []);
+  assert.deepEqual(watch.evaluate(s.read(id), { ...crossed, liveProfileId: "character-b" }), []);
+  assert.deepEqual(watch.evaluate(s.read("character-b"), crossed), []);
+  assert.deepEqual(watch.evaluate(s.read(id), { ...crossed, advice: { ...crossed.advice,
+    character: { ...crossed.advice.character, clientBuild: "1.61.0.1" } } }), []);
+  const moved = { ...crossed, liveMapId: 17, advice: { ...crossed.advice,
+    character: { ...crossed.advice.character, position: { mapId: 17 } } } };
+  assert.equal(watch.evaluate(s.read(id), moved)[0].map, undefined);
+  assert.equal(s.setTraining(id, null), true);
+  assert.deepEqual(watch.evaluate(s.read(id), crossed), []);
+});
+
 test("pending selection and mismatched advice hide the previous character’s rows", () => {
   const s = store();
   s.setCategory(id, "quests", true);

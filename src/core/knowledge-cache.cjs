@@ -14,14 +14,21 @@ const {
   observedBuild,
 } = require("./knowledge.cjs");
 const buildCompat = require("./build-compat.cjs");
+const { MAX_ENVELOPE, verifyReferenceManifest, readReferencePack, utf8 } = require("./knowledge-signature.cjs");
 const BRANCH =
   "https://api.github.com/repos/JIVESCORP/eg-link-output-wowf/branches/main";
+const SIGNED_FEED =
+  "https://raw.githubusercontent.com/farena-ai/Backstage-Forever/refs/heads/forever-reference-data/forever-quests-v1";
+const SIGNED_CACHE_LIMIT = 2 * TOTAL + MAX_ENVELOPE + 1024;
+const BUNDLED_MESSAGE = "Bundled reference data available offline.";
 class KnowledgeService {
   constructor({
     dataDir,
     bundledPath = path.join(__dirname, "../../data/forever/pack.json"),
     fetcher = fetch,
     now = Date.now,
+    signedReference = false,
+    signedReferencePublicKey,
   } = {}) {
     this.dataDir = path.resolve(dataDir);
     this.cacheDir = path.join(this.dataDir, "knowledge-v1");
@@ -32,6 +39,11 @@ class KnowledgeService {
     );
     this.packs = new Map([[this.bundled.pack.build, this.bundled]]);
     this.loaded = new Set();
+    this.signedReference = signedReference === true;
+    this.signedReferencePublicKey = signedReferencePublicKey;
+    this.signedRoutes = new WeakMap();
+    this.signedPacks = new Map();
+    this.resolvedSignedPacks = new Map();
     this.checked = {};
     this.automatic = true;
     this.connected = false;
@@ -39,7 +51,7 @@ class KnowledgeService {
     this.pending = null;
     this.controller = null;
     this.epoch = 0;
-    this.message = "Bundled reference data available offline.";
+    this.message = BUNDLED_MESSAGE;
     this.phase = null;
     this.attempted = {};
     this.captureObserved = false;
@@ -160,13 +172,61 @@ class KnowledgeService {
       ? this.bundled
       : null;
   }
+  signedKey() {
+    return this.signedReferencePublicKey ??= fs.readFileSync(path.join(__dirname, "../../assets/update-public-key.pem"));
+  }
+  signedPack(build) {
+    const patch = this.signedReference && buildCompat.parts(build)?.patch;
+    if (!patch) return null;
+    if (!this.signedPacks.has(patch)) {
+      let signed = null;
+      try {
+        const { envelope, payload } = this.read(`${patch}.signed-quests.json`, SIGNED_CACHE_LIMIT);
+        const manifest = verifyReferenceManifest(envelope, this.signedKey(), build);
+        if (typeof payload !== "string" || Date.parse(manifest.observedThrough) > this.now()) throw Error("Invalid cached reference");
+        const { index } = readReferencePack(Buffer.from(payload), manifest);
+        signed = { manifest, index };
+      } catch { /* The current bundled or legacy cache remains usable. */ }
+      this.signedPacks.set(patch, signed);
+    }
+    return this.signedPacks.get(patch);
+  }
+  combineSigned(signed, base) {
+    if (!base) return signed.index;
+    return signed.manifest.observedThrough >= base.pack.observedThrough
+      ? this.merged(signed.index, base) : this.merged(base, signed.index);
+  }
+  resolveSigned(build, base) {
+    const signed = this.signedPack(build);
+    if (!signed) return base;
+    let resolved = this.resolvedSignedPacks.get(build);
+    if (resolved?.signed !== signed || resolved.base !== base) {
+      let result = null;
+      try { result = this.combineSigned(signed, base); }
+      catch { /* Preserve a valid local index if combining two packs exceeds their limits. */ }
+      resolved = { signed, base, result };
+      this.resolvedSignedPacks.set(build, resolved);
+    }
+    return resolved.result || base;
+  }
   index(profile) {
     const build = profile === undefined ? this.build : profile?.clientBuild;
     if (build) {
       this.load(build);
-      return this.packs.get(build) || this.carried(build);
+      return this.resolveSigned(build, this.packs.get(build) || this.carried(build));
     }
-    return this.bundled;
+    return this.resolveSigned(this.bundled.pack.build, this.bundled);
+  }
+  routingIndex(profile) {
+    const signed = this.signedPack(profile?.clientBuild);
+    if (!signed) return this.bundled;
+    if (!this.signedRoutes.has(signed)) {
+      const base = buildCompat.usable(this.bundled.pack.build, profile.clientBuild) ? this.bundled : null;
+      let index = this.bundled;
+      try { index = this.combineSigned(signed, base); } catch { /* Use the bundled route on an invalid merge. */ }
+      this.signedRoutes.set(signed, index);
+    }
+    return this.signedRoutes.get(signed);
   }
   setContext(profile = {}, connected = false) {
     const next = BUILD.test(profile?.clientBuild) ? profile.clientBuild : null,
@@ -202,6 +262,8 @@ class KnowledgeService {
         profile === undefined ? this.build : profile?.clientBuild || null,
       index = this.index(profile),
       pack = (index || this.bundled).pack,
+      signed = this.resolvedSignedPacks.get(selected || this.bundled.pack.build),
+      signedManifest = signed?.result && signed.result === index ? signed.signed.manifest : null,
       observed =
         profile === undefined ? this.captureObserved : observedBuild(profile);
     return {
@@ -221,11 +283,18 @@ class KnowledgeService {
       message:
         selected && !index
           ? `No reference pack matches character build ${selected}; bundled reference build ${this.bundled.pack.build} remains available for manual profiles.`
-          : this.message,
+          : signedManifest && this.message === BUNDLED_MESSAGE
+            ? `Signed Forever quest reference ${signedManifest.sequence} available offline.`
+            : this.message,
       coverage:
         "Partial live observations; reported links are not proven prerequisites. NPC positions are approximate.",
       attribution: pack.attribution,
       sourceUrl: `https://github.com/JIVESCORP/eg-link-output-wowf/tree/${pack.sourceCommit}/data/wowf/${pack.build}`,
+      ...(signedManifest ? { signedReference: {
+        sequence: signedManifest.sequence,
+        build: signedManifest.build,
+        observedThrough: signedManifest.observedThrough,
+      } } : {}),
     };
   }
   cancel() {
@@ -244,7 +313,7 @@ class KnowledgeService {
     this.maybeRefresh();
     return this.status();
   }
-  async readResponse(url, signal, max) {
+  async readResponse(url, signal, max, allowNotFound = false) {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal.aborted) throw Error("Cancelled");
       try {
@@ -265,6 +334,7 @@ class KnowledgeService {
         }
         if (!r.ok) {
           await r.body?.cancel().catch(() => {});
+          if (allowNotFound && r.status === 404) return null;
           if (attempt === 0 && (r.status === 429 || r.status >= 500)) continue;
           throw Error("Unavailable");
         }
@@ -306,6 +376,43 @@ class KnowledgeService {
       }
     }
   }
+  async refreshSigned(build, controller, valid) {
+    const patch = this.signedReference && buildCompat.parts(build)?.patch;
+    if (!patch) return false;
+    const current = this.signedPack(build);
+    const root = `${SIGNED_FEED}/${patch}`;
+    const bytes = await this.readResponse(`${root}/manifest.json`, controller.signal, MAX_ENVELOPE, true);
+    if (!valid()) return true;
+    if (!bytes) {
+      if (current) throw Error("Signed reference unavailable");
+      return false;
+    }
+    const envelope = JSON.parse(utf8(bytes));
+    const manifest = verifyReferenceManifest(envelope, this.signedKey(), build);
+    this.load(build);
+    const base = this.packs.get(build) || this.carried(build);
+    if (Date.parse(manifest.observedThrough) > this.now() ||
+        (base && manifest.observedThrough < base.pack.observedThrough) ||
+        (current && (manifest.sequence < current.manifest.sequence || manifest.observedThrough < current.manifest.observedThrough)))
+      throw Error("Older signed reference");
+    if (current && manifest.sequence === current.manifest.sequence) {
+      if (Object.keys(manifest).some(key => manifest[key] !== current.manifest[key])) throw Error("Conflicting signed reference");
+      return true;
+    }
+    const packBytes = await this.readResponse(`${root}/${manifest.sha256}.json`, controller.signal, manifest.size);
+    if (!valid()) return true;
+    const { payload, index } = readReferencePack(packBytes, manifest);
+    if (current && ["quests", "npcs", "creatures", "items"].some(collection =>
+      Object.keys(current.index.pack[collection]).some(id => !Object.hasOwn(index.pack[collection], id)))) {
+      throw Error("Signed reference coverage was reduced");
+    }
+    const signed = { manifest, index };
+    const result = this.combineSigned(signed, base);
+    this.write(`${patch}.signed-quests.json`, { envelope, payload });
+    this.signedPacks.set(patch, signed);
+    this.resolvedSignedPacks.set(build, { signed, base, result });
+    return true;
+  }
   refresh() {
     if (this.pending) return this.pending;
     const build = this.build || this.bundled.pack.build,
@@ -316,6 +423,14 @@ class KnowledgeService {
     const valid = () => epoch === this.epoch && !controller.signal.aborted;
     const run = async () => {
       try {
+        if (this.signedReference && await this.refreshSigned(build, controller, valid)) {
+          if (valid()) {
+            this.checked[build] = new Date(this.now()).toISOString();
+            this.preferences();
+            this.message = `Signed Forever quest reference ${this.signedPack(build).manifest.sequence} checked.`;
+          }
+          return this.status();
+        }
         const branch = JSON.parse(
             (
               await this.readResponse(BRANCH, controller.signal, 64000)
@@ -385,10 +500,12 @@ class KnowledgeService {
     this.build = null;
     this.packs = new Map([[this.bundled.pack.build, this.bundled]]);
     this.loaded.clear();
+    this.signedPacks.clear();
+    this.resolvedSignedPacks.clear();
     this.checked = {};
     this.attempted = {};
     this.automatic = true;
-    this.message = "Bundled reference data available offline.";
+    this.message = BUNDLED_MESSAGE;
     await pending?.catch(() => {});
     if (fs.existsSync(this.cacheDir)) {
       this.safeDir(false);

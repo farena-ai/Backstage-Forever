@@ -41,7 +41,7 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
       ? `${receiver || "Game waypoint"} at ${(where.x * 100).toFixed(1)}, ${(where.y * 100).toFixed(1)}${receiver ? "" : alternate ? ". Turn-in NPC at this waypoint is unconfirmed." : ". Turn-in NPC not recorded."}`
       : [receiver && `${receiver}.`, "Hand-in location not recorded yet."].filter(Boolean).join(" ");
     const turnIn = alternate ? `The Forever reference lists ${alternate}${ready.turnIn.referenceZone ? ` in ${ready.turnIn.referenceZone}` : ""}.` : null;
-    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, title: `Hand in ${ready.title}`, detail, turnIn, where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
+    add({ kind: "turnin", key: `hand-in:${ready.id}`, questId: ready.id, questTitle: ready.title, title: `Hand in ${ready.title}`, detail, turnIn, where, dir, evidence, source, destination: npc, npcId: ready.turnIn?.npcId, reason: `Ready to turn in according to ${sourceText}.`,
       spoken: `Hand in ${ready.title}${npc ? `${uncertain ? ", probably to" : " to"} ${npc}` : ""}${dir ? `, ${dir}` : ""}.` }, 75);
   }
   for (const active of log.active || []) {
@@ -49,7 +49,7 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
     const progress = active.total ? `${active.done}/${active.total}` : null;
     const evidence = where ? active.where.evidence || "recorded-objective" : "missing-location";
     const turnIn = active.turnIn?.name ? `${active.turnIn.evidence === "reference" ? "Check the hand-in with" : "When ready, turn in to"} ${active.turnIn.name}.` : null;
-    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), turnIn, progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${log.live && active.total ? " Objective details come from your save." : ""}`,
+    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, questTitle: active.title, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), turnIn, progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${log.live && active.total ? " Objective details come from your save." : ""}`,
       spoken: `${active.title}: ${active.next || "keep going"}${dir ? `, ${dir}` : ""}.` }, 59);
   }
   const training = advice.training;
@@ -61,7 +61,7 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
   const pick = zone?.quests?.[0];
   if (pick) {
     const { where, dir } = placed({ mapId: zone.mapId, mapName: zone.name, x: pick.x, y: pick.y });
-    add({ kind: "pickup", key: `pickup:${pick.id}`, questId: pick.id, title: `Pick up ${pick.title}`, destination: pick.giver, npcId: pick.npcId, detail: `From ${pick.giver}${zone.name ? ` in ${zone.name}` : ""}`, where, dir, evidence: where ? "reference" : "missing-location", source: "reference", reason: "Listed in the Forever leveling reference. Check availability in game.",
+    add({ kind: "pickup", key: `pickup:${pick.id}`, questId: pick.id, questTitle: pick.title, title: `Pick up ${pick.title}`, destination: pick.giver, npcId: pick.npcId, detail: `From ${pick.giver}${zone.name ? ` in ${zone.name}` : ""}`, where, dir, evidence: where ? "reference" : "missing-location", source: "reference", reason: "Listed in the Forever leveling reference. Check availability in game.",
       spoken: `Pick up ${pick.title} from ${pick.giver}${dir ? `, ${dir}` : ""}.` }, 25);
   }
   if (zone) {

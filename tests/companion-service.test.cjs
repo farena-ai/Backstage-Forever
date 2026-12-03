@@ -47,6 +47,22 @@ test('detour questions stay local with a model configured and honor disabled cha
  assert.equal(f.memory.draft('Alpha'),null);
 });
 
+test('a short solo finish uses live evidence locally and leaves the plan alone',async()=>{
+ const f=fixture();
+ f.service.advise=()=>({status:'ok',character:{name:'Alpha',level:16,live:true,position:{mapId:1454,x:.5,y:.5}},
+   log:{live:true},nextAction:{key:'quest:10',title:'Original pinned quest'},
+   recommendations:[{key:'hand-in:11',title:'Hand in Nearby Quest',kind:'turnin',source:'live',evidence:'verified-turn-in',
+     where:{mapId:1454,mapName:'Orgrimmar',x:.51,y:.5}}]});
+ const q='Help me do one worthwhile thing before I log off';
+ const result=await f.ask(q);
+ assert.match(result.text,/Hand in Nearby Quest.*Orgrimmar/s);
+ assert.match(result.text,/keep your.*plan/i);
+ assert.match((await f.ask(q,{shareProfile:false})).text,/Use my active character/);
+ assert.equal(f.seen.length,0);
+ await f.ask('How do I redeem this recipe before I log off?');
+ assert.equal(f.seen.length,1);
+});
+
 test('the current target answer stays offline and pauses when the game withholds it',async()=>{
  const f=fixture();
  const {identityHash, rememberLiveKey}=require('../src/core/live-bridge.cjs');

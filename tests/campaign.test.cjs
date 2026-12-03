@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { buildCampaign } = require("../src/core/campaign.cjs");
+const { buildCampaign, withCampaignReputation } = require("../src/core/campaign.cjs");
 const { defaultState } = require("../src/core/validation.cjs");
 
 const now = Date.parse("2026-12-01T12:00:00.000Z");
@@ -113,6 +113,85 @@ test("named supply methods keep acquisition history, eligibility, and saved pric
   assert.match(row.methods[0].detail, /Historical.*currently|Historical.*unknown/i);
   assert.match(row.methods[1].detail, /saved auction/i);
   assert.equal(campaign(s, { ...options, now: now + 8 * 86400000 }).supplies[0].methods.some(m => m.kind === "buy"), false);
+});
+
+test("maps an exact recipe shortfall to a qualified historical vendor", () => {
+  const s = state();
+  const w = s.profiles[0].readiness.workshop;
+  w.recipes.items[0].reagents = [material(2320, "Coarse Thread", 2)];
+  w.materials.items = [{ itemId: 2320, count: 1 }];
+  const { fixture, build, commit } = require("./fixtures/vendor-facts.cjs");
+  const { normalizeVendors } = require("../src/core/vendor-facts.cjs");
+  const vendorPack = normalizeVendors(fixture(), { build, commit });
+  const result = campaign(s, { vendorPack });
+  assert.equal(result.supplyStops.length, 1);
+  const [stop] = result.supplyStops;
+  assert.equal(stop.key, "supply:10:2320");
+  assert.equal(stop.kind, "supply");
+  assert.equal(stop.manual, true);
+  assert.equal(stop.source, "reference");
+  assert.equal(stop.evidence, "reference");
+  assert.equal(stop.where.mapId, 1456);
+  assert.match(stop.detail, /1 short.*last saved.*stock/i);
+  assert.match(stop.reason, /Test Brew/);
+
+  for (const change of [
+    profile => { profile.faction = "Alliance"; },
+    profile => { profile.clientBuild = "1.61.0.70862"; },
+    profile => { profile.readiness.workshop.materials.complete = false; },
+    profile => { profile.readiness.workshop.materials.items[0].count = 2; },
+  ]) {
+    const altered = structuredClone(s);
+    change(altered.profiles[0]);
+    assert.equal(campaign(altered, { vendorPack }).supplyStops, undefined);
+  }
+  assert.equal(campaign(s, { vendorPack, now: now + 8 * 86400000 }).supplyStops, undefined);
+  const dispersed = structuredClone(vendorPack);
+  dispersed.vendors[0].positions.push({ mapId: 1456, x: .9, y: .9 });
+  assert.equal(campaign(s, { vendorPack: dispersed }).supplyStops, undefined);
+});
+
+test("campaign chooses the observed skill for a matching pinned profession objective", () => {
+  const s = state();
+  const p = s.profiles[0];
+  const w = p.readiness.workshop;
+  w.professions.items.push({ skillLineId: 164, professionId: 1, name: "Blacksmithing", rank: 20, maxRank: 75 });
+  w.recipes.items.push({ ...structuredClone(brew), id: 101, skillLineId: 164, name: "Test Smithing" });
+  assert.equal(campaign(s).next.action.recipeId, 100);
+  s.objectives = [{
+    id: "smithing", profileId: p.id, sourceId: p.source.id, build: p.clientBuild, baselineAt: updatedAt,
+    kind: "profession", title: "Blacksmithing", skillLineId: 164, targetRank: 21,
+  }];
+  assert.equal(campaign(s).next.action.recipeId, 101);
+  s.objectives[0].sourceId = "previous-game-identity";
+  assert.equal(campaign(s).next.action.recipeId, 100);
+});
+
+test("a verified turn-in can show the documented reward toward a pinned faction without claiming earned progress", () => {
+  const p = profile("Mage");
+  const s = state({ ledger: { reputations: { seenAt, factions: [
+    { id: 76, name: "Orgrimmar", standing: 4, value: 2900, min: 0, max: 3000, observedAt: seenAt, observedBuild: p.clientBuild },
+  ] } } });
+  s.objectives = [{
+    id: "reputation", profileId: p.id, sourceId: p.source.id, build: p.clientBuild, baselineAt: updatedAt,
+    kind: "reputation", title: "Orgrimmar", factionId: 76, targetStanding: 5,
+  }];
+  const view = campaign(s);
+  const pack = { build: p.clientBuild, quests: { 228: { rewards: { reputation: [{ factionId: 76, amount: 75 }] } } } };
+  const step = { kind: "turnin", questId: 228, source: "live", evidence: "verified-turn-in",
+    where: { mapId: 1454, x: .4, y: .3 }, reason: "Ready in WoW." };
+  const advice = { profileId: p.id, nextAction: step, recommendations: [step], expedition: { next: step, stops: [step], completed: [] } };
+  const updated = withCampaignReputation(advice, view, pack);
+  assert.match(updated.nextAction.reason, /lists 75 Orgrimmar reputation.*last saved.*100/i);
+  assert.deepEqual(updated.expedition.next, updated.nextAction);
+  assert.deepEqual(updated.expedition.stops, updated.recommendations);
+  assert.equal(view.reputationGoal.remaining, 100);
+  assert.equal(advice.nextAction.reason, "Ready in WoW.");
+  assert.equal(withCampaignReputation(advice, view, { ...pack, build: "1.61.0.123" }), advice);
+  const other = { ...advice, profileId: "another" };
+  assert.equal(withCampaignReputation(other, view, pack), other);
+  s.objectives[0].completion = { via: "reputation-standing", at: "2026-12-01T11:30:00.000Z" };
+  assert.equal(campaign(s).reputationGoal, undefined);
 });
 
 test("dated mount savings and a saved attunement inform outlook without predicting unlocks", () => {

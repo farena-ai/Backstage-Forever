@@ -406,7 +406,7 @@ class Live {
     }
     if (t - this.lastExpire >= EXPIRE_MS || t < this.lastExpire) {
       this.lastExpire = t;
-      try { this.guilds.expire(t); } catch (e) { this.note(`live expiry failed: ${e && e.code ? e.code : "error"}`); }
+      try { this.guilds.expire(t); this.store.soloNotices.prune(t); } catch (e) { this.note(`live expiry failed: ${e && e.code ? e.code : "error"}`); }
     }
   }
 

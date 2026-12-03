@@ -236,7 +236,7 @@ function shortPath(target) {
     await page.waitForFunction(async()=>((await window.backstage.bootstrap()).state.journeys[0].title==="A renamed evening"));
     await adventure();await page.getByRole("button",{name:"Start quest session",exact:true}).click();await page.locator("[data-company-journey]").waitFor();
     assert.equal((await savedState()).journeys.length,1);assert.equal((await savedState()).journeys[0].id,journeyId);
-    assert.match(await page.getByRole("status").innerText(),/existing quest session/);
+    assert.match(await page.locator("#toast").innerText(),/existing quest session/);
     assert.equal(await page.getByLabel("Plan title",{exact:true}).inputValue(),"A renamed evening");
     // Fail once before the real handler: error is visible and a single retry reuses.
     await adventure();await app.evaluate(()=>directorUi.failOnce=true);
@@ -279,7 +279,7 @@ function shortPath(target) {
     // Actual restart retains sessions and options; starting again reuses the exact baseline.
     await app.close();app=null;await launch();await page.getByRole("heading",{name:"Aeralyn",exact:true}).waitFor();await navigate(page,"adventure");await expandDirector();
     await page.getByRole("button",{name:"Start quest session",exact:true}).click();await page.locator("[data-company-journey]").first().waitFor();
-    assert.equal((await savedState()).journeys.length,2);assert.match(await page.getByRole("status").innerText(),/existing quest session/);
+    assert.equal((await savedState()).journeys.length,2);assert.match(await page.locator("#toast").innerText(),/existing quest session/);
     // A deliberate import replaces the same profile ID and all Director evidence.
     const imported=await savedState();imported.profiles.find(p=>p.id===first).quests=[];
     const backup=path.join(dir,"replacement.json");await fs.writeFile(backup,JSON.stringify(imported));
