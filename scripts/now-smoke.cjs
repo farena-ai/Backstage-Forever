@@ -463,8 +463,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
     const returned = await page.evaluate(() => backstage.questLoop());
     assert.equal(returned.nextAction.key, prior.nextAction.key);
+    assert.equal(returned.expedition, null, "undo retires the temporary expedition and restores the original route");
     assert.equal(await page.evaluate(id => backstage.adventureOpportunity(id, "add"), offered.opportunity.id), false);
-    await page.getByRole("button", { name: "End expedition", exact: true }).click();
     await page.getByRole("button", { name: "Clear objective", exact: true }).click();
     await page.waitForFunction(async () => !(await backstage.questLoop()).expedition && state.objectives.length === 0);
 
