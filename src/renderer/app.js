@@ -2132,7 +2132,7 @@ root.addEventListener("click", (event) => {
       page = navigation.page;
       render();
       if (page === "how-to") root.querySelector("#how-to-search")?.focus();
-      if (button.matches("[data-dispatch-destination], [data-how-to-destination]")) root.querySelector("#main-content")?.focus();
+      if (button.hasAttribute("data-dispatch-destination") || button.hasAttribute("data-how-to-destination")) root.querySelector("#main-content")?.focus();
       if (page === "quest-guide") {
         const epoch = stateMutationEpoch;
         const id = state.activeProfileId,request=++questStatusRequest,saved=JSON.stringify(profile());
