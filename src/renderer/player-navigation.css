@@ -240,7 +240,7 @@
 }
 @media (min-width: 761px) and (max-width: 1100px) {
   .content:has(.party-expedition) .party-dossier {
-    margin: 10px 0;
+    margin: 5px 0;
   }
   .content:has(.party-expedition) .party-plan {
     padding: 8px 12px;
@@ -382,6 +382,9 @@
 
 /* Keep Party's first manual action above the fold without shrinking its artwork or role controls. */
 @media (max-width:1100px) {
+ .content:has(>[data-party]){padding-top:8px}
+ .content:has(>[data-party])>.party-expedition{gap:10px}
+ .content:has(>[data-party]) .party-plan h2{margin-block:4px 6px}
  .content:has(>[data-party])>.player-section{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
  .content:has(>[data-party])>.player-section .player-section-heading{display:none}
  .content:has(>[data-party])>.player-section .professions-shortcut{margin-top:0;min-height:32px;padding:6px 10px}

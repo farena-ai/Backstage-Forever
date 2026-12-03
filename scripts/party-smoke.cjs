@@ -72,6 +72,9 @@ function shortPath(target) {
     await navigate(page,'party');assert.equal(await page.getByRole('button',{name:'Party',exact:true}).count(),1,'Party navigation exists');await party();
     assert.equal(await page.locator('.party-role-art svg').count(),4,'Each role has its own illustrated insignia');assert.match(await page.locator('[data-party]').innerText(),/Equipment.*Known empty/s);assert.match(await page.locator('.party-source').innerText(),/saved|addon/i);
     assert.equal(await page.getByLabel('Your chosen role',{exact:true}).inputValue(),'unspecified');await capture('alliance-full');
+    const helpInk = await page.locator(".party-cooperation-help summary").evaluate(node =>
+      getComputedStyle(node).color.match(/\d+/g).slice(0, 3).map(Number));
+    assert.ok(Math.max(...helpInk) <= 110, "Quest together has dark ink on parchment");
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,700));await page.evaluate(()=>document.querySelector('.main').scrollTo(0,0));
     await capture('alliance-compact');assert.ok(await page.locator('[data-party] .ph-sub').evaluate(n=>n.getBoundingClientRect().height>0&&n.getBoundingClientRect().bottom<=n.closest('.page-hero').getBoundingClientRect().bottom),'Hero character identity remains visible');let box=await page.locator('[data-party-create]').boundingBox();console.log('compact action',box);assert.ok(box.y>=0&&box.y+box.height<=700,'Compact primary action is visible');await assertSelectContrast(page);await capture('alliance-compact');
     const layoutEvidence=[];

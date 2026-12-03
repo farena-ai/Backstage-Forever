@@ -9138,6 +9138,16 @@
           "action": null,
           "section": "Changes",
           "text": "Read release highlights without cut-off words. Long highlights end at a sentence or word boundary in the update notice."
+        },
+        {
+          "id": "compact-party-actions",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Reach Party setup in a smaller window. The first checklist action fits in the compact layout, and Quest together uses darker text on parchment."
         }
       ]
     }
