@@ -140,7 +140,7 @@ const { defaultState } = require("../src/core/validation.cjs");
         ? "company"
         : ["game", "connections", "updates", "privacy"].includes(id)
           ? "game"
-          : ["report", "reports", "guild-guide"].includes(id) ? "guide" : id;
+          : ["report", "reports", "guild-guide", "how-to"].includes(id) ? "guide" : id;
       assert.equal(
         await page
           .locator('.rail [aria-current="page"]')
@@ -395,7 +395,7 @@ const { defaultState } = require("../src/core/validation.cjs");
     for (const [section, tabs] of [
       ["Adventure", ["Next step", "Professions", "Practice Lab"]],
       ["Settings", ["Game connection", "AI connection", "Updates"]],
-      ["Help", ["Field guide"]],
+      ["Help", ["Field guide", "How-To"]],
     ]) {
       const secondary = page
         .getByRole("navigation", { name: section==="Adventure"?"Main navigation":"Settings and help", exact: true })
@@ -414,6 +414,40 @@ const { defaultState } = require("../src/core/validation.cjs");
         assert.equal(await tab.getAttribute("aria-current"), "page");
       }
     }
+    await navigate(page, "now");
+    const openNativeHowTo = () => app.evaluate(({ Menu, BrowserWindow }) => {
+      const menu = Menu.getApplicationMenu();
+      const item = menu.getMenuItemById("open-how-to");
+      if (!item || item.accelerator !== "F1") throw Error("How-To is missing from the native Help menu");
+      item.click({}, BrowserWindow.getAllWindows()[0]);
+    });
+    await openNativeHowTo();
+    const search = page.getByRole("searchbox", { name: "Search the guide" });
+    await search.waitFor();
+    await search.fill("stuck waiting");
+    await page.locator("#how-to-topic-heading").filter({ hasText: "Fix a connection that is stuck waiting" }).waitFor();
+    await page.evaluate(() => render());
+    assert.equal(await search.inputValue(), "stuck waiting");
+    await page.getByRole("button", { name: "Open Game connection", exact: true }).click();
+    await page.waitForFunction(() => page === "game");
+    await openNativeHowTo();
+    await search.fill("no-relevant-topic-123");
+    await page.getByRole("heading", { name: "No matching instructions" }).waitFor();
+    await page.getByRole("button", { name: "Show all topics" }).click();
+    await page.getByLabel("Category", { exact: true }).selectOption("groups");
+    const partyTopic = page.getByRole("button", { name: "Plan and quest with a party", exact: true });
+    await partyTopic.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "how-to-topic-heading");
+    assert.match(await page.locator("[data-how-to-article]").innerText(), /\/bf party guide on/);
+    await captureShot("how-to");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      w.setContentSize(984, 635);
+      w.webContents.setZoomFactor(2);
+    });
+    await captureShot("how-to-zoom200");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
     await navigate(page, "updates");
     await page.evaluate(() => refreshUpdateWidgets());
     assert.equal(
@@ -429,6 +463,17 @@ const { defaultState } = require("../src/core/validation.cjs");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await navigate(page, "quest-guide");
     await captureShot("quest-zoom200-reduced");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+    await navigate(page, "game");
+    await page.getByRole("button", { name: "Set up my companion", exact: true }).click();
+    const setupHelp = page.locator(".setup-footer").getByRole("button", { name: "How-To", exact: true });
+    await setupHelp.click();
+    await page.locator("[data-how-to-setup]").waitFor();
+    await search.fill("/reload");
+    await page.locator("#how-to-topic-heading").filter({ hasText: "Import your first character" }).waitFor();
+    assert.equal(await page.locator("[data-how-to-article] [data-nav]").count(), 0);
+    await page.getByRole("button", { name: "Back to setup", exact: true }).click();
+    await setupHelp.waitFor();
     await fs.writeFile(
       path.join(capture, "manifest.json"),
       JSON.stringify(
@@ -443,7 +488,7 @@ const { defaultState } = require("../src/core/validation.cjs");
       ),
     );
     console.log(
-      "Player shell actual Electron PASS: 7 primary + 2 secondary, 14 visible destinations (all 11 legacy routes plus Map and Now), preserved custom class, disclosures, keyboard, 26 faction/full/compact/secondary/tool/zoom captures.",
+      "Player shell Electron PASS: routes, keyboard focus, compact layouts, native How-To menu, search and setup return.",
     );
   } finally {
     clearTimeout(watchdog);

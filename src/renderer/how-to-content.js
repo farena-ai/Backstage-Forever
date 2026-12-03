@@ -1,0 +1,271 @@
+"use strict";
+(function (root) {
+  const categories = [
+    { id: "setup", label: "Set up & connect" },
+    { id: "play", label: "Quest, explore & travel" },
+    { id: "ai", label: "Use Companion & AI" },
+    { id: "characters", label: "Characters & gear" },
+    { id: "craft", label: "Professions & Ledger" },
+    { id: "groups", label: "Dungeons & groups" },
+    { id: "support", label: "Settings & support" },
+  ];
+  const topics = [];
+  function topic(category, id, route, title, keywords, steps, note) {
+    topics.push({ category, id, route, title, keywords, steps, note });
+  }
+  topic("setup", "connect-game", "game", "Connect WoW Forever", "install setup first run find my game folder _forever_ open forever",
+    ["Open Settings → Game connection and choose Set up my companion.",
+     "Let BF look for the game. If it asks, select the Forever client folder (_forever_) or its parent.",
+     "Let BF prepare the addon. Open Forever through BF if offered, or start it as you normally do."]);
+  topic("setup", "first-character", "game", "Import your first character", "reload snapshot first save initial import missing character login cannot see my character can't see my character don't see my character",
+    ["At WoW’s character screen, make sure BackstageForever is enabled in AddOns and enter the world.",
+     "Log out normally to save, or type /reload in WoW to save and keep playing. BF reads the save automatically.",
+     "Check the top character picker. Repeat once for each alt you want to see in BF."],
+    "BF can import characters the addon has seen and saved. It cannot list every character on your WoW account.");
+  topic("setup", "follow-wow", "characters", "Follow WoW or pin an alt", "switch characters right toon wrong character alt auto follow pin",
+    ["Leave Follow WoW on to let BF switch to a known character as you play.",
+     "Choose a different character in the top picker to pin that view while you play another.",
+     "Choose Resume Follow WoW when you want Now, World Map, and Companion to follow your game again."]);
+  topic("setup", "repair-game", "game", "Fix a connection that is stuck waiting", "stuck waiting not working addon missing no data fix connection refresh repair can't read",
+    ["Choose Fix connection in the header, or open Settings → Game connection and review the current status.",
+     "If BF prepared the addon while WoW was open, restart the game so it can find the new files. Check AddOns at the character screen.",
+     "Enter the world, then log out or voluntarily reload to give BF the first save. Use the repair action if BF reports missing files."],
+    "Files prepared means BF placed the addon files. A character snapshot confirms that the game saved them running.");
+  topic("setup", "live-link", "game", "Understand Live and Last saved", "live link white line bar minimized remote desktop hdr /bf live safe stale last saved",
+    ["Look beside the active character to see whether BF has live information or a saved snapshot.",
+     "If WoW is minimized, bring it back. Enable Read my live position from the game window in BF, then use /bf live on in WoW chat.",
+     "If remote desktop or display settings make the live strip unreadable, type /bf live safe in WoW."],
+    "Live information depends on the supported client, desktop platform, selected character and fields the game can share.");
+  topic("setup", "partner-addons", "game", "Install or update Questie and GatherMate2", "how to install questie questiedb gathermate2 tomtom auctionator addon manager partners",
+    ["On Windows, close WoW and open Settings → Game connection → Addons for Forever.",
+     "Choose Check for updates, then Install or Update on the addon you want. Questie includes its companion QuestieDB package when supported.",
+     "Use Update installed addons to refresh the managed addons you already use. Enable the addon in WoW when you start it again."],
+    "Use the publisher links for addons that BF lists without a built-in installer.");
+  topic("setup", "accountless", "guide", "Start without an account or AI", "field guide beginner manual solo first launch no login welcome tour",
+    ["Open Help → Field guide or replay the welcome tour if you want a quick overview.",
+     "Connect your game, create a manual character, or start planning without a character.",
+     "Try Now and World Map first. You can configure AI and guild services later if you want them."]);
+
+  topic("play", "now", "now", "Decide what to do next", "now live overview where to level next stop moment xp",
+    ["Open Now and check the character and freshness in the header.",
+     "Read Do this next. Use Show on map for a located step or Open quest for its details.",
+     "Open On the horizon for later options, or Recent moments to choose which live moments pop up."]);
+  topic("play", "mini-now", "now", "Keep a small guide beside WoW", "mini now overlay always on top small window field watch",
+    ["Open Now and choose Mini Now beside the character banner.",
+     "Move the small window somewhere you can read it while playing. Use the full Now page to change your plan.",
+     "Return to BF when you want to review map details or answer a connection prompt."]);
+  topic("play", "search-world", "quest-guide", "Search quests, NPCs, items, and commands from any screen", "search everything ctrl k world finder spell boss look up",
+    ["Choose Search everything on the left rail or press Ctrl+K.",
+     "Type the name of a quest, NPC, item, spell, zone, boss, or command.",
+     "Use the arrow keys and Enter to open a result. Press Escape to return to your screen."]);
+  topic("play", "expedition", "now", "Start or wrap up an expedition", "live expedition session length detour plan route wrap up keep my plan",
+    ["On Now, pick a session length under Live Expedition and choose Start expedition.",
+     "Follow the same next stop on Now, World Map, or Companion. BF advances when it observes supported progress.",
+     "Preview a suggested detour if it is useful, or keep your plan. Use the wrap-up option when you are nearly done."]);
+  topic("play", "adventure", "adventure", "Choose a goal and plan a session", "adventure director discovery mode hints what if goal pin",
+    ["Open Adventure → Next step and choose what you want to work on.",
+     "Review the suggested steps and pin a quest, profession, or reputation goal when offered.",
+     "Use Discovery Mode if you prefer to reveal details yourself."]);
+  topic("play", "map", "world-map", "Find and follow a point on World Map", "map pin waypoint focus on my plan directions coordinates filter living atlas",
+    ["Open World Map and select a zone or follow your character’s position.",
+     "Search for a place or select a marker. Read its source and use the waypoint action when one is available.",
+     "Choose Focus on my plan to reduce unrelated markers. Expand Living Atlas for private landmarks and recorded trail."]);
+  topic("play", "quest", "quest-guide", "Find a quest, its objective, and its receiver", "quest guide npc turn in hand-in missing pin rewards quest chain",
+    ["Open Quests and search by title. Check whether the quest is active, ready, or a reference entry.",
+     "Open the quest and read its objectives, rewards and chain details where available.",
+     "Use the map action if BF has a location. Check whether it is a game point, a reviewed reference, or an approximate area."]);
+  topic("play", "zones", "zones", "Find a zone for your level", "zones where to level level range faction leveling zone",
+    ["Open Adventure → Zones or the Where to level list on Now.",
+     "Compare the area’s level range and quest coverage with your current level.",
+     "Open the zone on World Map and check local quests before you travel."]);
+  topic("play", "travel", "travel", "Compare walking, flights, and transport", "flight path walking boat zeppelin hearth thunder bluff stonetalon routes travel directions",
+    ["Open Adventure → Travel and pick your origin and destination.",
+     "Review supported routes for your faction. Check flight-path discovery, transfer steps, and whether a time is measured or estimated.",
+     "Open the route or ask Companion for an available walking itinerary."],
+    "A missing route means BF lacks verified coverage for that connection. Check the in-game flight master or map when needed.");
+  topic("play", "route", "guided-route", "Follow and edit a guided route", "route editor next stop skip ordered path waypoints",
+    ["Open Adventure → Guided route and choose or review a route for your selected character.",
+     "Read the current step and open its map point if available.",
+     "Use the route controls to skip a step, resume one, or change the route when your priorities change."]);
+  topic("play", "commands", "commands", "Use the in-game Compass and slash commands", "move hide show adventure box popup arrow macro /bf hide /bf show /bf next /bf help sell junk",
+    ["In WoW chat, type /bf help to see command groups, or open Help → Commands in BF to search examples.",
+     "Drag the Compass by its title. Collapse or close it with its controls, or use /bf hide and /bf show.",
+     "Type /bf next for a supported quest arrow. Use BF Layers on the WoW map to choose which map information to show."]);
+  topic("play", "coverage", "coverage", "Check what BF knows about a zone", "data coverage missing npc outdated forever source build no location",
+    ["Open Help → Data coverage and choose the zone you are interested in.",
+     "Check the compatible build and look at the covered quest and location details.",
+     "Use Help → Report a problem to share a missing or incorrect entry you can describe."]);
+
+  topic("ai", "ask", "assistant", "Ask Companion about your character", "ai ask chat current npc quest prompt character context send enter offline",
+    ["Open Companion and ask a specific question about your quest, destination or goal.",
+     "Leave Use my active character checked if you want BF to use that character’s details. Review the current context and freshness label.",
+     "Press Enter to send or Shift+Enter for a new line. Check the sources and any map action in the response."],
+    "Local references can answer supported travel, quest and NPC questions without an AI provider.");
+  topic("ai", "providers", "connections", "Connect an AI provider and choose a model", "openai chatgpt anthropic claude grok xai ollama cloud api key oauth model picker subscription",
+    ["Open Settings → AI connection and choose a provider. For local Ollama, start Ollama and install a model using Ollama before selecting it in BF.",
+     "For a cloud API, save its key in the provider’s API mode. If BF offers subscription sign-in for that provider, choose it and finish the official sign-in.",
+     "Choose an available model. Use Refresh models if the list is empty, then try a short WoW question in Companion."],
+    "Chat subscriptions and API access are separate. Check the mode, model access and charges for your own account. Grok uses xAI API mode in this build.");
+  topic("ai", "ai-retry", "connections", "Fix an empty model list or failed answer", "refresh models no model api error bad credentials billing claude code connect",
+    ["Confirm the selected provider and sign-in mode under Settings → AI connection.",
+     "Check that Ollama is running locally, or that your cloud account has access to the model. Claude subscription sign-in requires the supported official Claude Code executable.",
+     "Use Refresh models, then pick a listed model and check the save status before trying Companion again."]);
+  topic("ai", "in-game-ask", "game", "Set up the in-game Companion handoff", "ask in game companion bridge windows game questions",
+    ["Open Settings → Game connection and review the Ask in game controls.",
+     "Connect the live link, review whether the active character can accompany questions, and turn on the feature if you want it.",
+     "Use the in-game instructions shown in that panel. Review the question and answer in the desktop Companion if needed."]);
+  topic("ai", "voice", "assistant", "Dictate a question or hear directions", "voice speech read aloud hands free field guide microphone windows",
+    ["Open Companion and expand Voice. Select an available local voice or recognizer if the app offers one.",
+     "Hold the field-guide control while speaking a supported question, then release it.",
+     "Review the answer and open its waypoint if offered. On Now, use Speak steps to hear the current plan."],
+    "Voice uses supported Windows speech features. Check availability in the Voice panel.");
+  topic("ai", "memory", "assistant", "Review what Companion remembers", "memory conversation session clear private share profile report answer",
+    ["In Companion, expand its memory controls to review saved entries.",
+     "Choose what to include before asking, and review or remove entries you no longer want.",
+     "Use Clear conversation when starting over. Use Review and report last answer to inspect a report before sending it."]);
+
+  topic("characters", "journal", "characters", "Keep a character journal and set goals", "journal character notes manual profile race faction goals",
+    ["Choose a character in the header and open Characters → Journal.",
+     "Review the imported details or create a manual character if you are planning without a game save.",
+     "Add your notes and goals, then switch characters to keep each journal separate."]);
+  topic("characters", "alts", "alts", "Compare alts and plan Legacy challenges", "all characters alt roster legacy points challenges compare",
+    ["Open Characters → All characters to review the characters BF has recorded.",
+     "Use the Legacy roster planner from Characters to compare candidates and assign challenges.",
+     "Confirm completed unlocks against the in-game Legacy panel before recording progress or spending points."]);
+  topic("characters", "gear", "sheet", "Compare gear and plan upgrades", "character sheet item level stats gear plan sets /bf set save /bf set wear",
+    ["Open Characters → Sheet to inspect equipped gear, empty slots and captured stats.",
+     "Open Gear plan and set the stats you care about. Check where each suggested item comes from.",
+     "In WoW, /bf set save dungeon records the outfit you are wearing. Use the Commands guide for equipping and other set commands."]);
+  topic("characters", "talents", "talents", "Plan talents and training", "talent tree class academy trainer cost spend talent build",
+    ["Open Characters → Talents and choose your character’s class or available guide.",
+     "Compare the saved setup with the plan before spending a point.",
+     "Review suggested training and costs when available, then make your choices in WoW."]);
+  topic("characters", "journey", "journey", "Replay your recorded adventure", "journey replay landmarks chapters track timeline discoveries",
+    ["Open Characters → Journey and choose Adventure replay.",
+     "Step through the recorded chapters. Select a visit to open its saved point on World Map.",
+     "Use Living Atlas on World Map to review or clear recording history for that character."]);
+  topic("characters", "badges", "badges", "Find badges and see progress", "badge case achievements medals unlock",
+    ["Open Characters → Badges or select Open Badge Case on Now.",
+     "Choose a badge to see how it is earned and what BF has recorded.",
+     "Check the selected character and the latest save if recent progress is missing."]);
+
+  topic("craft", "professions", "preparation", "Plan a recipe and find ingredients", "profession coach workshop recipe book reagents herb mining gather craft materials trainer",
+    ["Open Adventure → Professions and choose the profession and recipe you want.",
+     "Set the number of crafts and compare what you carry with the missing reagents.",
+     "Open a material’s available source or add the checklist to a plan. Check World Map for dated gathering records."],
+    "A historical gathering mark shows where a material was observed. Check the area yourself for current availability.");
+  topic("craft", "find-item", "ledger", "Find an item across your characters", "where is my item bags bank mail inventory alt storage search",
+    ["Open each character’s bank or mailbox in WoW once with the addon enabled and let the game save.",
+     "Open Ledger → Bags & bank, then search the item name and check which character and location have it.",
+     "Read the observation date before switching characters or visiting the bank."]);
+  topic("craft", "gold", "ledger-gold", "Track gold, prices, and mount savings", "gold economy auction house price riding mount saving /bf prices",
+    ["Open Ledger → Gold & prices to review balances and set a savings goal.",
+     "If you want price history, use the price-recording option in WoW and browse the Auction House yourself.",
+     "Check the recorded date before using a price to budget or buy an item."]);
+  topic("craft", "profit", "ledger-crafts", "Estimate craft profit", "craft profit auction reagent market price workshop",
+    ["Open Ledger → Craft profit, choose a character, and find the recipe in the table.",
+     "Review the reagent costs and price observations BF has for the product.",
+     "Use the estimate to compare crafts. Confirm current prices before spending gold."]);
+  topic("craft", "reputation", "ledger-reputation", "Track reputation toward a target", "reputation standing rep faction exalted",
+    ["Open Ledger → Reputation to review standings captured on the selected character.",
+     "Choose a faction and record or pin your next standing goal if available.",
+     "Check the dates on observations when comparing progress across characters."]);
+  topic("craft", "material-map", "world-map", "Find gathering observations near you", "living resource atlas nodes herbs ore mining herbalism gathermate2",
+    ["Open World Map and expand Living resource atlas.",
+     "Choose a gathered material or inspect the sources for a saved recipe. Check the dates and source labels on the map.",
+     "With GatherMate2 installed, use /bf nodes partner in WoW to see a few nearby historical notes for a gathering profession you know."]);
+  topic("craft", "cooldowns", "ledger-cooldowns", "Check profession cooldowns", "cooldowns transmute ready next reset tradeskill",
+    ["Open Ledger → Cooldowns and check which character owns each cooldown.",
+     "Look for its recorded ready time before logging onto that character.",
+     "Use Plans → Calendar when you want to see cooldowns alongside other dates."]);
+
+  topic("groups", "plans", "company", "Save a plan or checklist", "my plans campaign trip session calendar supplies plan pack",
+    ["Open Plans → My plans and choose the checklist or activity you want to prepare.",
+     "For a dungeon plan, choose the character, dungeon, role and date. Look for matching preparation in Now and Companion.",
+     "Check items off as you go. Review any plan pack you import before accepting it."]);
+  topic("groups", "calendar", "calendar", "See upcoming events and reminders", "calendar dates mail expires resets reminders cooldowns",
+    ["Open Plans → Calendar and choose the date you want to review.",
+     "Check each event’s time and character. The calendar also shows available mail expiry and cooldown observations.",
+     "Open the related plan or use the Guild page to review an event and sign up."]);
+  topic("groups", "party", "party", "Plan and quest with a party", "tank healer dps party board lfg party guide group shared quest",
+    ["Open Plans → Party to set a plan, roles or a realm-board listing.",
+     "In WoW, use /bf party guide on if you want shared quest progress with party members who opt in.",
+     "Use Show shared quest on map from the outlook when BF verifies a point for your current stage."]);
+  topic("groups", "guild", "guild", "Link a guild, sign up, or view a rally", "guild link discord bot invite code /bf guild link permissions sign up rally officer",
+    ["Open Plans → Guild and follow the guild-link setup or your guild’s invite instructions.",
+     "Use Guild & Party guide for the current in-game steps and the roles that can create, rotate or share a link.",
+     "Open an event to sign up, review readiness, or view an officer’s rally point. If Discord is available, follow the connection controls in Guild."],
+    "Discord access depends on the service and your server permissions. Guild plans and sign-ups can be used separately.");
+  topic("groups", "guild-guide", "guild-guide", "Troubleshoot Guild and Party setup", "guild waiting discord connection unavailable test post bot help connect",
+    ["Open the Guild & Party guide from the Field guide or the Guild page.",
+     "Match the steps to your role. Check the selected WoW character, the guild membership and the connection status.",
+     "If Discord is unavailable, check the Guild page for service status. Use Help → Report a problem if the link is still stuck."]);
+  topic("groups", "dungeons", "dungeons", "Prepare for a dungeon or raid", "dungeon raid atlas boss tips loot fieldbook enter level",
+    ["Open Adventure → Dungeons & raids, then pick the instance.",
+     "Review its published or observed level information, quests, loot and encounter notes.",
+     "Choose a role or practice a reviewed encounter where available. Check keys and attunements before leaving."]);
+  topic("groups", "runs", "run-history", "Review dungeon run history", "run history recorded encounters dungeon clears saved runs recap",
+    ["From Adventure → Dungeons & raids, open Run history.",
+     "Choose the recorded run you want and check its character, date and observations.",
+     "If a run is missing, check the selected character and whether the addon captured and saved it."]);
+  topic("groups", "keys", "attunements", "Check keys and attunements", "keys attunements access locked keyring prerequisites",
+    ["Open Keys & attunements from Adventure → Dungeons & raids.",
+     "Choose the instance and review the requirements and any captured character evidence.",
+     "Use the game to confirm access if BF shows an unknown requirement or a saved result."]);
+  topic("groups", "practice", "practice-lab", "Rehearse an encounter offline", "practice lab rehearsal tank heal dps training boss simulation",
+    ["Open Adventure → Practice Lab or enter from a supported dungeon briefing.",
+     "Choose the lesson, role, or scenario available for that encounter.",
+     "Step through the choices and review feedback. You can repeat the drill before joining a real group."]);
+
+  topic("support", "updates", "updates", "Install a BF update and read what changed", "check for updates restart installer progress update could not verified whats new release",
+    ["Open Settings → Updates and choose Check for updates. Read the release highlights when an update is offered.",
+     "On Windows, wait for Ready, then choose Restart and update. Watch the installer window for progress.",
+     "If the update cannot download, retry or use Open Releases for the correct platform installer."],
+    "Update options depend on your desktop platform. Keep the app open while it downloads a Windows update.");
+  topic("support", "sharing", "privacy", "Review privacy and community sharing", "privacy sharing disable telemetry analytics map upload contributor community diagnostics",
+    ["Open Settings → Privacy & sharing and review each switch for community sharing, install reporting and error reports.",
+     "Change the switches you want and read the descriptions of what they control.",
+     "Use the community controls in Game connection to review or forget contributions when available."]);
+  topic("support", "backup", "guide", "Back up or recover your journal", "backup export import restore reset data recovery transfer another pc",
+    ["Open Help → Field guide and find Backups, updates and starting over.",
+     "Choose Export backup and keep the file somewhere you can find it. On another installation use Import backup and review what it replaces.",
+     "Enter provider credentials separately and reconnect the game on that computer. If BF offers startup recovery, review the recovery point before restoring."]);
+  topic("support", "helper-settings", "game", "Choose in-game helpers and reuse settings", "settings profiles desktop view presets layout addon helper warnings junk battlefield /bf profile",
+    ["Open Settings → Game connection and find the in-game helper or desktop view controls.",
+     "Review the available preferences for the selected character, such as map and Compass options, notices, or button sizes.",
+     "For addon settings you want to keep or transfer, open the in-game settings profile panel with /bf profile and follow its export or import steps."]);
+  topic("support", "report", "report", "Report a problem with useful details", "support bug diagnostics send report screenshot missing quest",
+    ["Open Help → Report a problem and describe what you were doing and what happened.",
+     "Include the screen, version, and visible status or error. Preview any diagnostics included with your report.",
+     "Review the contents and send when ready. Open My reports later to check for a reply."]);
+  topic("support", "reports", "reports", "Find a reply to your support report", "my reports inbox reply response support",
+    ["Open Help → My reports to find reports sent from this installation.",
+     "Select the relevant report and review its status or reply.",
+     "Keep any report reference handy if you need to follow up from another installation."]);
+  topic("support", "using-help", "how-to", "Find answers in How-To", "how-to help offline manual topic search instructions",
+    ["Open Help → How-To from the top menu or the Help tabs inside BF.",
+     "Search for a feature, a command, or the words you see on screen. Pick a topic and read its steps.",
+     "Use the screen button below the steps to go straight to the tool."]);
+
+  const stop = new Set(["a", "an", "can", "do", "how", "i", "is", "me", "my", "the", "to", "where"]);
+  const normalize = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const index = topics.map(entry => ({
+    entry,
+    title: normalize(entry.title),
+    words: normalize(entry.keywords),
+    body: normalize([...entry.steps, entry.note || ""].join(" ")),
+  }));
+  function findTopics(value = "", category = "") {
+    const phrase = normalize(value);
+    const tokens = phrase.split(" ").filter(word => word && !stop.has(word));
+    return index.filter(({ entry }) => !category || entry.category === category).map(({ entry, title, words, body }) => {
+      if (!tokens.length) return { entry, score: 1 };
+      const weights = tokens.map(token => title.includes(token) ? 6 : words.includes(token) ? 4 : body.includes(token) ? 1 : 0);
+      return { entry, score: weights.every(Boolean) ? weights.reduce((sum, weight) => sum + weight, 0) +
+        (phrase && (title.includes(phrase) || words.includes(phrase)) ? 12 : 0) : 0 };
+    }).filter(row => row.score).sort((left, right) => right.score - left.score).map(row => row.entry);
+  }
+  const content = { categories, topics, findTopics };
+  if (typeof module === "object" && module.exports) module.exports = content;
+  else root.HowToContent = content;
+})(globalThis);

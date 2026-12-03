@@ -2,6 +2,7 @@
 const {
   app,
   BrowserWindow,
+  Menu,
   ipcMain,
   dialog,
   safeStorage,
@@ -1841,6 +1842,25 @@ app.whenReady().then(async () => {
     );
     win.webContents.on("will-redirect", (event) => event.preventDefault());
     win.loadURL(trusted);
+  }
+  const menuItems = Menu?.getApplicationMenu()?.items;
+  if (menuItems) {
+    const help = menuItems.find(item => item.role === "help");
+    const howTo = {
+      id: "open-how-to",
+      label: "How-To",
+      accelerator: "F1",
+      click() {
+        if (!win || win.isDestroyed()) return;
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.webContents.send("backstage:openPage", "how-to");
+      },
+    };
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      ...menuItems.filter(item => item !== help),
+      { role: "help", label: "Help", submenu: [howTo, ...(help?.submenu?.items || [])] },
+    ]));
   }
   createWindow();
   store.startRecovery();

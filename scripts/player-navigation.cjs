@@ -36,6 +36,7 @@ const routes = {
   report: ["Help", "Report a problem"],
   reports: ["Help", "My reports"],
   guide: ["Help", "Field guide"],
+  "how-to": ["Help", "How-To"],
   // Opened with the button on the Field guide (and from Plans → Guild), not from a tab of its own.
   "guild-guide": ["Help", "Field guide", "Guild & Party guide"],
 };

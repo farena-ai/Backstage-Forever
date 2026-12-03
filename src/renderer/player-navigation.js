@@ -46,13 +46,18 @@ window.PlayerNavigation = (() => {
     },
     guide: {
       label: "Help",
-      routes: [["guide", "Field guide"], ["commands", "Commands"], ["coverage", "Data coverage"], ["report", "Report a problem"], ["reports", "My reports"]],
+      routes: [["how-to", "How-To"], ["guide", "Field guide"], ["commands", "Commands"], ["coverage", "Data coverage"], ["report", "Report a problem"], ["reports", "My reports"]],
       description:
         "Learn the basics, look up every command, see how much the app knows zone by zone, report a problem and read the reply, or recover your local journal below.",
     },
   };
   // Pages opened from inside another page keep that page highlighted in the tab row.
   const nested = { "run-history": ["dungeons", "Run history"], attunements: ["dungeons", "Keys & attunements"], "guild-guide": ["guide", "Guild & Party guide"] };
+  const destinations = Object.freeze([...new Set([
+    ...primary.map(([id]) => id),
+    ...Object.values(groups).flatMap(section => section.routes.map(([id]) => id)),
+    ...Object.keys(nested),
+  ])]);
   function group(route) {
     if (nested[route]) route = nested[route][0];
     return (
@@ -124,6 +129,7 @@ window.PlayerNavigation = (() => {
   }
   return {
     primary,
+    destinations,
     group,
     current,
     main,

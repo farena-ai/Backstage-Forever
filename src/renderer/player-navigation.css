@@ -269,7 +269,7 @@
 }
 @media (max-width: 1100px) {
   .content:has(.companion-grid) {
-    padding-top: 12px;
+    padding-top: 8px;
   }
   .content:has(.companion-grid) .companion-dock {
     padding: 6px 14px;
@@ -305,14 +305,14 @@
     margin: 4px 0;
   }
   .companion-conversation {
-    padding-top: 12px;
+    padding-top: 8px;
   }
   .companion-conversation [data-conversation-notice] {
     line-height: 1.4;
-    margin-bottom: 6px;
+    margin-bottom: 3px;
   }
   .companion-conversation .ai-setup-hint {
-    margin: 5px 0;
+    margin: 3px 0;
     gap: 8px;
     font-size: 12px;
   }
