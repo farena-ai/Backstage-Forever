@@ -179,9 +179,12 @@ function nextAnswer(advice) {
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
     const expedition = advice.expedition;
-    const progress = expedition?.progress;
+    const automatic = advice.automaticPlan;
+    const progress = (expedition || automatic)?.progress;
     if (progress) out.push(`Turn-in confirmed · ${progress.title} (${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}).`);
     if (expedition?.status === "parked") out.push("Your full expedition is parked. Open Now to resume it.");
+    if (automatic?.status === "saved") out.push("Your automatic route will advance when live progress is available again.");
+    if (automatic?.status === "held") out.push("Automatic planning is paused. Open Now to resume it.");
     const opportunity = advice.opportunity;
     if (opportunity && opportunity.step.key !== step?.key) {
       out.push(`Nearby opportunity · ${opportunity.title}. ${opportunity.reason}`);

@@ -272,11 +272,12 @@ function withCampaignReputation(advice, campaign, pack) {
     return { ...step, reason: [step.reason, expected + saved].filter(Boolean).join(" "),
       reputation: { faction: goal.name, target: goal.target, amount: reward.amount, estimated: !reward.exact } };
   }
-  const expedition = advice.expedition;
+  const decorateRoute = route => ({ ...route, next: decorate(route.next), stops: route.stops.map(decorate) });
   return { ...advice, nextAction: decorate(advice.nextAction),
     ...(advice.recommendations ? { recommendations: advice.recommendations.map(decorate) } : {}),
     ...(advice.loopStep ? { loopStep: decorate(advice.loopStep) } : {}),
-    ...(expedition ? { expedition: { ...expedition, next: decorate(expedition.next), stops: expedition.stops.map(decorate) } } : {}) };
+    ...(advice.expedition ? { expedition: decorateRoute(advice.expedition) } : {}),
+    ...(advice.automaticPlan ? { automaticPlan: decorateRoute(advice.automaticPlan) } : {}) };
 }
 
 function buildCampaign(state, profileId, { now = Date.now(), attunements = null, workshop, acquisitionPack = null, vendorPack = null } = {}) {

@@ -6,6 +6,7 @@ window.NowView = (() => {
   let weekly = null, history = null, loadedFor = null;
   let advice = null, zone = null, lastZoneId = null, session = null, setup = null, error = "", request = null, setting = "", mountedFor = null, lastKey = "", lastFetch = 0, timer = null;
   let expeditionDraft = null, expeditionRequest = null, expeditionDeadline = null;
+  let paintedAutomatic = null;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const pct = (v) => (v * 100).toFixed(1);
   const at = (w) => (w && Number.isFinite(w.x) ? `${esc(w.mapName || "")} ${pct(w.x)}, ${pct(w.y)}` : "");
@@ -154,7 +155,29 @@ window.NowView = (() => {
       : `<div class="now-expedition-controls"><label>Session length<select aria-label="Expedition session length" data-expedition-field="minutes">${[15,30,60].map(minutes => `<option value="${minutes}"${minutes === expeditionDraft.minutes ? " selected" : ""}>${minutes} minutes</option>`).join("")}</select></label>
         <label class="check-label"><input type="checkbox" data-expedition-field="repairs"${expeditionDraft.repairs ? " checked" : ""}> Include repairs</label>
         <button type="button" class="primary" data-now-expedition="start">Start expedition</button></div>`;
+    if (!e && a.automaticPlan) return `<details class="now-expedition now-timed" data-now-expedition-card data-now-timed><summary data-expedition-heading>Plan a timed expedition</summary>${controls}</details>`;
     return `<article class="now-expedition" data-now-expedition-card><header><img src="art/icons/adventure-compass.png" alt="" width="50" height="50"><div><h2 tabindex="-1" data-expedition-heading>Live expedition</h2><p>${e ? e.status === "parked" ? "Ready to resume" : e.wrapUp ? "Wrapping up" : `${e.minutes} minute session` : "Group nearby quests and useful stops."}</p></div></header>${controls}</article>`;
+  }
+  function automaticPlanControls(plan) {
+    if (!plan || !api.changeExpedition) return "";
+    const held = plan.status === "held";
+    const message = {
+      held: "Automatic planning paused",
+      saved: "Automatic plan · Last saved",
+      "waiting-live": "Automatic plan · Waiting for active play",
+      waiting: "Automatic plan · Waiting for a verified stop",
+      complete: "Automatic plan · Checking for your next stop",
+    }[plan.status] || "Automatic plan · Live";
+    const progress = !window.CommandCenter?.discoveryEnabled?.(activeId()) && plan.progress;
+    const next = plan.next;
+    const pin = !held && ["turnin", "objective"].includes(next?.kind) && next.questTitle
+      ? window.ObjectiveView?.pin({ kind: "quest", questId: next.questId, title: next.questTitle }, activeId()) : "";
+    return `<div class="now-automatic" data-now-automatic>
+      <div class="now-automatic-controls"><span class="now-automatic-state">${esc(message)}</span><span class="now-actions">${pin || ""}
+        <button type="button" class="subtle" data-now-expedition="${held ? "resume-auto" : "pause-auto"}">${held ? "Resume automatic planning" : "Pause automatic planning"}</button></span>
+      </div>
+      ${progress && !held ? `<p class="now-automatic-finished" data-now-automatic-finished><span aria-hidden="true">✓</span> <strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : ""}
+    </div>`;
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
@@ -315,7 +338,9 @@ window.NowView = (() => {
     // Keep alternative steps with the primary task, before supporting progress on the keyboard and at compact widths.
     return `<div class="now-grid now-overview">
       <div class="now-task-stack">
+      ${priorityPin && a.automaticPlan ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}</article>` : ""}
       ${priorityPin || `<article class="now-card now-next">${nextHeading}
+        ${automaticPlanControls(a.automaticPlan)}
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
       </article>`}
       ${expeditionCard(a)}
@@ -362,8 +387,9 @@ window.NowView = (() => {
     const b = document.querySelector("[data-now-body]"); if (!b) return;
     paintFieldWatch();
     const followupsOpen = b.querySelector?.(".now-followups")?.open;
+    const timedOpen = b.querySelector?.("[data-now-timed]")?.open;
     const focused = document.activeElement;
-    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open"];
+    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition"];
     const focusAttr = focused?.closest(".now-next, .now-objective") && focusAttrs.find(attr => focused.hasAttribute(attr));
     const focusValue = focusAttr && focused.getAttribute(focusAttr);
     const expeditionFocus = focused?.closest("[data-now-expedition-card]") &&
@@ -371,12 +397,23 @@ window.NowView = (() => {
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     b.innerHTML = body();
+    const automatic = advice?.automaticPlan, progress = automatic?.progress;
+    const painted = automatic ? { id: activeId(), questId: progress?.questId } : null;
+    if (progress && paintedAutomatic?.id === painted?.id && paintedAutomatic.questId !== progress.questId) {
+      b.querySelector("[data-now-automatic-finished]")?.classList.add("now-automatic-advance");
+    }
+    paintedAutomatic = painted;
+    if (timedOpen) {
+      const timed = b.querySelector("[data-now-timed]");
+      if (timed) timed.open = true;
+    }
     const followups = b.querySelector?.(".now-followups");
     if (followups) followups.open = followupsOpen ?? DesktopViewPresets.defaults(activeId()).nowMoreSuggestions;
     if (focusAttr) {
       const match = (focusAttr !== "data-now-dismiss" || oldSuggestion === displayedDismissal?.key) &&
         [...b.querySelectorAll(`.now-next [${focusAttr}], .now-objective [${focusAttr}]`)].find(el => el.getAttribute(focusAttr) === focusValue);
-      (match || b.querySelector?.("[data-now-next-heading]"))?.focus({ preventScroll: true });
+      (match || (focusAttr === "data-now-expedition" && b.querySelector?.("[data-now-automatic] [data-now-expedition]")) ||
+        b.querySelector?.("[data-now-next-heading]"))?.focus({ preventScroll: true });
     } else if (followupsOpen !== undefined && focused?.matches(".now-followups > summary")) {
       followups?.querySelector("summary").focus({ preventScroll: true });
     }
@@ -454,7 +491,7 @@ window.NowView = (() => {
     if (!document.querySelector("[data-now]")) return;
     const f = status?.frame;
     if (setup && setup.live?.signal !== status?.signal) { setup.live = status; lastKey = ""; liveLine(); }
-    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, Math.floor((f.xpPercent ?? 0) / 5),
+    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, f.afk, Math.floor((f.xpPercent ?? 0) / 5),
       // Live quest pages: a hand-in or a newly finished objective refreshes too.
       Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;

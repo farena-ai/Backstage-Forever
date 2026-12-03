@@ -212,11 +212,14 @@ app.on("second-instance", () => {
 });
 app.whenReady().then(async () => {
   if (!ownsInstance) return;
-  let fieldDispatch, expeditions;
+  let fieldDispatch, expeditions, automaticExpeditions;
   const expeditionOwner = (profile) => JSON.stringify([profile?.source?.id, profile?.clientBuild]);
   const retainExpeditions = () => {
-    try { expeditions.retain(new Map(store.state.profiles.map(p => [p.id, expeditionOwner(p)]))); }
-    catch { /* A checkpoint write can retry without blocking ordinary journal saves. */ }
+    const owners = new Map(store.state.profiles.map(p => [p.id, expeditionOwner(p)]));
+    for (const checkpoints of [expeditions, automaticExpeditions]) {
+      try { checkpoints.retain(owners); }
+      catch { /* A checkpoint write can retry without blocking ordinary journal saves. */ }
+    }
   };
   const privateWeekly = new (require("./core/private-weekly.cjs").PrivateWeekly)();
   const privateAfterAction = new (require("./core/private-after-action.cjs").PrivateAfterAction)();
@@ -228,6 +231,7 @@ app.whenReady().then(async () => {
     store = new Store(app.getPath("userData"), safeStorage);
     const { ExpeditionStore } = require("./core/expedition-persistence.cjs");
     expeditions = new ExpeditionStore({ file: path.join(dataDir, "expeditions.json") });
+    automaticExpeditions = new ExpeditionStore({ file: path.join(dataDir, "automatic-expeditions.json"), automatic: true });
     retainExpeditions();
     companionContext = new CompanionContext(() => store.state);
     companionRequest = new CompanionRequest(companionContext);
@@ -400,6 +404,7 @@ app.whenReady().then(async () => {
       // A live disconnect alone cannot prevent the saved source reopening next launch.
       store.recovery.disconnectSavedGame();
       expeditions.clear();
+      automaticExpeditions.clear();
       const result = await operation();
       nearbyLoops.clear(); dismissedNow.clear();
       privateWeekly.clear();
@@ -942,6 +947,7 @@ app.whenReady().then(async () => {
   const { AdventureOpportunity } = require("./core/adventure-opportunity.cjs");
   const { buildCampaign, withCampaignReputation } = require("./core/campaign.cjs");
   const opportunities = new AdventureOpportunity();
+  const automatic = new (require("./core/automatic-plan.cjs").AutomaticPlan)(automaticExpeditions);
   const nearbyLoops = new Map(), dismissedNow = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
   const loopOwner = (id) => expeditionOwner(leveling.profile(id));
@@ -985,7 +991,7 @@ app.whenReady().then(async () => {
       const expedition = planExpedition(id, current.session, advice, plan, options, confirm);
       if (current.session.opportunityOnly && !current.session.detourQuest) {
         try { expeditions.delete(id); } catch { /* Continue the previous route and retry retirement on the next read. */ }
-        return { ...advice, ...plan, loop: visibleLoop };
+        return withAutomaticPlan(id, advice, plan, visibleLoop, options);
       }
       if (current.restored) expedition.restored = true;
       try { expeditions.checkpoint(id); }
@@ -1003,13 +1009,25 @@ app.whenReady().then(async () => {
       const nextAction = expedition.next || (remaining(plan.nextAction) ? plan.nextAction : recommendations[0] || null);
       return { ...advice, recommendations, loop: null, loopStep: null, nextAction, expedition };
     }
-    return { ...advice, ...plan, loop: visibleLoop };
+    return withAutomaticPlan(id, advice, plan, visibleLoop, options);
+  }
+  function withAutomaticPlan(id, advice, plan, loop, options) {
+    const base = { ...advice, ...plan, loop };
+    const profile = id === activeOwner() && leveling.profile(id);
+    if (loop?.currentIndex >= 0 || profile?.source?.kind !== "wow-addon") return base;
+    const frame = matchingLiveFrame(profile, liveBridge.status());
+    const live = Boolean(advice.character.live && advice.log.live && frame?.position && !frame.combat &&
+      !frame.dead && !frame.afk && frame.position.mapId === advice.character.position?.mapId);
+    const automaticDecision = automatic.update(id, loopOwner(id), advice, plan, { live, pinnedQuest: options.pinnedQuest });
+    if (!automaticDecision) return base;
+    const { recommendations, ...automaticPlan } = automaticDecision;
+    return { ...base, recommendations, automaticPlan, nextAction: automaticPlan.next };
   }
   function suggestedStep(advice) {
     return adviceWithNextAction(activeOwner(), advice).nextAction || null;
   }
   function currentDetour(profileId, advice) {
-    if (advice.status !== "ok" || advice.expedition?.wrapUp || profileId !== activeOwner()) return null;
+    if (advice.status !== "ok" || advice.expedition?.wrapUp || advice.automaticPlan?.status === "held" || profileId !== activeOwner()) return null;
     const profile = leveling.profile(profileId);
     return buildLiveDetour({ ...advice, profileId }, {
       profile, liveStatus: liveBridge.status(), cooperative: partyCooperation.read(profile),
@@ -1019,7 +1037,7 @@ app.whenReady().then(async () => {
   }
   function currentOpportunity(profileId, advice) {
     const cue = opportunities.update({ profile: leveling.profile(profileId), advice, liveStatus: liveBridge.status() });
-    if (!cue) return null;
+    if (!cue || advice.automaticPlan?.status === "held") return null;
     const expedition = expeditions.get(profileId);
     const previouslyCompleted = expedition?.owner === loopOwner(profileId)
       ? expedition.session.alreadyCompleted.has(cue.step.questId) : advice.log?.completed?.includes(cue.step.questId);
@@ -1035,7 +1053,7 @@ app.whenReady().then(async () => {
     const here = frame?.position;
     const observation = JSON.stringify([
       profileId, profile?.source?.id, frame?.characterHash, frame?.combat, frame?.dead, frame?.afk,
-      here?.mapId, Math.floor(here?.x * 40), Math.floor(here?.y * 40), frame?.quest?.id,
+      here?.mapId, Math.floor(here?.x * 40), Math.floor(here?.y * 40), frame?.quest?.id, frame?.questLogHash, frame?.level,
       frame?.questLog?.map(quest => [quest.id, quest.complete]), frame?.turnedIn,
     ]);
     if (observation === lastOpportunityObservation) return;
@@ -1084,7 +1102,7 @@ app.whenReady().then(async () => {
     const profileId = activeOwner();
     const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
     return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
-      opportunity: currentOpportunity(profileId, advice) };
+      ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: currentOpportunity(profileId, advice) };
   }, { privateOnly: true });
   handle("adventureOpportunity", (...args) => {
     const [id, action] = args;
@@ -1132,6 +1150,8 @@ app.whenReady().then(async () => {
       const options = stepOptions(id);
       planExpedition(id, session, advice, planNextAction(advice, options), options);
       expeditions.set(id, { owner: loopOwner(id), session });
+    } else if (["pause-auto", "resume-auto"].includes(action) && args.length === 2) {
+      if (!automatic.pause(id, loopOwner(id), action === "pause-auto")) throw Error("The automatic plan has changed. Refresh Now.");
     } else if (action === "end" && args.length === 2) {
       expeditions.delete(id);
     } else if (["wrap-up", "resume"].includes(action) && args.length === 2) {
@@ -1869,6 +1889,7 @@ app.whenReady().then(async () => {
       await game.reset();
       store.recovery.disconnectSavedGame();
       expeditions.clear();
+      automaticExpeditions.clear();
       latestObservation = null;
       const updateReset = updater.reset();
       chatgpt.reset();

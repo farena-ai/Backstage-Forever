@@ -102,6 +102,7 @@ window.WorldMapView = (() => {
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
+  const shownRoute = () => shownNextAction() ? nextAdvice.expedition || nextAdvice.automaticPlan : null;
   function shownLiveOpportunity(live = window.LiveLink?.status()) {
     if (!model || nextAdvice?.profileId !== model.profileId) return null;
     return window.LiveOpportunityView?.select(nextAdvice, {
@@ -114,13 +115,14 @@ window.WorldMapView = (() => {
     const where = step.where;
     const freshness = step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
     const button = where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : "";
-    const heading = expedition?.next?.key === step.key ? "Expedition next stop" : "Do this next";
+    const heading = expedition?.next && expedition.next.key === step.key && !expedition.automatic ? "Expedition next stop" : "Do this next";
+    const held = expedition?.status === "held" ? "<p><small>Automatic planning paused</small></p>" : "";
     if (hideQuestDetails && questTarget(step)) {
-      return `<div class="wm-guide"><h3>${heading}</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p>${where ? button : goalEvidence(step.evidence === "missing-location" ? step.evidence : null)}</div>`;
+      return `<div class="wm-guide"><h3>${heading}</h3>${held}<p><strong>${esc(step.title)}</strong> · ${freshness}</p>${where ? button : goalEvidence(step.evidence === "missing-location" ? step.evidence : null)}</div>`;
     }
     const place = where && esc(where.mapName || `Map ${where.mapId}`);
     const point = where && step.kind !== "turnin" ? `${pct(where.x)}, ${pct(where.y)}` : null;
-    return `<div class="wm-guide"><h3>${heading}</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
+    return `<div class="wm-guide"><h3>${heading}</h3>${held}<p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
   }
 
   function expeditionPreviewStops(expedition, hidden) {
@@ -140,7 +142,7 @@ window.WorldMapView = (() => {
     if (!box) return;
     const loop = shownQuestLoop();
     const hidden = questDetailsHidden();
-    const expedition = shownNextAction() ? nextAdvice?.expedition : null;
+    const expedition = shownRoute();
     const markup = nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
       (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) : "");
     box.hidden = !markup;
@@ -450,7 +452,7 @@ window.WorldMapView = (() => {
   // The Community finds switch hides every community pin, including NPCs the bundled data lacks.
   function pinScope() {
     if (!onlyPlan || !window.AdventureOutlook || characterSelectionPending() || !model?.profileId) return null;
-    const upcoming = expeditionPreviewStops(shownNextAction() ? nextAdvice?.expedition : null, questDetailsHidden());
+    const upcoming = expeditionPreviewStops(shownRoute(), questDetailsHidden());
     const steps = [shownNextAction(), ...upcoming.map(row => row.step), ...(shownQuestLoop()?.stops || []), ...(visibleDetour()?.stops || [])]
       .filter(step => step?.where?.mapId === model.mapId);
     const items = new Set(planOutlook?.profileId === model.profileId ? planOutlook.items : []);
@@ -612,7 +614,7 @@ window.WorldMapView = (() => {
   }
   function expeditionMarkers(hidden = questDetailsHidden()) {
     if (!onlyPlan || !shownNextAction()) return [];
-    return expeditionPreviewStops(nextAdvice?.expedition, hidden).filter(({ step }) => step.where.mapId === model?.mapId)
+    return expeditionPreviewStops(shownRoute(), hidden).filter(({ step }) => step.where.mapId === model?.mapId)
       .map(({ step, number }) => {
         const [x, y] = toScreen(step.where.x, step.where.y);
         return { step, number, x: x + 11, y: y - 11 };
@@ -1223,8 +1225,10 @@ window.WorldMapView = (() => {
       const retiredUpcoming = reconcileUpcomingFocus();
       const next = shownNextAction();
       if (focused?.advisorKey && focused.advisorKey !== actionSignature(next)) {
-        const advance = focused.expedition && nextAdvice?.expedition?.next?.key === next?.key &&
-          next?.expeditionEndsAt === focused.expedition && next?.where?.mapId === model.mapId && !questDetailsHidden();
+        const sameExpedition = focused.expedition && next?.expeditionEndsAt === focused.expedition;
+        const sameAutomatic = focused.automaticRoute && next?.automaticRoute && nextAdvice?.automaticPlan?.status === "active";
+        const advance = (sameExpedition || sameAutomatic) && shownRoute()?.next?.key === next?.key &&
+          next?.where?.mapId === model.mapId && !questDetailsHidden();
         if (advance) focusNextAction(next, profileId);
         else clearAdvisorPin();
       }
@@ -1299,7 +1303,8 @@ window.WorldMapView = (() => {
         if (!real && !pin.workshopMaterial && !f.opportunityId && !f.upcomingSignature) model.pins.push(pin);
         selected = pin; pendingFocus = null;
         focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, opportunityId: f.opportunityId,
-          upcomingSignature: f.upcomingSignature, expedition: f.expedition || null, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
+          upcomingSignature: f.upcomingSignature, expedition: f.expedition || null, automaticRoute: f.automaticRoute === true,
+          questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
         revealRoute = Boolean(f.routeBuild);
         revealGoal = Boolean(f.revealGoal && f.goal);
         // Frame you and the target together when you're on this map, else zoom in on the target.
@@ -1506,7 +1511,7 @@ window.WorldMapView = (() => {
       if (stop) { showQuestStop(Number(stop.dataset.wmQuestStop)); return; }
       const upcoming = e.target.closest("[data-wm-expedition-stop]");
       if (upcoming && onlyPlan && shownNextAction()) {
-        const step = expeditionPreviewStops(nextAdvice?.expedition, questDetailsHidden())
+        const step = expeditionPreviewStops(shownRoute(), questDetailsHidden())
           .find(row => row.step.key === upcoming.dataset.wmExpeditionStop)?.step;
         if (step) focusUpcomingStop(step);
         return;
@@ -1702,6 +1707,7 @@ window.WorldMapView = (() => {
     return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId, questTitle: step.questTitle,
       kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,
       advisorProfile: profileId, advisorKey: actionSignature(step), expedition: step.expeditionEndsAt,
+      automaticRoute: step.automaticRoute === true,
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
   }
   function focusOpportunity(opportunity, profileId) {
@@ -1723,7 +1729,7 @@ window.WorldMapView = (() => {
   }
   function reconcileUpcomingFocus() {
     if (!focused?.upcomingSignature) return false;
-    const stops = shownNextAction() && nextAdvice?.expedition?.stops;
+    const stops = shownRoute()?.stops;
     if (stops?.some(step => actionSignature(step) === focused.upcomingSignature)) return false;
     if (selected === focused.pin) selected = null;
     focused = null;

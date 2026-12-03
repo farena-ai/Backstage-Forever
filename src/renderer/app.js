@@ -910,21 +910,22 @@ function refreshCompanionGuidance() {
     paintCompanionLiveCue();
     if (!preview) return;
     const card = preview.parentElement.querySelector("[data-companion-expedition]");
-    const expedition = receipt.expedition;
+    const expedition = receipt.expedition || receipt.automaticPlan;
     const pinned = expedition?.status === "pinned";
     const stop = pinned ? receipt.nextAction : expedition?.next;
     if ((!stop && !expedition?.progress) || expedition?.status === "paused") { card?.remove(); return; }
     const display = card || document.createElement("section");
     const label = stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
-    const progress = !CommandCenter.discoveryEnabled(id) ? expedition.progress : null;
+    const held = expedition.status === "held";
+    const progress = !held && !CommandCenter.discoveryEnabled(id) ? expedition.progress : null;
     const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
-    const signature = JSON.stringify([stop, label, progress, why, expedition.restored]);
+    const signature = JSON.stringify([stop, label, progress, why, expedition.restored, expedition.automatic, held]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";
     display.dataset.expeditionSignature = signature;
     display.className = "companion-expedition";
     const completed = progress ? `<p class="expedition-progress"><strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : "";
-    display.innerHTML = `<h3>Expedition next stop</h3>${expedition.restored ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button">Show next stop</button>' : ""}` : "<p>No further mapped stop in this expedition.</p>"}`;
+    display.innerHTML = `<h3>${expedition.automatic ? "Automatic plan" : "Expedition next stop"}</h3>${held ? '<small>Automatic planning paused</small>' : expedition.restored && !expedition.automatic ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button">Show next stop</button>' : ""}` : "<p>No further mapped stop.</p>"}`;
     const button = display.querySelector("button");
     if (button) button.onclick = () => {
       if (state.activeProfileId !== id || characterSelectionPending() || !display.isConnected) return;

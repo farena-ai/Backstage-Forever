@@ -45,6 +45,22 @@
 .now-expedition-trail [aria-current]::before { background: #f6d78d; box-shadow: 0 0 6px #f6d78688; }
 .now-expedition-trail [aria-current] strong { color: #ffdfa0; }
 .now-expedition-trail small { color: #e0d1b1; }
+.now-timed > summary { color: #ffebbd; cursor: pointer; font-weight: 700; }
+.now-timed[open] > summary { margin-block-end: .8rem; }
+.now-automatic { margin-block: .45rem .6rem; border-block-end: 1px solid #b8a170; padding-block-end: .55rem; }
+.now-automatic-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; }
+.now-automatic-state { color: #305344; font-weight: 700; font-size: .85rem; }
+.now-automatic-controls .now-actions { margin: 0; }
+.now-automatic-finished { color: #284f39; margin: .45rem 0 0; overflow-wrap: anywhere; }
+.now-automatic-finished small { color: #554934; }
+.now-automatic-advance { animation: now-automatic-advance .45s ease-out both; }
+@keyframes now-automatic-advance {
+  from { opacity: .45; transform: translateY(.22rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .now-automatic-advance { animation: none; }
+}
 .now-reference > .now-questlog:has(+ :not(.now-zonecard)), .now-moments { grid-column: 1 / -1; }
 
 .now-card { min-width: 0; overflow-wrap: anywhere; padding: 14px 16px; border-radius: 6px; background: linear-gradient(180deg, #efe0bb, #dcc797); color: #2b1b0a; border: 1px solid #a5823e; box-shadow: inset 0 0 18px rgba(120,80,30,.25), 0 4px 10px rgba(0,0,0,.35); }

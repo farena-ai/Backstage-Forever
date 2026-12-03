@@ -1,5 +1,9 @@
 # Backstage Forever adventure roadmap
 
+## Automatic Now candidate
+
+The desktop starts an untimed plan when it sees the selected character's matching live location and quest log. The shared decision advances across Now, World Map, and Companion. Each character can pause it, pin their own priority, or start a timed expedition. The local checkpoint keeps progress while the link is unavailable. After reconnecting, BF checks for new live progress and confirmed turn-ins from a newer save. Candidate validation uses isolated Windows fixtures.
+
 ## One plan that follows play
 
 BF already shares a quest next step across Now, World Map, and Companion. The desktop currently calculates the expedition before attaching its detour, campaign supplies, and optional party context. Extend the existing expedition and next-action path so an agreed deadline, a verified blocker, or an accepted group goal can affect the choice itself. Keep the existing tools as places to examine facts and act on them. [Desktop planning entry point](../src/main.cjs)

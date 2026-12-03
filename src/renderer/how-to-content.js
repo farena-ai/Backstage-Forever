@@ -59,9 +59,13 @@
      "Type the name of a quest, NPC, item, spell, zone, boss, or command.",
      "Use the arrow keys and Enter to open a result. Press Escape to return to your screen."]);
   topic("play", "expedition", "now", "Start or wrap up an expedition", "live expedition session length detour plan route wrap up keep my plan",
-    ["On Now, pick a session length under Live Expedition and choose Start expedition.",
+    ["On Now, open Plan a timed expedition if the automatic plan is showing. Pick a session length and choose Start expedition.",
      "Follow the same next stop on Now, World Map, or Companion. BF advances when it observes supported progress.",
      "Choose Wrap up in 5 minutes for a shorter finish. Choose Resume full expedition to return to the longer route before its original deadline."]);
+  topic("play", "automatic-now", "now", "Let Now plan as you play", "automatic route do this next live pause resume pin follow wow",
+    ["Log in on a character connected to BF through Live Link. When BF has the live quest log and location, Now picks a next step and shares it with World Map and Companion.",
+     "Use the quest’s pin action to keep that goal first. Choose Pause automatic planning to hold the route, or Resume automatic planning to follow live changes again.",
+     "When the live link is unavailable, BF uses Last saved guidance. Once it reconnects, BF checks for confirmed progress before advancing."]);
   topic("play", "live-opportunity", "now", "Catch a nearby hand-in while you play", "live opportunity catch nearby ready quest turn-in hand-in map companion keep route get unstuck",
     ["Play with Live Link connected. When BF confirms a newly actionable hand-in nearby, the same opportunity appears on Now, World Map, and Companion.",
      "Choose Show on map to see the receiver, or dismiss the opportunity and keep your current route.",
