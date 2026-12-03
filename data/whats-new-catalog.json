@@ -9195,7 +9195,7 @@
           ],
           "action": null,
           "section": "Changes",
-          "text": "Ask for help from a map stop. Draft and copy a message for a supported quest or landmark. Paste a reply back into BF to preview a recognized meeting place on the map."
+          "text": "Ask for help from a map stop. Draft and copy a message for a supported quest or landmark. Paste a reply back into BF to find a recognized meeting place on the map."
         },
         {
           "id": "live-adventure-meetups",

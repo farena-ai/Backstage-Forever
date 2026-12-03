@@ -126,8 +126,7 @@
   });
 
   // Guild and party features (Backstage Live). A separate, opt-in category: nothing of it is sent
-  // until the player joins a guild in the app or switches the realm party board on. It is the one
-  // place where a character's name leaves the computer, so every screen that asks says so first.
+  // until the player chooses a guild, party board, or quest meetup action.
   const GUILD = Object.freeze({
     label: "Guild and party features (only if you join)",
     text: "Off until you join. If you join your guild in the app, your character's name and realm and your answers to guild events are kept on the Backstage service for the members of your guild who joined, and are posted to the guild's Discord if its leader connected one. If you post on the realm party board, your listing is shown to other users on your realm and faction for 30 minutes. Leaving or removing deletes them.",
@@ -153,6 +152,7 @@
     never: "Even then, never sent: your account name, chat, mail, files, your position in the game, or anything about a character that did not join.",
     // Shown under "Never sent": the list above holds for everything else.
     exception: "One exception, and only if you choose it: guild and party features share the name and realm of a character you join with.",
+    meetups: "Opening Community quest meetups sends the selected zone, realm, faction and install number. Posting sends your character name and chosen quest too, after your confirmation. Other players in that realm, faction and zone can see a notice for 20 minutes or until you remove it. Copied messages, pasted replies and precise positions stay on this computer.",
     planner: "The group planner, your notes and “people you have run with” stay on this computer. A plan reaches your group only through the game, after your next /reload.",
   });
   // Field by field, as for the other categories. Keys are the fields as they are sent.
@@ -228,6 +228,19 @@
     boardRead: Object.freeze([
       ["realm", "Realm", "Sent to read the board. No install number and nothing about your character."],
       ["faction", "Faction", ""],
+    ]),
+    meetups: Object.freeze([
+      ["schema", "Format number", "Version one."],
+      ["installId", "Install number", "The service stores its scrambled form."],
+      ["action", "Action", "Browse, publish, remove, block or report. Hiding a notice stays on your computer."],
+      ["realm", "Realm", "Which notices to show."],
+      ["faction", "Faction", "Which notices to show."],
+      ["mapId", "Zone number", "The zone you selected. No coordinates are sent."],
+      ["contact", "Character name", "Only when you publish a notice so other players can whisper you."],
+      ["questId", "Quest number", "The supported outdoor quest you chose."],
+      ["consent", "Your agreement", "Sent only when you confirm publishing."],
+      ["id", "Notice number", "When removing, blocking or reporting a notice."],
+      ["reason", "Report reason", "A fixed choice of spam, harassment or wrong objective, kept for up to 14 days."],
     ]),
     // POST /v1/live/session: the live connection.
     live: Object.freeze([

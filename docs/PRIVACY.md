@@ -31,7 +31,11 @@ The same facts, field by field, are on the website's [privacy page](https://back
 
 Off until you join. If you join your guild in the app, your character's name and realm and your answers to guild events are kept on the Backstage service for the members of your guild who joined, and are posted to the guild's Discord if its leader connected one. If you post on the realm party board, your listing is shown to other users on your realm and faction for 30 minutes. Leaving or removing deletes them.
 
-This is the one place where a character's name leaves your computer, and only for a character you join with. The app asks first each time: before you join a guild, before you switch the party board on, and before your first listing. Leave (Plans → Guild) removes your name and your sign-ups from the service; Remove (Plans → Party) takes your listing down; a guild leader can delete everything the service holds about the guild; Forget me also leaves every guild. The group planner, your notes and "people you have run with" stay on your computer. Settings → Privacy & sharing and the website's privacy page list every field.
+The app asks first before you join a guild, switch the party board on, or post your first listing. Leave (Plans → Guild) removes your name and sign-ups. Remove (Plans → Party) takes your listing down. A guild leader can delete everything the service holds about the guild. Forget me leaves every guild. The group planner, your notes, and people you have run with stay on your computer.
+
+### Community quest meetups
+
+Opening Community quest meetups sends the selected zone, realm, faction and install number. Posting sends your character name and chosen quest too, after your confirmation. Copied messages, pasted replies and precise positions stay on this computer. Other players browsing the same realm, faction and zone see your notice. It expires after 20 minutes or when you remove it. Hide stays local. Block and Report send the notice number, and reports use a fixed reason retained for up to 14 days. Forget me deletes your notice and associated block and report records.
 
 ## Features that stay on your computer
 
