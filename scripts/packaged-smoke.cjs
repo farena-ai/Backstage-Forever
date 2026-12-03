@@ -101,6 +101,16 @@ async function sourceFiles(folder, prefix = "src") {
     assert.equal(result.bfUserData, undefined);
     assert.ok(isInside(path.join(appDir, "resources"), result.appPath));
     assert.ok(await page.evaluate(() => Boolean(window.backstage?.bootstrap)));
+    const welcome = page.getByRole("dialog", { name: "Welcome to Backstage Forever" });
+    await welcome.waitFor();
+    await app.evaluate(({ Menu, BrowserWindow }) => {
+      Menu.getApplicationMenu().getMenuItemById("open-how-to").click({}, BrowserWindow.getAllWindows()[0]);
+    });
+    await welcome.waitFor({ state: "hidden" });
+    await page.getByRole("searchbox", { name: "Search the guide" }).fill("/reload");
+    await page.getByRole("heading", { name: "Import your first character", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Back to tour", exact: true }).click();
+    await welcome.waitFor();
     const reference = await page.evaluate(() =>
       window.backstage.knowledgeStatus(),
     );

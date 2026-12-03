@@ -9112,6 +9112,44 @@
           "text": "Read the labels on parchment. Recent moments and other affected light panels use darker checkbox and control labels. Keyboard focus is easier to see on Now."
         }
       ]
+    },
+    {
+      "version": "1.30.2",
+      "channel": "stable",
+      "source": "docs/releases/1.30.2.md",
+      "title": "Backstage Forever 1.30.2 — The in-app How-To library",
+      "changes": [
+        {
+          "id": "searchable-how-to-library",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Find answers in Help → How-To. Search 54 offline guides by feature, command, or problem. Follow the numbered steps and open the matching screen. Press F1 from the app or the welcome tour."
+        },
+        {
+          "id": "readable-update-highlights",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Read release highlights without cut-off words. Long highlights end at a sentence or word boundary in the update notice."
+        },
+        {
+          "id": "compact-party-actions",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Reach Party setup in a smaller window. The first checklist action fits in the compact layout, and Quest together uses darker text on parchment."
+        }
+      ]
     }
   ],
   "excluded": [

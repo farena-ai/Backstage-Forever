@@ -1005,8 +1005,10 @@ function characterFields(p = {}) {
   return `<div class="form-grid"><label>Character name<input name="name" maxlength="100" value="${esc(p.name)}" required autocomplete="off" ${lock}></label><label>Realm<input name="realm" maxlength="100" value="${esc(p.realm)}" autocomplete="off" placeholder="Your home realm" ${lock}></label><label>Class<select name="className" ${imported ? "disabled" : ""}>${options(classes.includes(p.className) ? classes : [...classes, p.className].filter(Boolean), p.className || "Hunter")}</select></label><label>Level<input name="level" type="number" min="1" max="60" value="${esc(p.level || 1)}" required ${lock}></label><label>Faction<select name="faction" ${imported ? "disabled" : ""}><option value="">Not set</option>${options([...new Set(["Alliance", "Horde", p.faction].filter(Boolean))], p.faction)}</select></label><label>Race<input name="race" maxlength="100" value="${esc(p.race)}" ${lock} placeholder="Optional"></label></div>${imported ? '<p class="corner-note">Character details come from your saved game snapshot. Notes and goals remain editable.</p>' : ""}`;
 }
 function onboarding() {
-  root.innerHTML = `<main class="onboarding"><section class="onboarding-art">${brand()}<div><div class="eyebrow">Your world. Your adventure.</div><h1>A companion for<br>the road ahead.</h1><p>Your next quest, your trainer and your map,<br>right beside the game.</p></div><small>DESIGNED BY FRANK ARENA &amp; JASON BABIUCH</small></section><section class="onboarding-form"><div class="eyebrow">Welcome, adventurer · 01 / 01</div><h2>Every adventure starts somewhere.</h2><p>Start with a character, then connect your game to import saved character snapshots. Your journal stays on this computer.</p><form id="onboard">${characterFields()}<div class="actions"><button class="primary" type="submit">Begin my adventure</button></div></form><div class="callout">◈ &nbsp; No account. No subscription required for the app.<br>Profiles and planning work offline. AI is optional and uses your own provider access.</div><p class="snapshot-hint">${savedHelp}</p><button type="button" class="subtle" data-command="setup-company" ${setupBusy ? "disabled" : ""}>Plan without a character</button><p class="onboarding-footer">Independent companion for World of Warcraft: Forever.<br>Not affiliated with or endorsed by Blizzard Entertainment.</p></section></main>`;
+  root.innerHTML = `<main class="onboarding"><section class="onboarding-art">${brand()}<div><div class="eyebrow">Your world. Your adventure.</div><h1>A companion for<br>the road ahead.</h1><p>Your next quest, your trainer and your map,<br>right beside the game.</p></div><small>DESIGNED BY FRANK ARENA &amp; JASON BABIUCH</small></section><section class="onboarding-form"><div class="eyebrow">Welcome, adventurer · 01 / 01</div><h2>Every adventure starts somewhere.</h2><p>Start with a character, then connect your game to import saved character snapshots. Your journal stays on this computer.</p><form id="onboard">${characterFields()}<div class="actions"><button class="primary" type="submit">Begin my adventure</button></div></form><div class="callout">◈ &nbsp; No account. No subscription required for the app.<br>Profiles and planning work offline. AI is optional and uses your own provider access.</div><p class="snapshot-hint">${savedHelp}</p><button type="button" class="subtle" data-command="setup-company" ${setupBusy ? "disabled" : ""}>Plan without a character</button><button type="button" class="subtle" data-command="open-setup-how-to">How-To</button><p class="onboarding-footer">Independent companion for World of Warcraft: Forever.<br>Not affiliated with or endorsed by Blizzard Entertainment.</p></section></main>`;
 }
+let howToOverlay = false;
+let restoreHowToFocus = false;
 function render() {
   syncCompanion();
   Support.sync();
@@ -1057,6 +1059,14 @@ function render() {
     ? selected.faction.toLowerCase()
     : "neutral";
   document.body.classList.toggle("setup-mode", setupOpen);
+  const tourOpen = window.Onboarding?.isOpen();
+  if (!setupOpen && state.onboarded && !tourOpen) howToOverlay = false;
+  if (howToOverlay) {
+    root.innerHTML = `<main>${HowToView.page({ setup: true, returnLabel: tourOpen ? "Back to tour" : "Back to setup" })}</main>`;
+    HowToView.mount(root.querySelector("[data-how-to]"), esc);
+    root.querySelector(focusedShell || "#how-to-search")?.focus();
+    return;
+  }
   if (setupOpen) {
     root.innerHTML = setupJourney();
     return;
@@ -1071,7 +1081,7 @@ function render() {
   const previousSupplyDesk = root.querySelector("[data-supply-desk]");
   const supplyFocus = previousSupplyDesk?.contains(document.activeElement) ? document.activeElement : null;
   const previousPracticeLab = page === "practice-lab" ? root.querySelector("[data-practice-lab]") : null;
-  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${page === "practice-lab" ? "" : setupDock()}${["now", "world-map", "assistant"].includes(page) ? companionCueMarkup() : ""}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div><aside class="update-offer panel" aria-label="Backstage Forever update" data-update-offer hidden></aside>`;
+  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option>No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${["practice-lab", "how-to"].includes(page) ? "" : setupDock()}${["now", "world-map", "assistant"].includes(page) ? companionCueMarkup() : ""}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, "how-to": () => HowToView.page(), commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div><aside class="update-offer panel" aria-label="Backstage Forever update" data-update-offer hidden></aside>`;
   if (pendingCharacterSelection) document.getElementById("active-character").value = pendingCharacterSelection.id;
   void NowView.syncDismissals();
   paintCharacterFreshness();
@@ -1115,6 +1125,7 @@ function render() {
       node.dataset.profileId = selected?.id || "";
     });
   refreshUpdateWidgets();
+  HowToView.mount(root.querySelector("[data-how-to]"), esc);
   QuestGuide.mounted();
   Company.mounted();
   CharacterGuidance.mounted();
@@ -1163,6 +1174,12 @@ function render() {
   Party.endRender();
     Director.endRender();
     AdventureCoach.endRender();
+    if (restoreHowToFocus && !howToOverlay) {
+      restoreHowToFocus = false;
+      const control = document.querySelector(".bf-onboarding:not(.out) .ob-primary") ||
+        root.querySelector('[data-command="open-setup-how-to"]');
+      control?.focus({ preventScroll: true });
+    }
   }
 }
 function classKey(className) {
@@ -1404,7 +1421,7 @@ function connections() {
 function guide() {
   return `${PageHero.render({ art: "field-guide", eyebrow: "Help · Field guide", title: "How to play with Backstage Forever", subtitle: "Start here, look up a word, or find how to do one thing.", aside: (window.I18n ? I18n.control() + " " : "") + '<button type="button" class="subtle" data-ob-replay>Replay the welcome tour</button>' })}
   <div class="guide-grid bf-parchment">
-    <section class="panel guide-start"><div class="eyebrow">New to WoW? · Start here</div><h3>Four steps and you're playing with a guide.</h3><ol class="guide-steps"><li><strong>Connect the game.</strong> Settings → Game connection finds your WoW Forever folder and installs the addon.</li><li><strong>Log in and type <code>/reload</code>.</strong> Do this once per new character so the app can read it.</li><li><strong>Open Now.</strong> It tells you the next thing to do and follows you while you play.</li><li><strong>Ask the game for directions.</strong> In chat type <code>/bf next</code> for an arrow to your next quest, <code>/bf train</code> for your class trainer, <code>/bf find flight master</code> to find anyone, and <code>/bf help</code> for the rest. Every command is explained under Help → Commands.</li></ol><p>The addon also warns you about dangerous enemies, points you back to your body when you die, celebrates level-ups and adds a <strong>Sell junk</strong> button at vendors.</p></section>
+    <section class="panel guide-start"><div class="actions"><button type="button" class="primary" data-nav="how-to">Open How-To</button></div><div class="eyebrow">New to WoW? · Start here</div><h3>Four steps and you're playing with a guide.</h3><ol class="guide-steps"><li><strong>Connect the game.</strong> Settings → Game connection finds your WoW Forever folder and installs the addon.</li><li><strong>Log in and type <code>/reload</code>.</strong> Do this once per new character so the app can read it.</li><li><strong>Open Now.</strong> It tells you the next thing to do and follows you while you play.</li><li><strong>Ask the game for directions.</strong> In chat type <code>/bf next</code> for an arrow to your next quest, <code>/bf train</code> for your class trainer, <code>/bf find flight master</code> to find anyone, and <code>/bf help</code> for the rest. Every command is explained under Help → Commands.</li></ol><p>The addon also warns you about dangerous enemies, points you back to your body when you die, celebrates level-ups and adds a <strong>Sell junk</strong> button at vendors.</p></section>
     <section class="panel guide-glossary"><div class="eyebrow">Words you'll see</div><h3>A pocket glossary.</h3><dl>
       <dt>Quest giver <span class="gls-ico">!</span></dt><dd>A yellow ! over someone's head means they have a quest for you.</dd>
       <dt>Hand in <span class="gls-ico">?</span></dt><dd>A yellow ? means a finished quest goes back to them for your reward. Also called "turn in".</dd>
@@ -1627,7 +1644,12 @@ api.onInGameExchange?.((x) => {
 // "Open in app" on the answer panel: the Companion page, through the ordinary navigation.
 // The Guild & Party panel opens Plans → Guild, Plans → Party and its guide the same way.
 api.onOpenPage?.((target) => {
-  if (!["now", "assistant", "guild", "party", "guild-guide"].includes(target) || !state) return;
+  if (!["now", "assistant", "guild", "party", "guild-guide", "how-to"].includes(target) || !state) return;
+  if (target === "how-to" && (setupOpen || !state.onboarded || window.Onboarding?.isOpen())) {
+    howToOverlay = true;
+    render();
+    return;
+  }
   const existing = root.querySelector(`button[data-nav="${target}"]`);
   if (existing) { existing.click(); return; }
   const b = document.createElement("button");
@@ -2109,7 +2131,8 @@ root.addEventListener("click", (event) => {
       if (navigation.page === "dungeons" && button.dataset.campaignDungeon) DungeonAtlas.focus(button.dataset.campaignDungeon);
       page = navigation.page;
       render();
-      if (button.hasAttribute("data-dispatch-destination")) root.querySelector("#main-content")?.focus();
+      if (page === "how-to") root.querySelector("#how-to-search")?.focus();
+      if (button.hasAttribute("data-dispatch-destination") || button.hasAttribute("data-how-to-destination")) root.querySelector("#main-content")?.focus();
       if (page === "quest-guide") {
         const epoch = stateMutationEpoch;
         const id = state.activeProfileId,request=++questStatusRequest,saved=JSON.stringify(profile());
@@ -2324,6 +2347,15 @@ root.addEventListener("click", (event) => {
         updateInstallTarget = null;
         refreshUpdateWidgets();
         toast("Windows could not open the installer. Try again.", true);
+        break;
+      case "open-setup-how-to":
+        howToOverlay = true;
+        render();
+        break;
+      case "close-setup-how-to":
+        howToOverlay = false;
+        restoreHowToFocus = true;
+        render();
         break;
       case "dismiss-update":
         dismissedUpdateVersion = updateOffer()?.target ?? null;

@@ -1,0 +1,38 @@
+.how-to { min-width: 0; }
+.how-to[data-how-to-setup] { max-width: 1200px; margin: auto; padding: 24px; }
+body:has([data-how-to-setup]) > .bf-onboarding { display: none; }
+.how-to-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2.35fr); gap: 16px; align-items: start; }
+.how-to-index, .how-to-article { border: 1px solid #a5823e; border-radius: 6px; min-width: 0; }
+.how-to-index { padding: 16px; background: linear-gradient(150deg, #302c22, #171e1b 70%); }
+.how-to-index label { color: #f3e4bc; margin: 0 0 6px; font-weight: 650; }
+.how-to-index :is(input, select) { margin: 0 0 13px; max-width: 100%; min-width: 0; }
+.how-to-index p { margin: 0 0 8px; color: #d9c49a; font-size: 13px; }
+.how-to-index ul { list-style: none; margin: 0; padding: 3px; max-height: 56vh; overflow: auto; scrollbar-gutter: stable; }
+.how-to-index li + li { margin-top: 4px; }
+.how-to-index button:not(.illustrated-card) {
+  width: 100%; min-height: 36px; padding: 6px 10px; text-align: start; border-radius: 4px;
+  color: #f5e6c6; background: #272c23; box-shadow: none; text-shadow: none;
+  border-color: transparent; transform: none; overflow-wrap: anywhere;
+}
+.how-to-index button:not(.illustrated-card):is(:hover, [aria-current]) { background: #514027; border-color: #c4a466; }
+.how-to-index button::before, .how-to-index button::after { display: none; }
+.how-to-index button:focus-visible { outline-offset: -2px; }
+.how-to-article {
+  padding: clamp(18px, 3vw, 40px); color: #332415;
+  background: linear-gradient(145deg, #faf0d7, #e7d6ab);
+  box-shadow: inset 0 0 24px #a5823e29, 0 5px 18px #0006;
+}
+.how-to-article h2 { color: #332415; text-shadow: none; margin: 5px 0 20px; overflow-wrap: anywhere; }
+.how-to-article p, .how-to-article li { color: #493219; line-height: 1.65; }
+.how-to-article .how-to-category { margin: 0; font-weight: 700; color: #65401d; }
+.how-to-article ol { padding-inline-start: 1.65rem; margin: 0 0 24px; }
+.how-to-article li { padding-inline-start: 0.4rem; }
+.how-to-article li + li { margin-top: 11px; }
+.how-to-article li::marker { font-weight: 750; color: #774316; }
+.how-to-article .how-to-note { padding: 9px 12px; border-inline-start: 3px solid #a57b41; background: #fff5d7; }
+.how-to-article button:focus-visible { outline-color: #613d1c; outline-offset: 3px; }
+@media (max-width: 820px) {
+  body[data-page="how-to"] .player-section-heading { display: none; }
+  .how-to-layout { grid-template-columns: minmax(0, 1fr); }
+  .how-to-index ul { max-height: 24vh; }
+}

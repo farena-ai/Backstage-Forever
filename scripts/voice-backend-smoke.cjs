@@ -116,6 +116,10 @@ async function main() {
     for (const mutate of [() => call("companionContext", { profileId: "Alpha", view: "ai" }), () => call("clearMemory", "Alpha"), () => call("saveProvider", { provider: "ollama", model: "fixture", endpoint: "http://localhost:11434", authMode: "api" }), async () => { const base = (await call("bootstrap")).state; await call("saveState", { ...base, activeProfileId: "Beta" }, base); }, () => page.reload()]) {
       await focus(); await call("companionContext", { profileId: "Alpha", view: "ai" }); s = await listening("Alpha"); await app.evaluate(() => voiceFixture.children.at(-1).send({ event: "hypothesis", text: "Old private draft" })); await mutate(); assert.equal((await call("voiceStatus", s.sessionId)).draft, ""); const base = (await call("bootstrap")).state; if (base.activeProfileId !== "Alpha") await call("saveState", { ...base, activeProfileId: "Alpha" }, base);
     }
+    // Load completion can precede the renderer's asynchronous context reset.
+    // Wait for that handshake before starting the separate speech assertion.
+    await page.waitForFunction(() => state?.activeProfileId === "Alpha" && Boolean(companionSignature));
+    await page.evaluate(() => companionReady);
     await call("companionContext", { profileId: "Alpha", view: "other" }); s = await call("voiceSpeak", { profileId: "Alpha", text: "Reviewed public plan", voiceId: "Microsoft David Desktop" }); await waitPhase(s.sessionId, "speaking");
     await call("resetData"); assert.equal((await call("voiceStatus", s.sessionId)).phase, "idle"); await call("companionContext", { profileId: null, view: "ai" });
     await steady(async () => { s = await listening(null); await app.evaluate(() => voiceFixture.children.at(-1).stdout.write("x".repeat(32769))); await waitPhase(s.sessionId, "error"); });

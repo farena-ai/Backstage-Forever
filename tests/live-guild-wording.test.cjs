@@ -57,7 +57,9 @@ test("the screens and the website take the sentences from the one file", () => {
   // The page is reachable: a guide under Help, cards on Plans → Guild and Plans → Party, no new tab.
   const nav = read("src/renderer/player-navigation.js"), app = read("src/renderer/app.js");
   assert.match(nav, /"guild-guide": \["guide", "Guild & Party guide"\]/);
-  assert.equal(nav.match(/routes: \[\["guide", "Field guide"\][^\]]*\](?:, \[[^\]]*\])*\]/)[0].match(/\["/g).length, 5, "Help keeps its five tabs");
+  const helpTabs = nav.slice(nav.indexOf("    guide: {"), nav.indexOf("  // Pages opened"));
+  assert.match(helpTabs, /\["how-to", "How-To"\]/);
+  assert.doesNotMatch(helpTabs, /\["guild-guide"/, "Guild & Party guide stays nested under the Field guide");
   assert.match(app, /"guild-guide": \(\) => LiveGuild\.guidePage\(\)/); assert.match(app, /data-nav="guild-guide">Open the Guild &amp; Party guide/);
   assert.ok(read("scripts/player-navigation.cjs").includes('"guild-guide": ["Help", "Field guide", "Guild & Party guide"]'));
   const html = read("src/renderer/index.html");
