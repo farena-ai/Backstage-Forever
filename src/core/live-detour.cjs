@@ -7,6 +7,7 @@ const { MAP_NAMES } = require("./map-names.cjs");
 
 const MAX_QUESTS = 60;
 const MAX_TRAINERS = 300;
+const MAX_SUPPLY_STOPS = 12;
 const STOP_RADIUS = .075;
 const MAX_LOCAL_APPROACH = .22;
 const MAX_LOCAL_EXTRA = .05;
@@ -126,14 +127,16 @@ function orderAdditions(start, original, added) {
 }
 
 function chooseAdditions(origin, original, candidates, limit) {
-  // First keep the certain gains, then allow at most one reference trainer.
+  // First keep the certain gains and then prefer a supply stop tied to the current recipe.
   // The order walks back into the current stop, so the rest of the plan retains its anchor.
-  const sorted = [...candidates].sort((a, b) => Number(b.kind === "turnin") - Number(a.kind === "turnin") ||
+  const priority = { turnin: 0, supply: 1, training: 2 };
+  const sorted = [...candidates].sort((a, b) => priority[a.kind] - priority[b.kind] ||
+    Number(Boolean(b.reputation)) - Number(Boolean(a.reputation)) ||
     distance(original.where, a.where) - distance(original.where, b.where) || a.key.localeCompare(b.key));
   let kept = [];
   for (const stop of sorted) {
     if (kept.length >= 2) break;
-    if (kept.some(previous => previous.key === stop.key || (previous.kind === "training" && stop.kind === "training"))) continue;
+    if (kept.some(previous => previous.key === stop.key || (stop.kind !== "turnin" && previous.kind === stop.kind))) continue;
     const choice = orderAdditions(origin, original, [...kept, stop]);
     if (choice.length <= limit) kept = choice.order;
   }
@@ -144,12 +147,13 @@ function gainText(stops) {
   const turnIns = stops.filter(stop => stop.kind === "turnin").length;
   const gains = [];
   if (turnIns) gains.push(`hand in ${turnIns} ready quest${turnIns === 1 ? "" : "s"}`);
+  if (stops.some(stop => stop.kind === "supply")) gains.push("check a reagent vendor");
   if (stops.some(stop => stop.kind === "training")) gains.push("check class training");
   return gains.join(" and ");
 }
 
 /** Offer a small route comparison from trusted, already collected game observations. */
-function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trainerPack, travelPack, cooperative } = {}) {
+function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trainerPack, travelPack, cooperative, supplyStops = [] } = {}) {
   if (advice?.status !== "ok" || !profile?.id || (advice.profileId != null && advice.profileId !== profile.id) ||
       pinnedQuest != null || !advice.character?.live || advice.character.dead) return null;
   const frame = matchingLiveFrame(profile, liveStatus);
@@ -170,17 +174,24 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trai
     .filter(step => step.key !== original.key && validTurnIn(step, log) && step.where.mapId === anchor.mapId &&
       distance(anchor, step.where) <= STOP_RADIUS);
   const trainers = nearbyTrainers(trainerPack, profile, advice.character.level, anchor);
+  const suppliers = supplyStops.slice(0, MAX_SUPPLY_STOPS).filter(step => step.kind === "supply" &&
+    typeof step.key === "string" && step.manual === true && step.evidence === "reference" && text(step.title) &&
+    step.source === "reference" && position(step.where) && step.where.mapId === anchor.mapId &&
+    distance(anchor, step.where) <= STOP_RADIUS);
   const allowance = local ? MAX_LOCAL_EXTRA : STOP_RADIUS * 2;
-  const added = chooseAdditions(start, original, [...nearbyTurnIns, ...trainers], direct + allowance);
+  const added = chooseAdditions(start, original, [...nearbyTurnIns, ...suppliers, ...trainers], direct + allowance);
   if (!added.length) return null;
   const stops = [...added, original];
   const material = added.map(step => step.key).sort().join(",");
   const partyGoal = cooperative?.stage === "turn-in" && cooperative.ownReady && cooperative.ready > 1
     && stops.find(step => step.kind === "turnin" && step.questId === cooperative.questId)?.questId;
+  const reputation = stops.find(step => step.reputation)?.reputation;
+  const reward = reputation
+    ? ` The reference lists ${reputation.estimated ? "about " : ""}${reputation.amount} ${reputation.faction} reputation toward ${reputation.target} as a hand-in reward.` : "";
   return structuredClone({
     key: [player.mapId, anchor.mapId, original.key, material, road?.id || "local", partyGoal || ""].join("|"),
     status: "opportunity", original, first: stops[0], stops, added,
-    why: `You can ${gainText(stops)} near your current destination.${partyGoal ? " Your party is ready for one of these hand-ins." : ""}`,
+    why: `You can ${gainText(stops)} near your current destination.${reward}${partyGoal ? " Your party is ready for one of these hand-ins." : ""}`,
     comparison: {
       kind: local ? "same-map" : "documented-road", minutes: null, road,
       detail: local
@@ -190,4 +201,4 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trai
   });
 }
 
-module.exports = { buildLiveDetour, sharedQuestStop };
+module.exports = { buildLiveDetour, sharedQuestStop, completeQuestLog, validTurnIn };

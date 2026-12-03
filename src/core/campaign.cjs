@@ -4,6 +4,9 @@ const { buildProfessionCoach } = require("./profession-coach.cjs");
 const { legacyPlan } = require("./legacy-planner.cjs");
 const { usable } = require("./build-compat.cjs");
 const { buildDungeonCampaign } = require("./dungeon-campaign.cjs");
+const { MAP_NAMES } = require("./map-names.cjs");
+const { pointsNeeded, rewardAmount } = require("./rep-planner.cjs");
+const { SIDES, STANDINGS } = require("./ledger.cjs");
 
 const DAY = 86400000;
 const SUPPLY_AGE = 7 * DAY;
@@ -11,6 +14,7 @@ const ROSTER_AGE = 30 * DAY;
 const LIMIT = 4;
 const WORKSHOP_KINDS = new Set(["craft-ready", "materials-needed", "profession-cap", "craft-plan"]);
 const READY_SOURCES = new Set(["bags", "bank"]);
+const VENDOR_LOCATION_SPREAD = .02;
 
 function savedAt(profile, now) {
   const time = Date.parse(profile?.source?.updatedAt);
@@ -158,6 +162,32 @@ function sourcing(row, observedSources, skillLines, through, now, shortfall) {
   return methods;
 }
 
+function campaignSupplyStops(workshop, supplies, now) {
+  const byVendor = new Map();
+  for (const row of supplies) {
+    const shoppingRow = workshop.shoppingRows.find(entry => entry.itemId === row.itemId);
+    for (const vendor of shoppingRow?.historicalSellers?.suggestions || []) {
+      if (!vendor.suggested || Date.parse(vendor.lastSeen) > now) continue;
+      const where = vendor.positions[0];
+      if (!where || !vendor.positions.every(point => point.mapId === where.mapId &&
+          Math.hypot(point.x - where.x, point.y - where.y) <= VENDOR_LOCATION_SPREAD)) continue;
+      if (!byVendor.has(vendor.id)) byVendor.set(vendor.id, { vendor, where, materials: [] });
+      byVendor.get(vendor.id).materials.push(row);
+    }
+  }
+  const recipe = workshop.selectedRecipe.name;
+  const inventoryDate = workshop.coverage.materials.observedAt.slice(0, 10);
+  return [...byVendor.values()].map(({ vendor, where, materials }) => ({
+    key: `supply:${vendor.id}:${materials.map(row => row.itemId).sort((a, b) => a - b).join(",")}`,
+    kind: "supply", title: `Check supplies at ${vendor.name}`,
+    detail: `${materials.map(row => `${row.shortfall} short on ${row.name}`).join(", ")} in your last saved bags (${inventoryDate}). Vendor listing observed ${vendor.lastSeen}. Confirm current stock and access in WoW.`,
+    reason: `This vendor was observed selling supplies for ${recipe}.`,
+    where: { ...where, mapName: MAP_NAMES[where.mapId] || null },
+    destination: vendor.name, npcId: vendor.id, source: "reference", evidence: "reference",
+    observedOn: vendor.lastSeen, manual: true,
+  }));
+}
+
 function savingsOutlook(state, profile, through, now, estimate) {
   const goal = state?.goldGoal;
   if (!goal || !Number.isSafeInteger(goal.copper)) return null;
@@ -206,6 +236,49 @@ function legacyOutlook(roster, profileId, now) {
   };
 }
 
+function pinnedObjective(state, profile) {
+  return state.objectives?.find(row => row.profileId === profile.id && !row.completion &&
+    row.sourceId === profile.source.id && usable(row.build, profile.clientBuild));
+}
+
+function reputationGoal(objective, profile, through, now) {
+  if (objective?.kind !== "reputation") return null;
+  const side = ["Alliance", "Horde"].find(faction => SIDES[faction].includes(objective.factionId));
+  if (side && side !== profile.faction) return null;
+  const faction = profile.ledger?.reputations?.factions.find(row => row.id === objective.factionId);
+  const observedAt = (faction?.observedAt ?? 0) * 1000;
+  const standing = recent(observedAt, through, now) && usable(faction.observedBuild, profile.clientBuild);
+  return {
+    factionId: objective.factionId,
+    name: faction?.name || objective.title,
+    target: STANDINGS[objective.targetStanding],
+    build: profile.clientBuild,
+    remaining: standing ? pointsNeeded(faction, objective.targetStanding).need : null,
+    observedAt: standing ? new Date(observedAt).toISOString() : null,
+  };
+}
+
+function withCampaignReputation(advice, campaign, pack) {
+  const goal = campaign?.reputationGoal;
+  if (!goal || advice?.profileId !== campaign.profileId || !usable(pack?.build, goal.build)) return advice;
+  function decorate(step) {
+    if (step?.kind !== "turnin" || !step.where || !["verified-turn-in", "game-waypoint"].includes(step.evidence) ||
+        !["live", "saved"].includes(step.source)) return step;
+    const rows = pack.quests?.[step.questId]?.rewards?.reputation?.filter(row => row.factionId === goal.factionId);
+    const reward = rows?.length === 1 ? rewardAmount(rows[0]) : null;
+    if (!reward) return step;
+    const expected = `The Forever reference lists ${reward.exact ? "" : "about "}${reward.amount} ${goal.name} reputation toward ${goal.target}.`;
+    const saved = goal.remaining > 0 ? ` Last saved standing still needed ${goal.remaining} points (${goal.observedAt.slice(0, 10)}).` : "";
+    return { ...step, reason: [step.reason, expected + saved].filter(Boolean).join(" "),
+      reputation: { faction: goal.name, target: goal.target, amount: reward.amount, estimated: !reward.exact } };
+  }
+  const expedition = advice.expedition;
+  return { ...advice, nextAction: decorate(advice.nextAction),
+    ...(advice.recommendations ? { recommendations: advice.recommendations.map(decorate) } : {}),
+    ...(advice.loopStep ? { loopStep: decorate(advice.loopStep) } : {}),
+    ...(expedition ? { expedition: { ...expedition, next: decorate(expedition.next), stops: expedition.stops.map(decorate) } } : {}) };
+}
+
 function buildCampaign(state, profileId, { now = Date.now(), attunements = null, workshop, acquisitionPack = null, vendorPack = null } = {}) {
   const empty = { profileId, next: null, outlook: [], supplies: [] };
   if (!profileId || state?.activeProfileId !== profileId) return empty;
@@ -214,10 +287,13 @@ function buildCampaign(state, profileId, { now = Date.now(), attunements = null,
   const profile = state.profiles.find(p => p.id === profileId);
   const through = savedAt(profile, now);
   if (through === null) return empty;
+  const objective = pinnedObjective(state, profile);
+  const reputation = reputationGoal(objective, profile, through, now);
   const roster = state.profiles.filter(p => p.id === profileId || (savedAt(p, now) !== null && sameRoster(profile, p)));
   const eligible = new Map(roster.map(p => [p.id, savedAt(p, now)]));
   if (workshop === undefined && profile.readiness?.workshop?.professions) {
-    workshop = buildProfessionCoach(state, profileId, {}, { acquisitionPack, vendorPack });
+    const options = objective?.kind === "profession" ? { skillLineId: objective.skillLineId } : {};
+    workshop = buildProfessionCoach(state, profileId, options, { acquisitionPack, vendorPack });
   }
   if (workshop?.character?.id !== profileId) workshop = null;
   const inventoryExact = workshop?.planning?.inventoryExact &&
@@ -237,8 +313,11 @@ function buildCampaign(state, profileId, { now = Date.now(), attunements = null,
   const attunement = recent(through, now, now, ROSTER_AGE) ? attunementOutlook(attunements, profileId) : null;
   const legacy = legacyOutlook(roster, profileId, now);
   const current = workshopStep(workshop, profile, supplies, now, inventoryExact);
+  const supplyStops = current?.kind === "review-supplies" ? campaignSupplyStops(workshop, supplies, now) : [];
   const outlook = [attunement, savings, legacy].filter(Boolean);
-  return { ...empty, next: current || outlook.shift() || null, outlook, supplies };
+  return { ...empty, next: current || outlook.shift() || null, outlook, supplies,
+    ...(supplyStops.length ? { supplyStops } : {}),
+    ...(reputation ? { reputationGoal: reputation } : {}) };
 }
 
-module.exports = { buildCampaign };
+module.exports = { buildCampaign, withCampaignReputation };

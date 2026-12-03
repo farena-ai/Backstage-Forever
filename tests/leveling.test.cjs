@@ -38,6 +38,18 @@ test("a new undead priest stays in Tirisfal, and quests already taken or done ar
   assert.ok(!later.next.quests.some((q) => q.id === taken.id));
 });
 
+test("training watches carry only a compatible reference and a matching live level", () => {
+  const profile = { level: 16, faction: "Horde", className: "Hunter", race: "Orc", clientBuild: insights.build,
+    location: { mapId: 1454, x: .5, y: .5 }, quests: [] };
+  const service = advisor(profile);
+  service.getLive = () => ({ level: 17, position: profile.location });
+  const live = service.advise();
+  assert.equal(live.character.liveLevel, 17);
+  assert.equal(live.training.referenceBuild, insights.build);
+  assert.equal(live.training.watchedTrainer.mapId, profile.location.mapId);
+  assert.equal(advisor({ ...profile, clientBuild: "1.61.0.1" }).advise().training.referenceBuild, null);
+});
+
 test("Alliance characters never get Horde-only zones, and odd input is handled", () => {
   const r = advisor({ level: 12, faction: "Alliance", race: "Human", location: { mapId: 1429, x: 0.4, y: 0.6 } }).advise();
   const table = loadLevelingPack().zones;

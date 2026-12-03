@@ -141,16 +141,20 @@ window.NowView = (() => {
       waiting: "Waiting for a mapped quest or service stop.",
       complete: "No more verified stops in the current plan.",
       paused: "Expedition paused.",
+      parked: "Expedition parked. Your full session can resume.",
       pinned: "Your pinned quest comes first.",
       expired: "Session time is up.",
     };
+    const resume = e?.canResume ? '<button type="button" data-now-expedition="resume">Resume full expedition</button>'
+      : e && !e.wrapUp && e.status !== "expired" ? '<button type="button" data-now-expedition="wrap-up">Wrap up in 5 minutes</button>' : "";
+    const back = e?.next?.choice === "accepted-detour" ? '<button type="button" data-now-expedition="skip-detour">Return to previous route</button>' : "";
     const controls = e ? `<p data-expedition-status role="status">${e.restored ? "Resumed expedition · " : ""}${esc(status[e.status] || (a.character.live ? "Following your live character" : "Following your last save"))} · ${e.completed.length} completed</p>
       ${e.stops.length && ["active"].includes(e.status) ? `<ol class="now-expedition-trail">${e.stops.map((stop, index) => `<li${index === 0 ? ' aria-current="step"' : ""}><strong>${esc(stop.title)}</strong><small>${esc(stop.where.mapName || `Map ${stop.where.mapId}`)} · ${stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Reference"}</small></li>`).join("")}</ol>` : ""}
-      <div class="now-actions">${e.next ? '<button type="button" class="primary" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}${e.wrapUp || e.status === "expired" ? "" : '<button type="button" data-now-expedition="wrap-up">Wrap up in 5 minutes</button>'}<button type="button" data-now-expedition="end">End expedition</button></div>`
+      <div class="now-actions">${e.next ? '<button type="button" class="primary" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}${back}${resume}<button type="button" data-now-expedition="end">End expedition</button></div>`
       : `<div class="now-expedition-controls"><label>Session length<select aria-label="Expedition session length" data-expedition-field="minutes">${[15,30,60].map(minutes => `<option value="${minutes}"${minutes === expeditionDraft.minutes ? " selected" : ""}>${minutes} minutes</option>`).join("")}</select></label>
         <label class="check-label"><input type="checkbox" data-expedition-field="repairs"${expeditionDraft.repairs ? " checked" : ""}> Include repairs</label>
         <button type="button" class="primary" data-now-expedition="start">Start expedition</button></div>`;
-    return `<article class="now-expedition" data-now-expedition-card><header><img src="art/icons/adventure-compass.png" alt="" width="50" height="50"><div><h2 tabindex="-1" data-expedition-heading>Live expedition</h2><p>${e ? e.wrapUp ? "Wrapping up" : `${e.minutes} minute session` : "Group nearby quests and useful stops."}</p></div></header>${controls}</article>`;
+    return `<article class="now-expedition" data-now-expedition-card><header><img src="art/icons/adventure-compass.png" alt="" width="50" height="50"><div><h2 tabindex="-1" data-expedition-heading>Live expedition</h2><p>${e ? e.status === "parked" ? "Ready to resume" : e.wrapUp ? "Wrapping up" : `${e.minutes} minute session` : "Group nearby quests and useful stops."}</p></div></header>${controls}</article>`;
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
@@ -383,9 +387,9 @@ window.NowView = (() => {
       (same || b.querySelector("[data-expedition-heading]"))?.focus({ preventScroll: true });
     }
     clearTimeout(expeditionDeadline);
-    if (advice?.expedition?.endsAt > Date.now()) {
-      expeditionDeadline = setTimeout(load, advice.expedition.endsAt - Date.now() + 30);
-    }
+    const now = Date.now(), end = advice?.expedition?.endsAt, resumeUntil = advice?.expedition?.resumeUntil;
+    const deadline = end > now ? end : resumeUntil;
+    if (deadline > now) expeditionDeadline = setTimeout(load, deadline - now + 30);
     window.ZoneArt?.paint(b);
     for (const el of b.querySelectorAll(".now-xp [data-w]")) { el.style.width = `${Number(el.dataset.w)}%`; if (el.dataset.l) el.style.left = `${Number(el.dataset.l)}%`; }
     const header = document.querySelector('[data-now] > [data-page-hero="now"]');
@@ -541,7 +545,7 @@ window.NowView = (() => {
     button.disabled = true;
     try {
       const args = action === "start" ? [{ minutes: expeditionDraft.minutes, repairs: expeditionDraft.repairs }]
-        : action === "mark" ? [next?.key] : [];
+        : action === "mark" || action === "skip-detour" ? [next?.key] : [];
       await api.changeExpedition(id, action, ...args);
       window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
       if (root === mountedFor && activeId() === id && expeditionRequest === current) {
@@ -583,6 +587,11 @@ window.NowView = (() => {
   }
   function invalidate() { advice = null; history = null; lastKey = ""; }
   if (api?.onLiveLink) api.onLiveLink(onLive);
+  window.addEventListener?.("bf-planner-changed", event => {
+    if (!event.detail?.added || event.detail.profileId !== activeId() || !mountedFor) return;
+    request = null;
+    void load();
+  });
   // Level-up: a big celebration wherever you are in the app. Click, Continue or Escape to dismiss.
   const MILESTONES = Object.freeze({
     10: "Talent points start now: open your Talents window and spend your first point.",

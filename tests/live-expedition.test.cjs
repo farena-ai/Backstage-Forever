@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { recommendSteps } = require("../src/core/next-step.cjs");
 const { quickAnswer, isNextQuestion } = require("../src/core/quick-answers.cjs");
-const { startExpedition, updateExpedition, repairStop, shortenExpedition } = require("../src/core/live-expedition.cjs");
+const { startExpedition, updateExpedition, repairStop, shortenExpedition, resumeExpedition } = require("../src/core/live-expedition.cjs");
 
 const started = Date.parse("2026-12-01T00:00:00Z");
 const point = (mapId, x = .5) => ({ mapId, mapName: mapId === 1413 ? "The Barrens" : "Durotar", x, y: .3 });
@@ -34,6 +34,38 @@ test("wrap-up prefers one nearby live hand-in and never steals a pin or extends 
   assert.equal(last.next.choice, "wrap-up");
   assert.equal(update(session, changed, { pinnedQuest: 1 }).next.questId, 1);
   assert.equal(session.endsAt, expiry);
+});
+
+test("a short finish parks the full expedition without losing confirmed progress", () => {
+  const initial = journal({ active: [active(1)], ready: [ready(2)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  const originalDeadline = session.endsAt;
+  assert.equal(update(session, initial, { pinnedQuest: 1 }).next.questId, 1);
+  assert.equal(shortenExpedition(session, started + 500), true);
+  const changed = journal({ active: [active(1)], liveCompleted: [2] });
+  const parked = update(session, changed, { now: session.endsAt + 1, pinnedQuest: 1 });
+  assert.equal(parked.status, "parked");
+  assert.equal(parked.canResume, true);
+  assert.equal(parked.progress.questId, 2);
+  assert.equal(resumeExpedition(session, session.endsAt + 1), true);
+  assert.equal(session.endsAt, originalDeadline);
+  const resumed = update(session, changed, { now: started + 360000, pinnedQuest: 1 });
+  assert.equal(resumed.next.questId, 1);
+  assert.equal(resumed.canResume, false);
+});
+
+test("an explicitly accepted hand-in takes one detour before resuming the pinned quest", () => {
+  const initial = journal({ active: [active(1)], ready: [ready(2)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  const options = { pinnedQuest: 1 };
+  assert.equal(update(session, initial, options).next.questId, 1);
+  session.detourQuest = 2;
+  assert.equal(update(session, initial, options).next.choice, "accepted-detour");
+  assert.equal(update(session, initial, options).next.questId, 2);
+  const completed = update(session, journal({ active: [active(1)], liveCompleted: [2] }), options);
+  assert.equal(completed.next.questId, 1);
+  assert.equal(completed.progress.questId, 2);
+  assert.equal(session.detourQuest, null);
 });
 
 test("a live objective advances to its exact hand-in and then to the next quest", () => {
@@ -69,6 +101,19 @@ test("a saved turn-in explains a replan, and staying on course or pinning has it
   assert.equal(update(session, updated).progress.source, "saved");
   assert.equal(update(session, updated).next.choice, "same-zone");
   assert.equal(update(session, updated, { pinnedQuest: 2 }).next.choice, "pinned");
+});
+
+test("a confirmed later stop explains progress without abandoning the pinned stop", () => {
+  const initial = journal({ active: [active(1)], ready: [ready(2)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  const before = update(session, initial, { pinnedQuest: 1 });
+  assert.equal(before.next.questId, 1);
+  assert.equal(before.stops[1].questId, 2);
+  const after = update(session, journal({ active: [active(1)], liveCompleted: [2] }), { pinnedQuest: 1 });
+  assert.equal(after.next.questId, 1);
+  assert.equal(after.progress.questId, 2);
+  assert.equal(after.progress.source, "live");
+  assert.deepEqual(after.completed.map(step => step.questId), [2]);
 });
 
 test("saved fallback and missing quests cannot award completion, and a live zone change reranks", () => {

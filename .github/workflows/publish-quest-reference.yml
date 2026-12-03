@@ -1,0 +1,63 @@
+name: Publish Forever quest reference
+on:
+  workflow_dispatch:
+    inputs:
+      sequence:
+        description: Next publication sequence for the bundled pack's Forever patch
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: forever-reference-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'farena-ai/Backstage-Forever' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/knowledge-cache.test.cjs tests/knowledge-signed.test.cjs
+      - name: Sign the reviewed pack
+        env:
+          BF_UPDATE_SIGNING_KEY: ${{ secrets.BF_UPDATE_SIGNING_KEY }}
+          REFERENCE_SEQUENCE: ${{ inputs.sequence }}
+        run: node scripts/sign-quest-reference.cjs data/forever/pack.json "$REFERENCE_SEQUENCE" "$RUNNER_TEMP/reference-staging"
+      - name: Publish the signed manifest and its exact pack together
+        shell: bash
+        run: |
+          branch=forever-reference-data
+          publish="$RUNNER_TEMP/reference-branch"
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git worktree add --detach "$publish" FETCH_HEAD
+          else
+            result=$?
+            test "$result" -eq 2
+            git worktree add --detach "$publish" HEAD
+          fi
+          patch=$(node -p 'require("./src/core/build-compat.cjs").parts(require("./data/forever/pack.json").build).patch')
+          relative="forever-quests-v1/$patch"
+          node --input-type=commonjs - "$publish/$relative/manifest.json" "$RUNNER_TEMP/reference-staging/$relative/manifest.json" <<'NODE'
+          const fs = require("node:fs");
+          const { verifyReferenceManifest } = require("./src/core/knowledge-signature.cjs");
+          const build = require("./data/forever/pack.json").build;
+          const key = fs.readFileSync("assets/update-public-key.pem");
+          const read = file => verifyReferenceManifest(JSON.parse(fs.readFileSync(file, "utf8")), key, build);
+          const next = read(process.argv[3]);
+          if (fs.existsSync(process.argv[2])) {
+            const prior = read(process.argv[2]);
+            if (next.sequence <= prior.sequence || next.observedThrough < prior.observedThrough) {
+              throw new Error("The publication would roll back its sequence or observation date.");
+            }
+          }
+          NODE
+          mkdir -p "$publish/$relative"
+          cp "$RUNNER_TEMP/reference-staging/$relative/"* "$publish/$relative/"
+          git -C "$publish" add -- "$relative"
+          git -C "$publish" -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish signed Forever quest data"
+          git -C "$publish" push origin "HEAD:refs/heads/$branch"

@@ -118,23 +118,23 @@ function questPins(profile, index, mapId) {
     if (r.status === "ready") {
       for (const t of d.turnIns) {
         const n = npcAt(t);
-        for (const p of n?.positions || []) if (p.mapId === mapId) out.push({ id: `qt:${q.id}:${t.id}`, kind: "quest-turnin", label: n.name, sub: `Turn in: ${q.title}`, questId: q.id, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
+        for (const p of n?.positions || []) if (p.mapId === mapId) out.push({ id: `qt:${q.id}:${t.id}`, kind: "quest-turnin", label: n.name, sub: `Turn in: ${q.title}`, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
       }
     } else if (r.status === "active") {
-      for (const o of d.objectiveLocations) for (const p of (o.positions || []).slice(0, 3)) if (p.mapId === mapId) out.push({ id: `qo:${q.id}:${o.index}:${Math.round(p.x * 1000)}`, kind: "quest-objective", label: q.objectives?.[o.index - 1]?.text || `Objective ${o.index}`, sub: q.title, questId: q.id, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
+      for (const o of d.objectiveLocations) for (const p of (o.positions || []).slice(0, 3)) if (p.mapId === mapId) out.push({ id: `qo:${q.id}:${o.index}:${Math.round(p.x * 1000)}`, kind: "quest-objective", label: q.objectives?.[o.index - 1]?.text || `Objective ${o.index}`, sub: q.title, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
       for (const o of d.record.objectives || []) {
         if (!["talkTo", "monster"].includes(o.type) || !o.objectId) continue;
         const done = q.objectives?.[o.index - 1]?.done;
         if (done) continue;
         const n = index.pack.npcs[`npc:${o.objectId}`];
-        for (const p of n?.positions || []) if (p.mapId === mapId) out.push({ id: `qn:${q.id}:${o.objectId}`, kind: "quest-objective", label: n.name, sub: `${o.text} · ${q.title}`, questId: q.id, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
+        for (const p of n?.positions || []) if (p.mapId === mapId) out.push({ id: `qn:${q.id}:${o.objectId}`, kind: "quest-objective", label: n.name, sub: `${o.text} · ${q.title}`, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
       }
     } else {
       // A quest you could pick up here, at its first giver.
       const rec = r.record;
       for (const g of rec.givers.slice(0, 1)) {
         const n = npcAt(g);
-        for (const p of (n?.positions || []).slice(0, 1)) if (p.mapId === mapId) out.push({ id: `qg:${rec.id}`, kind: "quest-giver", label: n.name, sub: `${rec.title} (level ${rec.level ?? "?"})`, questId: rec.id, mapId, x: p.x, y: p.y, source: "Reference; availability unverified" });
+        for (const p of (n?.positions || []).slice(0, 1)) if (p.mapId === mapId) out.push({ id: `qg:${rec.id}`, kind: "quest-giver", label: n.name, sub: `${rec.title} (level ${rec.level ?? "?"})`, questId: rec.id, questTitle: rec.title, mapId, x: p.x, y: p.y, source: "Reference; availability unverified" });
       }
     }
   }

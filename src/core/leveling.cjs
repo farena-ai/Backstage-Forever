@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { MAP_NAMES } = require("./map-names.cjs");
+const { usable } = require("./build-compat.cjs");
 
 const mapName = (id) => MAP_NAMES[id] || `Map ${id}`;
 const WINDOW_BELOW = 3, WINDOW_ABOVE = 2;
@@ -96,8 +97,19 @@ class LevelingAdvisor {
     this.insights = insights;
     this.pack = pack || loadLevelingPack();
     this._quests = null;
+    this._questPack = null;
   }
-  quests() { return (this._quests ||= questIndex(this.knowledge?.bundled?.pack || null)); }
+  reference(profile) {
+    return this.knowledge?.routingIndex?.(profile) || this.knowledge?.bundled || null;
+  }
+  quests(profile) {
+    const pack = this.reference(profile)?.pack || null;
+    if (!this._quests || this._questPack !== pack) {
+      this._questPack = pack;
+      this._quests = questIndex(pack);
+    }
+    return this._quests;
+  }
   profile(profileId) { const s = this.getState(); return s.profiles.find((p) => p.id === (profileId || s.activeProfileId)) || null; }
 
   fit(zone, level) {
@@ -111,7 +123,7 @@ class LevelingAdvisor {
     const level = profile.level, faction = profile.faction || null;
     const active = new Set((profile.quests || []).map((q) => q.id));
     const done = new Set(profile.history?.completedIdsKnown ? profile.history.completedIds : []);
-    return (this.quests().get(mapId) || []).filter(({ q }) =>
+    return (this.quests(profile).get(mapId) || []).filter(({ q }) =>
       !active.has(q.id) && !done.has(q.id) &&
       (!q.minLevel || q.minLevel <= level) && q.level >= level - WINDOW_BELOW && q.level <= level + WINDOW_ABOVE &&
       (!faction || !q.sides?.length || q.sides.includes(faction)));
@@ -120,10 +132,10 @@ class LevelingAdvisor {
   tracker(profileId) {
     const p = this.profile(profileId);
     const names = Object.fromEntries(this.pack.zones.map((z) => [z.mapId, mapName(z.mapId)]));
-    return require("./world-tracker.cjs").worldTracker({ zones: this.pack.zones, quests: this.quests(), profile: p, names, continentOf: continent });
+    return require("./world-tracker.cjs").worldTracker({ zones: this.pack.zones, quests: this.quests(p), profile: p, names, continentOf: continent });
   }
-  observedBand(mapId) {
-    const lv = (this.quests().get(mapId) || []).filter(({ q }) => q.observedInPlay).map(({ q }) => q.level).sort((a, b) => a - b);
+  observedBand(mapId, profile) {
+    const lv = (this.quests(profile).get(mapId) || []).filter(({ q }) => q.observedInPlay).map(({ q }) => q.level).sort((a, b) => a - b);
     if (lv.length < 8) return null;
     return { min: lv[Math.floor(lv.length * 0.1)], max: lv[Math.floor(lv.length * 0.9)], quests: lv.length };
   }
@@ -139,7 +151,7 @@ class LevelingAdvisor {
     const here = Number.isSafeInteger(where?.mapId) ? where.mapId : null;
     // Live quest pages (addon 0.25+) beat the last save: quests turned in since then are done,
     // and the log is exactly what's in the game right now.
-    const pack = this.knowledge?.bundled?.pack || null;
+    const pack = this.reference(p)?.pack || null;
     const liveLog = resolveLiveQuests(p, live, pack);
     const logKnown = liveLog !== null || Array.isArray(p.quests);
     const turnedIn = !live?.combat && Array.isArray(live?.turnedIn) ? live.turnedIn : [];
@@ -152,7 +164,7 @@ class LevelingAdvisor {
     const zones = [];
     for (const z of this.pack.zones) {
       if (faction && z.faction !== "Contested" && z.faction !== faction) continue;
-      const band = this.observedBand(z.mapId);
+      const band = this.observedBand(z.mapId, p);
       // Observed quests may widen the reviewed band by a few levels, not rewrite it: holiday and faire
       // quests at level 60 stand in low zones, and one of them must not make Elwynn read 1-60.
       const WIDEN = 5;
@@ -188,7 +200,9 @@ class LevelingAdvisor {
     const shown = zones.filter((z, i) => i === 0 || z.available > 0);
     return {
       status: "ok",
-      character: { savedAt: p.source?.updatedAt || null, name: p.name, level, faction, className: p.className || null, race: p.race || null, sex: p.sex || null, zone: here ? mapName(here) : null, clientBuild: p.clientBuild || null, live: Boolean(live?.position), xp: p.progress && Number.isFinite(p.progress.max) && p.progress.max > 0 ? { current: p.progress.current, max: p.progress.max, rested: Number.isFinite(p.progress.rested) ? p.progress.rested : 0, savedLevel: p.level } : null, xpPercent: Number.isFinite(live?.xpPercent) ? live.xpPercent : null, dead: Boolean(live?.dead), position: where && Number.isFinite(where.x) ? { mapId: where.mapId, x: where.x, y: where.y } : null },
+      character: { savedAt: p.source?.updatedAt || null, name: p.name, level, faction, className: p.className || null, race: p.race || null, sex: p.sex || null, zone: here ? mapName(here) : null, clientBuild: p.clientBuild || null, live: Boolean(live?.position),
+        liveLevel: live?.position && !live.combat && !live.dead && Number.isSafeInteger(live.level) ? live.level : null,
+        xp: p.progress && Number.isFinite(p.progress.max) && p.progress.max > 0 ? { current: p.progress.current, max: p.progress.max, rested: Number.isFinite(p.progress.rested) ? p.progress.rested : 0, savedLevel: p.level } : null, xpPercent: Number.isFinite(live?.xpPercent) ? live.xpPercent : null, dead: Boolean(live?.dead), position: where && Number.isFinite(where.x) ? { mapId: where.mapId, x: where.x, y: where.y } : null },
       next: next && { ...next, why: this.why(next, p, here) },
       zones: (shown.length ? shown : zones).slice(0, 6),
       training: this.training(p),
@@ -199,7 +213,8 @@ class LevelingAdvisor {
   }
   // Your quest log in "where do I go" terms: hand-ins with the NPC's spot, then open quests.
   log(p) {
-    const pack = this.knowledge?.bundled?.pack || null;
+    const reference = this.reference(p);
+    const pack = reference?.pack || null;
     const compatible = require("./build-compat.cjs").usable(pack?.build, p.clientBuild);
     const spot = (ref) => {
       const npc = ref && pack?.npcs?.[`${ref.kind}:${ref.id}`];
@@ -212,7 +227,7 @@ class LevelingAdvisor {
     const ready = [], active = [];
     for (const q of p.quests || []) {
       const rec = pack?.quests?.[q.id] || null;
-      const waypoint = q.destination && this.knowledge?.bundled?.resolveWaypoint?.(p, q.id, q.complete ? "t" : "o");
+      const waypoint = q.destination && reference?.resolveWaypoint?.(p, q.id, q.complete ? "t" : "o");
       const game = waypoint?.source === "game" && waypoint.destination;
       const recorded = rec?.turnIns?.length === 1 ? spot(rec.turnIns[0]) : null;
       const receiver = recorded && { ...recorded, evidence: compatible && recorded.mapId !== null ? "verified-turn-in" : "reference" };
@@ -274,8 +289,15 @@ class LevelingAdvisor {
     const newNow = all.filter((s) => s.level <= p.level && s.level >= p.level - 1).sort((a, b) => a.name.localeCompare(b.name));
     const nextAt = all.filter((s) => s.level > p.level).reduce((m, s) => Math.min(m, s.level), Infinity);
     const pos = t.positions?.[0];
+    const referenceBuild = usable(this.insights?.build, p.clientBuild) ? this.insights.build : null;
+    const reactions = t.observedReactionsByFaction?.[p.faction];
+    const watchedTrainer = referenceBuild && pos && pos.mapId === here?.mapId && reactions?.length &&
+      reactions.every(n => n >= 4 && n <= 8) && t.positions.every(point => point.mapId === pos.mapId &&
+        Math.hypot(point.x - pos.x, point.y - pos.y) <= .02)
+      ? { ...pos, npcId: t.id, name: t.name } : null;
     return {
       className: p.className,
+      referenceBuild, watchedTrainer,
       trainer: { npcId: t.id, name: t.name, title: t.title, mapId: pos?.mapId ?? null, mapName: pos ? mapName(pos.mapId) : null, x: pos?.x ?? null, y: pos?.y ?? null },
       newNow, nextAt: Number.isFinite(nextAt) ? nextAt : null,
       nextSpells: Number.isFinite(nextAt) ? all.filter((s) => s.level === nextAt).map((s) => ({ name: s.name, rank: s.rank })) : [],

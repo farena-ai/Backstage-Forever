@@ -673,12 +673,22 @@ async function confirmCompanionCue(card, notice, profileId) {
 function paintCompanionLiveCue() {
   const card = root.querySelector("[data-companion-live-cue]");
   if (!card) return;
+  const allowed = page !== "assistant" || shareCharacter;
+  const opportunity = window.LiveOpportunityView?.paint(root.querySelector("[data-live-opportunity]"), companionWatch?.advice, {
+    context: () => ({
+      profileId: state?.activeProfileId, pending: characterSelectionPending(), discovery: CommandCenter.discoveryEnabled(state?.activeProfileId),
+      allowed: page !== "assistant" || shareCharacter, live: window.LiveLink?.status(),
+    }),
+    fallback: () => root.querySelector(page === "assistant" ? '#chat-form [name="prompt"]' : "#main-content"),
+    onRefresh: () => { companionGuidanceRead = null; refreshCompanionGuidance(); },
+  });
   const frame = companionCueFrame();
   const current = companionCueHistory?.notice;
   const point = current?.step?.where;
   const nearby = !point || (point.mapId === frame?.position?.mapId &&
     Math.hypot(point.x - frame.position.x, point.y - frame.position.y) <= .16);
-  const notice = nearby && companionCueStillReady(frame, current?.quest.id) && current;
+  const notice = allowed && nearby && companionCueStillReady(frame, current?.quest.id) &&
+    opportunity?.step?.questId !== current?.quest.id && current;
   const text = card.querySelector("[role='status']");
   const title = notice ? `${notice.quest.title} is ready to turn in.` : "";
   const body = card.querySelector("[data-companion-cue-body]");
@@ -751,12 +761,15 @@ function paintCompanionLiveCue() {
 window.addEventListener("bf-planner-changed", event => {
   if (!event.detail?.profileId || state?.activeProfileId !== event.detail.profileId) return;
   companionGuidanceRead = null;
-  if (event.detail.dismiss && companionCueHistory) companionCueHistory.notice = null;
+  if (event.detail.opportunityId && event.detail.opportunityId === companionWatch?.advice?.opportunity?.id) {
+    companionWatch.advice = { ...companionWatch.advice, opportunity: null };
+  }
+  if ((event.detail.dismiss || event.detail.opportunityId) && companionCueHistory) companionCueHistory.notice = null;
   refreshCompanionGuidance();
 });
 
 function companionCueMarkup() {
-  return `${page === "assistant" ? "" : "<div data-adventure-outlook></div>"}<div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden>
+  return `${page === "assistant" ? "" : "<div data-adventure-outlook></div>"}<div data-live-opportunity hidden></div><div data-companion-live-cue><span class="sr-only" role="status"></span><section class="companion-live-cue" data-companion-cue-body hidden>
     <span class="companion-quest-source">Live next step</span><strong></strong><span data-companion-cue-destination></span>
     <div class="button-row"><button type="button" data-companion-cue-map hidden>Show hand-in on map</button>
     <button type="button" class="subtle" data-companion-cue-dismiss>Dismiss</button></div>
@@ -2629,6 +2642,7 @@ root.addEventListener("change", (event) =>
     }
     if (event.target.id === "share-profile") {
       shareCharacter = event.target.checked;
+      paintCompanionLiveCue();
       await clearMainConversation(true, true);
       document
         .querySelector(".context-preview")

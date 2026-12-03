@@ -26,6 +26,10 @@ and the nightly backup inside the service.
    It uploads the release, runs the server's tests there, takes a database snapshot, switches
    `current`, restarts the systemd user service and checks `/v1/health`. If the health check fails
    it switches back by itself.
+   For quest meetups, the server creates three additive tables at startup. The client shows
+   community meetups as unavailable until the endpoint is deployed. Verify the deployed route
+   with `GET /v1/solo-notices`, which should return `405` and `Allow: POST` without writing data.
+   Signed-in moderators review reports under **Party board → Quest meetup reports**.
 3. The first deploy of Desk upgrades the database from schema 1 to schema 2 when the service
    starts. The upgrade only adds tables; no existing row is changed. The snapshot from step 2 is
    the way back (section 5).
@@ -45,9 +49,14 @@ and the nightly backup inside the service.
    `bf.backstagecoding.com` document root with `deploy/htaccess-snippet.conf`. It now also sends
    `/admin/` to the service, HTTPS only. Until this is done the admin area answers 404 from the
    web server and the app is not affected.
-5. Check: `curl -s https://bf.backstagecoding.com/v1/health` shows `"desk":true`, and
+5. On cPanel servers that reject the per-directory proxy flag with EA4-418, install
+   `deploy/apache-ssl-vhost.conf` as an SSL userdata include for the BF subdomain.
+   Rebuild and syntax-check Apache before the graceful reload. The include uses a
+   fixed loopback upstream and only the three service path prefixes. The original
+   document-root rule can still redirect HTTP to HTTPS.
+6. Check: `curl -s https://bf.backstagecoding.com/v1/health` shows `"desk":true`, and
    `https://bf.backstagecoding.com/admin/` shows the sign-in page.
-6. **Backstage Live** (schema 4, a new web-server block, optional Discord) has its own deploy
+7. **Backstage Live** (schema 4, a new web-server block, optional Discord) has its own deploy
    order, rollback note and checks in section 9.
 
 Old apps keep working: nothing in the existing API changed.

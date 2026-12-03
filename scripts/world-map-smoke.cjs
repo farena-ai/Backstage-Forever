@@ -5,9 +5,10 @@ const { _electron: electron } = require("playwright");
 const fs = require("node:fs/promises"), os = require("node:os"), path = require("node:path"), assert = require("node:assert/strict");
 const { testWindow, launch: launchElectron } = require("./test-window.cjs");
 const { defaultState } = require("../src/core/validation.cjs");
+const { boot, call, uuid } = require("../community-server/test/helpers.js");
 (async () => {
   const root = await fs.realpath(os.tmpdir()), dir = await fs.mkdtemp(path.join(root, "forever-worldmap-"));
-  let app;
+  let app, noticeService;
   const capture = path.resolve(process.env.BF_SMOKE_CAPTURE_ROOT || path.join(__dirname, "..", ".superpowers", "sdd", "world-map-captures"));
   await fs.mkdir(capture, { recursive: true });
   const watchdog = setTimeout(() => { console.error("World map fixture exceeded 240 seconds"); app?.process().kill(); process.exitCode = 1; }, 240000);
@@ -24,6 +25,10 @@ const { defaultState } = require("../src/core/validation.cjs");
     profile.gathering = { schemaVersion: 1, status: "available", recording: true, observedAt: at, limited: false, totalRecords: records.length, records };
     const initial = { ...defaultState(), onboarded: true, activeProfileId: "Alpha", profiles: [profile], provider: { id: "ollama", model: "fixture", endpoint: "http://127.0.0.1:11434" } };
     await fs.writeFile(path.join(dir, "state.json"), JSON.stringify(initial));
+    noticeService = await boot({}, { startAt: Date.now() });
+    const posted = await call(noticeService.base, "POST", "/v1/solo-notices", { schema: 1, installId: uuid(), action: "publish",
+      realm: profile.realm, faction: "horde", mapId: 1413, questId: 96, contact: "Alys", consent: true });
+    assert.equal(posted.status, 201);
     // A small community pack in the Barrens, away from the map centre: 24 herb and ore spots in one
     // corner, one chest elsewhere, and a spot that matches one of this character's own finds.
     // Pack format minor 1: every spot says when it was first and last seen. Half of the cluster and
@@ -65,7 +70,7 @@ const { defaultState } = require("../src/core/validation.cjs");
       L.LiveBridge.prototype.readPreference=function(){globalThis.liveFixture={bridge:this};return false;};L.LiveBridge.prototype.start=function(){};
       load('./src/main.cjs');
     `);
-    app = await launchElectron(electron, { args: [dir], env: { ...process.env, BF_USER_DATA: dir }, timeout: 20000 });
+    app = await launchElectron(electron, { args: [dir], env: { ...process.env, BF_USER_DATA: dir, BF_COMMUNITY_URL: noticeService.base }, timeout: 20000 });
     const page = await testWindow(app);
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -218,6 +223,50 @@ const { defaultState } = require("../src/core/validation.cjs");
     assert.ok(rimPainted > 0, "radar ring painted");
     await radar.screenshot({ path: path.join(capture, "radar.png") });
     await radar.locator('[data-radar="close"]').click();
+    // The browser clipboard is stubbed so the fixture never changes the player's real clipboard.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true, value: { writeText: async (value) => { window.soloFixtureClipboard = value; } },
+      });
+    });
+    await page.locator("[data-solo-handoff-open]").click();
+    const meetup = page.getByRole("dialog", { name: "Meet up in WoW" });
+    assert.match(await meetup.getByLabel("Chat message").inputValue(), /Devrak in The Barrens/);
+    await meetup.getByLabel("Chat message").fill("Anyone working on a quest near Devrak?");
+    await meetup.getByRole("button", { name: "Copy message" }).click();
+    await meetup.getByRole("status").getByText(/Copied/).waitFor();
+    assert.equal(await page.evaluate(() => window.soloFixtureClipboard), "Anyone working on a quest near Devrak?");
+    await meetup.getByText("Got a reply?", { exact: true }).click();
+    await meetup.getByLabel("Paste the reply or enter a landmark").fill("Meet me at Devrak in The Barrens.");
+    await meetup.getByRole("button", { name: "Find meeting place" }).click();
+    await meetup.getByRole("button", { name: /Show Devrak.*The Barrens/ }).click();
+    await meetup.waitFor({ state: "detached" });
+    await page.locator("[data-wm-card] h3").getByText("Devrak").waitFor();
+    await page.evaluate(async () => {
+      const data = await window.backstage.worldMap({ mapId: 1413 });
+      const pin = data.pins.find(row => row.kind === "quest-turnin" && row.questId === 96);
+      if (!pin) throw Error("Missing the prepared quest receiver");
+      WorldMapView.focus(pin);
+    });
+    await page.locator("[data-wm-card] h3").getByText("Islen Waterseer").waitFor();
+    await page.locator("[data-solo-handoff-open]").click();
+    await meetup.getByText("Community quest meetups", { exact: true }).click();
+    const board = meetup.locator("[data-solo-public]");
+    assert.equal(await board.getByRole("button", { name: "Publish quest meetup" }).isDisabled(), true);
+    await board.getByRole("button", { name: "Browse notices" }).click();
+    await board.getByText(/Whisper Alys/).waitFor();
+    await board.getByRole("button", { name: "Copy whisper" }).click();
+    await page.waitForFunction(() => window.soloFixtureClipboard?.startsWith("/w Alys "));
+    await board.getByRole("button", { name: "Hide", exact: true }).click();
+    await board.getByText("Notice hidden on this PC.").waitFor();
+    await board.getByRole("checkbox").check();
+    await board.getByRole("button", { name: "Publish quest meetup" }).click();
+    await board.getByText("Your notice is visible for 20 minutes.").waitFor();
+    assert.equal(noticeService.store.guilds.get("SELECT count(*) AS n FROM solo_notices").n, 2);
+    await board.getByRole("button", { name: "Remove my notice" }).click();
+    await board.getByText("Your notice was removed.").waitFor();
+    assert.equal(noticeService.store.guilds.get("SELECT count(*) AS n FROM solo_notices").n, 1);
+    await meetup.getByRole("button", { name: "Close", exact: true }).click();
     // Zone switch and layer toggle.
     await page.locator("[data-wm-zone]").selectOption("1456");
     await page.locator("[data-wm-title]").getByText("Thunder Bluff").waitFor();
@@ -587,6 +636,7 @@ const { defaultState } = require("../src/core/validation.cjs");
   } finally {
     clearTimeout(watchdog);
     if (app) await app.close().catch(() => {});
+    if (noticeService) await noticeService.close();
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

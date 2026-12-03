@@ -102,6 +102,12 @@ window.WorldMapView = (() => {
   }
   const shownQuestLoop = () => !characterSelectionPending() && questLoop?.profileId === model?.profileId && questLoop?.profileId === profile()?.id && questLoop?.loop?.mapId === model?.mapId ? questLoop.loop : null;
   const shownNextAction = () => !characterSelectionPending() && nextAdvice?.profileId === model?.profileId && nextAdvice?.profileId === profile()?.id ? nextAdvice.nextAction : null;
+  function shownLiveOpportunity(live = window.LiveLink?.status()) {
+    if (!model || nextAdvice?.profileId !== model.profileId) return null;
+    return window.LiveOpportunityView?.select(nextAdvice, {
+      profileId: profile()?.id, pending: characterSelectionPending(), discovery: discoveryEnabled(), live,
+    }) || null;
+  }
   const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination, step.evidence, step.detail]) : null;
   function nextActionMarkup(step, hideQuestDetails = false, expedition = null) {
     if (!step) return "";
@@ -117,22 +123,44 @@ window.WorldMapView = (() => {
     return `<div class="wm-guide"><h3>${heading}</h3><p><strong>${esc(step.title)}</strong> · ${freshness}</p><p>${[esc(step.detail), place, point].filter(Boolean).join(" · ")}</p>${step.turnIn ? `<p>${esc(step.turnIn)}</p>` : ""}<small>${esc(step.reason)}</small>${goalEvidence(step.evidence)}${button}</div>`;
   }
 
+  function expeditionPreviewStops(expedition, hidden) {
+    if (expedition?.status !== "active" || !expedition.next || !Array.isArray(expedition.stops)) return [];
+    return expedition.stops.slice(1, 4).map((step, index) => ({ step, number: index + 2 })).filter(({ step }) =>
+      Number.isSafeInteger(step?.where?.mapId) && [step.where.x, step.where.y].every(Number.isFinite) && (!hidden || !questTarget(step)));
+  }
+  function expeditionPreviewMarkup(expedition, hidden) {
+    const stops = expeditionPreviewStops(expedition, hidden);
+    if (!stops.length) return "";
+    return `<details class="wm-expedition-stops" data-wm-expedition-preview open><summary>Upcoming stops</summary><ol>${stops.map(({ step, number }) =>
+      `<li><button type="button" data-wm-expedition-stop="${esc(step.key)}"><span class="wm-stop-number" aria-hidden="true">${number}</span>
+      <span><strong>${esc(step.title)}</strong><small>${esc(step.where.mapName || `Map ${step.where.mapId}`)} · ${step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference"}</small></span></button></li>`).join("")}</ol></details>`;
+  }
   function paintQuestLoop() {
     const box = document.querySelector("[data-wm-quest-loop]");
     if (!box) return;
     const loop = shownQuestLoop();
     const hidden = questDetailsHidden();
-    const markup = nextActionMarkup(shownNextAction(), hidden, nextAdvice?.expedition) + (loop && !hidden ? questLoopMarkup(loop) : "");
+    const expedition = shownNextAction() ? nextAdvice?.expedition : null;
+    const markup = nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
+      (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) : "");
     box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
     const active = box.contains(document.activeElement) && document.activeElement;
     const focusedStop = active && active.dataset.wmQuestStop;
     const focusedAction = active && active.dataset.wmAct === "show-next-action";
+    const focusedExpeditionStop = active && active.dataset.wmExpeditionStop;
+    const open = box.querySelector("[data-wm-expedition-preview]")?.open;
     box._loopMarkup = markup;
     box.innerHTML = markup;
     window.I18n?.apply(box);
+    const preview = box.querySelector("[data-wm-expedition-preview]");
+    if (preview && open === false) preview.open = false;
     if (focusedStop) box.querySelector(`[data-wm-quest-stop="${focusedStop}"]`)?.focus({ preventScroll: true });
     if (focusedAction) box.querySelector('[data-wm-act="show-next-action"]')?.focus({ preventScroll: true });
+    if (focusedExpeditionStop) {
+      ([...box.querySelectorAll("[data-wm-expedition-stop]")].find(button => button.dataset.wmExpeditionStop === focusedExpeditionStop) ||
+        box.querySelector('[data-wm-act="show-next-action"]'))?.focus({ preventScroll: true });
+    }
     return true;
   }
 
@@ -422,7 +450,8 @@ window.WorldMapView = (() => {
   // The Community finds switch hides every community pin, including NPCs the bundled data lacks.
   function pinScope() {
     if (!onlyPlan || !window.AdventureOutlook || characterSelectionPending() || !model?.profileId) return null;
-    const steps = [shownNextAction(), ...(shownQuestLoop()?.stops || []), ...(visibleDetour()?.stops || [])]
+    const upcoming = expeditionPreviewStops(shownNextAction() ? nextAdvice?.expedition : null, questDetailsHidden());
+    const steps = [shownNextAction(), ...upcoming.map(row => row.step), ...(shownQuestLoop()?.stops || []), ...(visibleDetour()?.stops || [])]
       .filter(step => step?.where?.mapId === model.mapId);
     const items = new Set(planOutlook?.profileId === model.profileId ? planOutlook.items : []);
     if (!steps.length && !items.size) return null;
@@ -511,6 +540,8 @@ window.WorldMapView = (() => {
     if (layers.journey !== false && journey && journey.mapId === model?.mapId) drawJourney(journey);
     drawQuestLoop();
     drawDetour();
+    drawExpeditionStops(questHidden);
+    drawLiveOpportunity();
     // Player: saved marker, live trail, live arrow.
     const pl = model?.player;
     if (pl?.saved && !pl.live) { const [sx, sy] = toScreen(pl.saved.x, pl.saved.y); ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); ctx.font = "600 11px 'Source Sans 3'"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; const lw = ctx.measureText("last saved").width + 10; ctx.fillStyle = "rgba(245,232,200,0.92)"; ctx.beginPath(); ctx.roundRect(sx - lw / 2, sy + 11, lw, 15, 3); ctx.fill(); ctx.fillStyle = "#3a2410"; ctx.fillText("last saved", sx, sy + 19); }
@@ -578,6 +609,29 @@ window.WorldMapView = (() => {
   }
   function hitQuestStop(sx, sy) {
     return questLoopMarkers(shownQuestLoop()).find((point) => Math.hypot(point.sx - sx, point.y - sy) <= 13)?.index ?? null;
+  }
+  function expeditionMarkers(hidden = questDetailsHidden()) {
+    if (!onlyPlan || !shownNextAction()) return [];
+    return expeditionPreviewStops(nextAdvice?.expedition, hidden).filter(({ step }) => step.where.mapId === model?.mapId)
+      .map(({ step, number }) => {
+        const [x, y] = toScreen(step.where.x, step.where.y);
+        return { step, number, x: x + 11, y: y - 11 };
+      });
+  }
+  function drawExpeditionStops(hidden) {
+    const stops = expeditionMarkers(hidden);
+    if (!stops.length) return;
+    ctx.save();
+    ctx.font = "700 12px 'Source Sans 3', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const { x, y, number } of stops) {
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#573b20"; ctx.fill();
+      ctx.strokeStyle = "#f9d793"; ctx.stroke();
+      ctx.fillStyle = "#fff2ce"; ctx.fillText(String(number), x, y + .5);
+    }
+    ctx.restore();
   }
   // Many community spots as one teal medallion with their count; a click zooms in on them.
   function drawSharedCluster(c) {
@@ -955,7 +1009,24 @@ window.WorldMapView = (() => {
       <p><strong>${label}</strong></p><p>Source: ${esc(info.source)}${info.observedOn ? ` · ${esc(info.observedOn)}` : ""}<br>${info.build ? `WoW Forever build ${esc(info.build)}` : "Exact build not recorded"}</p>
       <p>${esc(geometry)}</p></details>`;
   }
+  function mountSoloHandoff(box, pin, goal) {
+    const selectedProfile = model?.profileId;
+    if (!selectedProfile) return;
+    window.SoloHandoff?.mount(box, { pin, goal, mapName: model.mapName }, {
+      profileId: selectedProfile,
+      isCurrent: () => Boolean(document.querySelector("[data-world-map]") && !characterSelectionPending() &&
+        profile()?.id === selectedProfile && model?.profileId === selectedProfile && selected?.id === pin.id),
+      showMap: (place) => place.map ? focus(place.map, { revealGoal: true }) : focusZone(place.mapId),
+    });
+  }
+  function pinQuestAction(pin, goal, owner, profileId) {
+    const questId = goal?.questId || pin?.questId;
+    if (!profileId || owner?.id !== profileId || !Number.isSafeInteger(questId) || questId <= 0) return "";
+    const title = owner.quests?.find(quest => quest.id === questId)?.title || pin?.questTitle;
+    return title ? window.ObjectiveView?.pin({ kind: "quest", questId, title }, profileId) || "" : "";
+  }
   function card() {
+    window.SoloHandoff?.reconcile();
     const box = document.querySelector("[data-wm-card]"); if (!box) return;
     if (!selected || !visibleQuestTarget(selected)) { box.innerHTML = `<div class="wm-card-empty"><h3>Map selection</h3>Pick a pin or a place from the lists to see its details and coordinates. Use <em>Find</em> to search every zone.</div>`; return; }
     const p = selected;
@@ -969,6 +1040,7 @@ window.WorldMapView = (() => {
     }
     if (focused && focused.pin !== p) focused = null;
     const goal = focused?.goal;
+    const pinQuest = !characterSelectionPending() && pinQuestAction(p, goal, profile(), model?.profileId);
     const missing = goal?.evidence === "missing-location";
     const report = missing && Number.isSafeInteger(goal.questId) ? '<button type="button" data-wm-act="report-missing-location">Report missing location</button>' : "";
     const goalBox = focused ? `<section class="wm-goal" data-wm-goal><span class="wm-goal-eyebrow">${goal?.reference === "workshop-material" ? "Historical material observation" : "Your goal here"}</span><h4>${esc(goal?.title || p.label)}</h4>${goalEvidence(goal?.evidence)}${goal?.steps?.length ? `<ol>${goal.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}<div class="wm-goal-actions">${goal?.questId ? `<button type="button" data-quest-open="${esc(goal.questId)}"${p.routeBuild ? ` data-ledger-quest-profile="${esc(p.profileId)}"` : ""}>Open quest</button>` : ""}${report}<button type="button" class="subtle" data-wm-act="unfocus">Show the full map</button></div></section>` : "";
@@ -984,19 +1056,20 @@ window.WorldMapView = (() => {
       window.I18n?.apply(box);
       return;
     }
-    if (p.kind === "objective-area") { box.innerHTML = goalBox + areaCard(p); paintIcons(box); return; }
+    if (p.kind === "objective-area") { box.innerHTML = goalBox + areaCard(p, pinQuest); mountSoloHandoff(box, p, goal); paintIcons(box); return; }
     const details = p.npcId ? `<div data-wm-npc-details>${npcDetails(p)}</div>` : p.kind === "community" ? communityDetails(p) : p.kind === "rare" ? window.WorldFinders?.rareDetails(p) || "" : "";
     box.innerHTML = `${goalBox}<div class="wm-card-head">${ico(p.kind, p.gather ? `data-gather="${esc(p.gather)}"` : "")}<div><h3>${esc(p.label)}</h3>${p.sub ? `<p class="wm-sub">${esc(p.sub)}</p>` : ""}</div></div>
       <p class="wm-coords">${esc(model.mapName)} · ${pct(p.x)}, ${pct(p.y)}</p>${relation(p)}
       ${details}
-      <div class="wm-card-actions"><button type="button" class="primary" data-wm-act="way">Copy waypoint for WoW</button>${p.objectivePoint ? "" : '<button type="button" data-wm-act="track">Track on radar</button>'}${p.questId && !goal?.questId ? `<button type="button" data-quest-open="${esc(p.questId)}">Open quest</button>` : ""}</div>
+      <div class="wm-card-actions"><button type="button" class="primary" data-wm-act="way">Copy waypoint for WoW</button>${p.objectivePoint ? "" : '<button type="button" data-wm-act="track">Track on radar</button>'}${p.questId && !goal?.questId ? `<button type="button" data-quest-open="${esc(p.questId)}">Open quest</button>` : ""}${pinQuest || ""}</div>
       ${p.objectivePoint ? '<p class="wm-note">No matching objective area. This reference point is a guide, not a live spawn.</p>' : provenanceCard(p)}
       <p class="wm-src">${esc(p.source || "")}${p.lastSeen ? ` · seen ${esc(p.lastSeen)}` : ""}${p.build ? ` · build ${esc(p.build)}` : ""}</p>`;
+    mountSoloHandoff(box, p, goal);
     paintIcons(box);
     if (p.npcId && npcFor !== p.npcId) loadNpc(p);
   }
   // An objective area: what to do, for which quest, and how hard the creatures are for you.
-  function areaCard(a) {
+  function areaCard(a, pinQuest = "") {
     const c = a.creature, lvl = model?.player?.level;
     const status = a.status === "available" ? "Quest you could pick up (check availability in game)" : "In your quest log";
     const fight = c ? `<p class="wm-creature"><strong>${esc(c.name || a.target || "Creature")}</strong>${a.levels ? ` · level ${esc(a.levels)}` : ""}${a.difficulty ? ` <span class="wm-diff wm-diff-${esc(a.difficulty)}">${esc(DIFF_WORDS[a.difficulty])}${lvl ? ` at ${esc(lvl)}` : ""}</span>` : ""}${c.elite ? ' <span class="wm-elite">Elite</span>' : ""}${c.hostile ? '<br><small>Attacks on sight.</small>' : ""}</p>` : "";
@@ -1007,7 +1080,7 @@ window.WorldMapView = (() => {
       ${a.warning ? `<p class="wm-warn" role="note">${esc(a.warning)}</p>` : ""}
       <p class="wm-coords">${esc(model.mapName)} · ${pct(a.x)}, ${pct(a.y)}</p>${relation(a)}
       ${a.provenance ? "" : '<p class="wm-note">Approximate guide marker, not a live spawn.</p>'}
-      <div class="wm-card-actions"><button type="button" class="primary" data-quest-open="${esc(a.questId)}">Open quest</button>${focused?.pin === a ? "" : '<button type="button" data-wm-act="focus-area">Show on map</button>'}<button type="button" data-wm-act="way">Copy waypoint for WoW</button></div>
+      <div class="wm-card-actions"><button type="button" class="primary" data-quest-open="${esc(a.questId)}">Open quest</button>${focused?.pin === a ? "" : '<button type="button" data-wm-act="focus-area">Show on map</button>'}<button type="button" data-wm-act="way">Copy waypoint for WoW</button>${pinQuest || ""}</div>
       ${provenanceCard(a)}<p class="wm-src">${esc(a.source || "")}</p>`;
   }
   // Elite and boss-level objective creatures on this map, as plain warnings.
@@ -1138,8 +1211,16 @@ window.WorldMapView = (() => {
       const loop = receipt?.profileId === profileId ? receipt.loop : null;
       const usable = Array.isArray(loop?.stops) && loop.stops.length >= 2 && loop.stops.length <= 3 && loop.stops.every((stop) => stop.where?.mapId === loop.mapId && [stop.where.x, stop.where.y].every(Number.isFinite));
       const prior = shownQuestLoop();
+      const priorOpportunity = shownLiveOpportunity();
       questLoop = usable ? receipt : null;
       nextAdvice = receipt?.profileId === profileId ? receipt : null;
+      const opportunity = shownLiveOpportunity();
+      const opportunityChanged = priorOpportunity?.id !== opportunity?.id ||
+        priorOpportunity?.step?.where?.x !== opportunity?.step?.where?.x ||
+        priorOpportunity?.step?.where?.y !== opportunity?.step?.where?.y ||
+        priorOpportunity?.step?.where?.mapId !== opportunity?.step?.where?.mapId;
+      const retiredOpportunity = retireOpportunityFocus(opportunity?.id);
+      const retiredUpcoming = reconcileUpcomingFocus();
       const next = shownNextAction();
       if (focused?.advisorKey && focused.advisorKey !== actionSignature(next)) {
         const advance = focused.expedition && nextAdvice?.expedition?.next?.key === next?.key &&
@@ -1159,7 +1240,7 @@ window.WorldMapView = (() => {
       if (pendingLoopFit && profileId === pendingLoopFit.profileId && shownQuestLoop()?.mapId === pendingLoopFit.mapId) {
         pendingLoopFit = null;
         fitQuestLoop();
-      } else if (retired || changed) draw();
+      } else if (retired || changed || opportunityChanged || retiredOpportunity || retiredUpcoming) draw();
     } catch { /* A transient read leaves the current loop available. */ }
     finally { if (loopRequest === request) loopRequest = null; }
   }
@@ -1207,17 +1288,18 @@ window.WorldMapView = (() => {
         const f = pendingFocus;
         const quest = questTarget(f, f.goal);
         const automatic = Boolean(f.fitLoop && !questDetailsHidden());
-        const real = f.npcId && !f.advisorKey ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
+        const real = f.npcId && !f.advisorKey && !f.opportunityId && !f.upcomingSignature ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
         const pin = real || { id: "focus", kind: f.kind || (f.npcId ? "npc" : "instance"), npcId: f.npcId || undefined, label: f.label, sub: f.sub || null, mapId: m.mapId, x: f.x, y: f.y, source: f.source || (f.kind || f.npcId ? "From your advisor" : "Classic-era baseline (approximate entrance)"),
-          ...(quest ? { questId: f.questId || f.goal?.questId } : {}),
+          ...(quest ? { questId: f.questId || f.goal?.questId, questTitle: f.questTitle } : {}),
           ...(f.objectivePoint ? { objectivePoint: true, source: "From your quest page" } : {}),
           ...(f.routeBuild ? { questId: f.questId, profileId: f.profileId, routeBuild: f.routeBuild, routeSource: f.routeSource } : {}),
           ...(f.advisorKey ? { advisorPin: true } : {}),
           ...(f.scopedQuest ? { scopedQuest: f.scopedQuest } : {}),
           ...(f.goal?.reference === "workshop-material" ? { workshopMaterial: true } : {}) };
-        if (!real && !pin.workshopMaterial) model.pins.push(pin);
+        if (!real && !pin.workshopMaterial && !f.opportunityId && !f.upcomingSignature) model.pins.push(pin);
         selected = pin; pendingFocus = null;
-        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, expedition: f.expedition || null, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
+        focused = { pin, goal: f.goal || null, advisorKey: f.advisorKey, opportunityId: f.opportunityId,
+          upcomingSignature: f.upcomingSignature, expedition: f.expedition || null, questLoop: automatic, automatic, direct: quest || questTarget(pin), profileId: m.profileId };
         revealRoute = Boolean(f.routeBuild);
         revealGoal = Boolean(f.revealGoal && f.goal);
         // Frame you and the target together when you're on this map, else zoom in on the target.
@@ -1261,6 +1343,9 @@ window.WorldMapView = (() => {
   function onLive(status) {
     const f = status?.frame;
     if (!document.querySelector("[data-world-map]") || !model || characterSelectionPending()) return;
+    if (nextAdvice?.opportunity?.id === focused?.opportunityId && focused?.opportunityId) {
+      if (retireOpportunityFocus(shownLiveOpportunity(status)?.id)) draw();
+    }
     if (!f?.position || status.liveProfileId !== model.profileId) {
       atlas?.breakTrail();
       lastLive = null;
@@ -1346,7 +1431,19 @@ window.WorldMapView = (() => {
     });
     canvas.addEventListener("mouseleave", () => { tip.hidden = true; hover = null; dragging = null; draw(); });
     canvas.addEventListener("mousedown", (e) => { const [x, y] = at(e); dragging = { x, y, moved: false }; });
-    canvas.addEventListener("mouseup", (e) => { const was = dragging; dragging = null; if (was?.moved) return; const [sx, sy] = at(e); const stopIndex = hitQuestStop(sx, sy); if (stopIndex !== null) { showQuestStop(stopIndex); return; } const c = hitCluster(sx, sy); if (c && view.zoom < 8) { const [mx, my] = toMap(sx, sy); view = { zoom: Math.min(8, view.zoom * 2), cx: mx, cy: my }; draw(); return; } selected = hit(sx, sy) || hitArea(sx, sy); card(); draw(); });
+    canvas.addEventListener("mouseup", (e) => {
+      const was = dragging; dragging = null; if (was?.moved) return;
+      const [sx, sy] = at(e);
+      const stopIndex = hitQuestStop(sx, sy);
+      if (stopIndex !== null) { showQuestStop(stopIndex); return; }
+      const upcoming = expeditionMarkers().find(marker => Math.hypot(marker.x - sx, marker.y - sy) <= 10);
+      if (upcoming) { focusUpcomingStop(upcoming.step); return; }
+      const c = hitCluster(sx, sy);
+      if (c && view.zoom < 8) {
+        const [mx, my] = toMap(sx, sy); view = { zoom: Math.min(8, view.zoom * 2), cx: mx, cy: my }; draw(); return;
+      }
+      selected = hit(sx, sy) || hitArea(sx, sy); card(); draw();
+    });
     canvas.addEventListener("wheel", (e) => { e.preventDefault(); const [mx, my] = toMap(...at(e)); const z = Math.min(8, Math.max(1, view.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); view.cx = mx - (mx - view.cx) * (view.zoom / z); view.cy = my - (my - view.cy) * (view.zoom / z); view.zoom = z; if (z === 1) { view.cx = 0.5; view.cy = 0.5; } draw(); }, { passive: false });
     canvas.addEventListener("dblclick", () => { view = { zoom: 1, cx: 0.5, cy: 0.5 }; draw(); });
     // 4.3 (0.52): the map works from the keyboard too.
@@ -1407,6 +1504,13 @@ window.WorldMapView = (() => {
       if (e.target.closest("[data-wm-loop], [data-wm-rares]") && await window.WorldFinders?.onClick(e, finderHooks)) return;
       const stop = e.target.closest("[data-wm-quest-stop]");
       if (stop) { showQuestStop(Number(stop.dataset.wmQuestStop)); return; }
+      const upcoming = e.target.closest("[data-wm-expedition-stop]");
+      if (upcoming && onlyPlan && shownNextAction()) {
+        const step = expeditionPreviewStops(nextAdvice?.expedition, questDetailsHidden())
+          .find(row => row.step.key === upcoming.dataset.wmExpeditionStop)?.step;
+        if (step) focusUpcomingStop(step);
+        return;
+      }
       const np = e.target.closest("[data-wm-near-pin]");
       if (np) { const p = root.querySelector("[data-wm-near]")._near?.[Number(np.dataset.wmNearPin)]; if (p) { selected = p; view = { zoom: Math.max(view.zoom, 2), cx: p.x, cy: p.y }; card(); draw(); reveal("[data-wm-card]"); } return; }
       const hz = e.target.closest("[data-wm-heat-zone]");
@@ -1506,6 +1610,7 @@ window.WorldMapView = (() => {
         e.target.setAttribute("aria-pressed", String(onlyPlan));
         if (onlyPlan && !pinScope()) window.toast?.("There are no mapped stops or matching supplies in this zone yet.");
         nearList();
+        paintQuestLoop();
         draw();
         return;
       }
@@ -1542,6 +1647,15 @@ window.WorldMapView = (() => {
     if (api.questLoop && !loopPoll) loopPoll = setInterval(refreshQuestLoop, 3000);
   }
   if (api?.onLiveLink) api.onLiveLink(onLive);
+  window.addEventListener("bf-planner-changed", event => {
+    if (!event.detail?.opportunityId || event.detail.profileId !== model?.profileId) return;
+    if (nextAdvice?.opportunity?.id === event.detail.opportunityId) {
+      nextAdvice = { ...nextAdvice, opportunity: null };
+      retireOpportunityFocus(null);
+      draw();
+    }
+    void refreshQuestLoop();
+  });
   window.addEventListener("resize", () => { if (document.querySelector("[data-world-map]")) resize(); });
   function routeOwner(f) {
     if (characterSelectionPending()) return false;
@@ -1585,10 +1699,55 @@ window.WorldMapView = (() => {
   function focusNextAction(step, profileId) {
     if (!step?.where || !profileId || characterSelectionPending() || profile()?.id !== profileId) return false;
     clearAdvisorPin();
-    return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId,
+    return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId, questTitle: step.questTitle,
       kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,
       advisorProfile: profileId, advisorKey: actionSignature(step), expedition: step.expeditionEndsAt,
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
+  }
+  function focusOpportunity(opportunity, profileId) {
+    const step = opportunity?.step;
+    const point = window.LiveOpportunityView?.mapPoint(opportunity);
+    if (!point || !profileId || characterSelectionPending() || discoveryEnabled() || profile()?.id !== profileId) return false;
+    return focus({ ...point, label: step.destination || step.title || opportunity.title, sub: step.detail, questTitle: step.questTitle,
+      npcId: step.npcId, kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : "npc",
+      advisorProfile: profileId, opportunityId: opportunity.id, source: "Live opportunity",
+      goal: { title: opportunity.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, opportunity.reason].filter(Boolean) },
+    }, { revealGoal: true });
+  }
+  function focusUpcomingStop(step) {
+    return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, questId: step.questId,
+      questTitle: step.questTitle, npcId: step.npcId, advisorProfile: model.profileId, upcomingSignature: actionSignature(step),
+      kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : "npc",
+      source: "Expedition stop", goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail].filter(Boolean) },
+    }, { revealGoal: true });
+  }
+  function reconcileUpcomingFocus() {
+    if (!focused?.upcomingSignature) return false;
+    const stops = shownNextAction() && nextAdvice?.expedition?.stops;
+    if (stops?.some(step => actionSignature(step) === focused.upcomingSignature)) return false;
+    if (selected === focused.pin) selected = null;
+    focused = null;
+    card();
+    return true;
+  }
+  function retireOpportunityFocus(id) {
+    if (!focused?.opportunityId || focused.opportunityId === id) return false;
+    if (selected === focused.pin) selected = null;
+    focused = null;
+    card();
+    return true;
+  }
+  function drawLiveOpportunity() {
+    const opportunity = shownLiveOpportunity();
+    const point = window.LiveOpportunityView?.mapPoint(opportunity);
+    if (!point || point.mapId !== model?.mapId || opportunity.id === focused?.opportunityId) return;
+    const [sx, sy] = toScreen(point.x, point.y);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+    ctx.lineWidth = 4; ctx.strokeStyle = "#291a12"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+    ctx.lineWidth = 2; ctx.strokeStyle = "#f9d793"; ctx.stroke();
+    ctx.restore();
   }
   function focus(f, { revealGoal = false, fitLoop = false } = {}) {
     if (f?.scopedQuest) {
@@ -1680,5 +1839,5 @@ window.WorldMapView = (() => {
   }
   // _areaCard renders one objective-area card against a given model (tests).
   const _areaCard = (a, m) => { const keep = model; model = m; try { return areaCard(a); } finally { model = keep; } };
-  return { page, mounted, focus, focusZone, focusNextAction, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
+  return { page, mounted, focus, focusZone, focusNextAction, focusOpportunity, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _expeditionPreviewMarkup: expeditionPreviewMarkup, _pinQuestAction: pinQuestAction, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
 })();

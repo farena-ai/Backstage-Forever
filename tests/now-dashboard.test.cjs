@@ -61,6 +61,30 @@ test("setup is the first action when the character is missing", async () => {
   assert.match(html, /Do this next[\s\S]*Connect your WoW Forever folder[\s\S]*Get set up/);
 });
 
+test("a parked wrap-up keeps its progress and offers a full expedition resume", async () => {
+  const html = await dashboard({
+    changeExpedition: async () => {},
+    levelingAdvice: async () => ({
+      status: "ok", character: { name: "Rolica", level: 15 }, zones: [], log: { ready: [], active: [] },
+      expedition: { status: "parked", canResume: true, wrapUp: true, stops: [], completed: [{}] },
+    }),
+  }).mount();
+  assert.match(html, /Expedition parked.*1 completed/s);
+  assert.match(html, /data-now-expedition="resume">Resume full expedition/);
+  assert.doesNotMatch(html, /data-now-expedition="wrap-up"/);
+});
+
+test("a live expedition offers a way back after accepting an opportunistic stop", async () => {
+  const html = await dashboard({
+    changeExpedition: async () => {},
+    levelingAdvice: async () => ({
+      status: "ok", character: { name: "Rolica", level: 15 }, zones: [], log: { ready: [], active: [] },
+      expedition: { status: "active", next: { choice: "accepted-detour" }, stops: [], completed: [] },
+    }),
+  }).mount();
+  assert.match(html, /data-now-expedition="skip-detour">Return to previous route/);
+});
+
 test("the active character uses the shared PageHero portrait markup", async () => {
   const app = dashboard();
   await app.mount();
