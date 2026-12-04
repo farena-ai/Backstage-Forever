@@ -408,7 +408,7 @@ app.whenReady().then(async () => {
       expeditions.clear();
       automaticExpeditions.clear();
       const result = await operation();
-      nearbyLoops.clear(); dismissedNow.clear();
+      nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
       privateWeekly.clear();
       privateAfterAction.clear();
       return result;
@@ -1919,7 +1919,7 @@ app.whenReady().then(async () => {
     // If retirement cannot be persisted, leave the journal and its related state untouched.
     fieldDispatch.beginReset();
     resetting = true;
-    nearbyLoops.clear(); dismissedNow.clear();
+    nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
     recovery.clear();
     characterGuidance.clear();
     try { sessionHistory?.clear(); } catch {}

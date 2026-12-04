@@ -1252,7 +1252,8 @@ window.WorldMapView = (() => {
         const sameAutomatic = focused.automaticRoute && next?.automaticRoute && nextAdvice?.automaticPlan?.status === "active";
         const advance = (sameExpedition || sameAutomatic) && shownRoute()?.next?.key === next?.key &&
           next?.where?.mapId === model.mapId && !questDetailsHidden();
-        if (advance) focusNextAction(next, profileId);
+        if (advance && sameAutomatic) retargetAutomaticPin(next);
+        else if (advance) focusNextAction(next, profileId);
         else clearAdvisorPin();
       }
       const currentLoop = shownQuestLoop();
@@ -1732,6 +1733,19 @@ window.WorldMapView = (() => {
       advisorProfile: profileId, advisorKey: actionSignature(step), expedition: step.expeditionEndsAt,
       automaticRoute: step.automaticRoute === true,
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
+  }
+  function retargetAutomaticPin(step) {
+    const previous = focused.pin;
+    const pin = { ...previous, ...step.where, label: step.destination || step.title, sub: step.detail,
+      questId: step.questId, questTitle: step.questTitle, npcId: step.npcId,
+      kind: step.kind === "turnin" ? "quest-turnin" : "quest-objective" };
+    model.pins = [...model.pins.filter(point => point !== previous && !point.advisorPin), pin];
+    const followSelection = selected === previous;
+    if (followSelection) selected = pin;
+    focused = { ...focused, pin, advisorKey: actionSignature(step),
+      goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } };
+    if (followSelection) card();
+    draw();
   }
   function focusOpportunity(opportunity, profileId) {
     const step = opportunity?.step;

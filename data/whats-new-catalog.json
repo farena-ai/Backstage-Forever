@@ -9263,7 +9263,7 @@
           ],
           "action": null,
           "section": "Changes",
-          "text": "See what changed while you were away. BF checks the returning character’s fresh data for confirmed turn-ins and newly ready quests. When the next documented quest is already in the live log and nearby, BF can continue the chain."
+          "text": "See what changed while you were away. BF checks the returning character’s fresh data for confirmed turn-ins and newly ready quests. When the next documented quest is already in the live log and mapped in your current zone, BF can continue the chain."
         },
         {
           "id": "automatic-now-quiet-voice",
