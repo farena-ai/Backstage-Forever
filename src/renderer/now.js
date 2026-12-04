@@ -202,7 +202,7 @@ window.NowView = (() => {
       ? `<button type="button" data-now-expedition="take-trip" data-trip-key="${esc(trip.detourKey)}">Take this stop</button>` : "";
     return `${trip && !a.opportunity ? `<div class="now-plan-note" data-now-double-duty><p><strong>Make this trip count twice</strong> ${esc(trip.title)}. ${esc(trip.detail)}</p><span class="now-actions"><button type="button" data-now-trip="${esc(trip.detourKey)}">Preview stops on map</button>${take}<button type="button" data-now-expedition="dismiss-trip" data-trip-key="${esc(trip.key)}">Not now</button></span></div>` : ""}
       ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
-      ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p>${mapBtn(shortFinish.step.where, shortFinish.step.destination || shortFinish.step.title, shortFinish.step.detail)}</details>` : ""}`;
+      ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p><button type="button" data-now-short-map>Show on map</button></details>` : ""}`;
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
@@ -416,7 +416,7 @@ window.NowView = (() => {
     const timedOpen = b.querySelector?.("[data-now-timed]")?.open;
     const shortOpen = b.querySelector?.("[data-now-short-finish]")?.open;
     const focused = document.activeElement;
-    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition", "data-now-trip"];
+    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition", "data-now-trip", "data-now-short-map"];
     const focusAttr = focused?.closest(".now-next, .now-objective") && focusAttrs.find(attr => focused.hasAttribute(attr));
     const focusValue = focusAttr && focused.getAttribute(focusAttr);
     const expeditionFocus = focused?.closest("[data-now-expedition-card]") &&
@@ -579,6 +579,8 @@ window.NowView = (() => {
       const loopButton = e.target.closest("[data-now-loop-action]");
       const trip = e.target.closest("[data-now-trip]");
       if (trip) { void previewTrip(trip, root); return; }
+      const shortMap = e.target.closest("[data-now-short-map]");
+      if (shortMap) { void previewShortFinish(shortMap, root); return; }
       if (loopButton) { void changeLoop(loopButton, root); return; }
       const expeditionButton = e.target.closest("[data-now-expedition]");
       if (expeditionButton) { void changeExpedition(expeditionButton, root); return; }
@@ -629,6 +631,19 @@ window.NowView = (() => {
       button.disabled = false;
       if (expeditionRequest === current) expeditionRequest = null;
     }
+  }
+  async function previewShortFinish(button, owner) {
+    const id = activeId(), previous = advice?.automaticOptions?.shortFinish;
+    if (!previous || !id || owner !== mountedFor || window.characterSelectionPending?.() || button.disabled) return;
+    button.disabled = true;
+    try {
+      const current = await api.questLoop();
+      if (owner !== mountedFor || activeId() !== id || current?.profileId !== id || window.characterSelectionPending?.()) return;
+      if (window.WorldMapView?.focusShortFinish(previous, current, id)) document.querySelector('[data-nav="world-map"]')?.click();
+      else window.toast?.("This stop changed. Check your current plan.");
+    } catch (error) {
+      if (owner === mountedFor && activeId() === id) window.DeskView?.caught?.(error, "now");
+    } finally { button.disabled = false; }
   }
   async function previewTrip(button, owner) {
     const id = activeId(), key = button.dataset.nowTrip;

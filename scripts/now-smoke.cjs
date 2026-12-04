@@ -114,7 +114,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     // First-run checklist and this session's card.
     assert.match(await page.locator(".now-setup h2").innerText(), /Get set up/);
     // One click sets up what the app can do itself (stubbed here: never touch a real game folder in tests).
-    await app.evaluate(({ ipcMain }) => { globalThis.setupCalls = 0; ipcMain.removeHandler("backstage:startCompanion"); ipcMain.handle("backstage:startCompanion", () => { globalThis.setupCalls++; return { connected: true, addonCurrent: true }; }); });
+    await app.evaluate(({ ipcMain }) => { globalThis.setupCalls = 0; ipcMain.removeHandler("backstage:startCompanion"); ipcMain.handle("backstage:startCompanion", () => { globalThis.setupCalls++; return { gameStatus: { connected: true, addonCurrent: true, phase: "waiting" } }; }); });
     await page.locator('[data-now-act="setup"]').click();
     await page.locator(".now-oneclick").getByText(/Done\. Log in to WoW/).waitFor({ timeout: 15000 });
     assert.equal(await app.evaluate(() => globalThis.setupCalls), 1);

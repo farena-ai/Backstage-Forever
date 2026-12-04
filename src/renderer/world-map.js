@@ -110,6 +110,10 @@ window.WorldMapView = (() => {
     }) || null;
   }
   const actionSignature = step => step ? JSON.stringify([step.key, step.where, step.destination, step.evidence, step.detail]) : null;
+  const shortFinishId = receipt => {
+    const signature = actionSignature(receipt?.automaticOptions?.shortFinish?.step);
+    return signature && `short:${signature}`;
+  };
   function nextActionMarkup(step, hideQuestDetails = false, expedition = null) {
     if (!step) return "";
     const where = step.where;
@@ -1239,7 +1243,8 @@ window.WorldMapView = (() => {
         priorOpportunity?.step?.where?.x !== opportunity?.step?.where?.x ||
         priorOpportunity?.step?.where?.y !== opportunity?.step?.where?.y ||
         priorOpportunity?.step?.where?.mapId !== opportunity?.step?.where?.mapId;
-      const retiredOpportunity = retireOpportunityFocus(opportunity?.id);
+      const expectedOpportunity = focused?.opportunityId?.startsWith("short:") ? shortFinishId(nextAdvice) : opportunity?.id;
+      const retiredOpportunity = retireOpportunityFocus(expectedOpportunity);
       const retiredUpcoming = reconcileUpcomingFocus();
       const next = shownNextAction();
       if (focused?.advisorKey && focused.advisorKey !== actionSignature(next)) {
@@ -1738,6 +1743,11 @@ window.WorldMapView = (() => {
       goal: { title: opportunity.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, opportunity.reason].filter(Boolean) },
     }, { revealGoal: true });
   }
+  function focusShortFinish(previous, receipt, profileId) {
+    const id = shortFinishId(receipt), finish = receipt?.automaticOptions?.shortFinish;
+    if (!id || receipt.profileId !== profileId || actionSignature(previous?.step) !== actionSignature(finish.step)) return false;
+    return focusOpportunity({ ...finish, id, reason: finish.detail }, profileId);
+  }
   function focusUpcomingStop(step) {
     return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, questId: step.questId,
       questTitle: step.questTitle, npcId: step.npcId, advisorProfile: model.profileId, upcomingSignature: actionSignature(step),
@@ -1863,5 +1873,5 @@ window.WorldMapView = (() => {
   }
   // _areaCard renders one objective-area card against a given model (tests).
   const _areaCard = (a, m) => { const keep = model; model = m; try { return areaCard(a); } finally { model = keep; } };
-  return { page, mounted, focus, focusZone, focusNextAction, focusOpportunity, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _expeditionPreviewMarkup: expeditionPreviewMarkup, _pinQuestAction: pinQuestAction, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
+  return { page, mounted, focus, focusZone, focusNextAction, focusOpportunity, focusShortFinish, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _expeditionPreviewMarkup: expeditionPreviewMarkup, _pinQuestAction: pinQuestAction, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
 })();

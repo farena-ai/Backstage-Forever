@@ -204,7 +204,6 @@ async function finishRefresh(page) {
       };
     });
     const offlineRoot = roots[1] + ".offline";
-    await fs.rename(roots[1], offlineRoot);
     await navigate(page, "game");
     await openConnectionChecks(page);
     await beginRefresh(page);
@@ -216,6 +215,7 @@ async function finishRefresh(page) {
     });
     assert.equal(await page.evaluate(() => window.livingRefreshFixture.settled), false, "Physical click returns while the actual Refresh action is held");
     assert.equal((await page.evaluate(() => window.backstage.bootstrap())).gameStatus.phase, "synced", "A bootstrap read before Refresh completion still contains the previous status");
+    await fs.rename(roots[1], offlineRoot);
     await app.evaluate(() => fixture.releaseRefresh());
     await finishRefresh(page);
     await app.evaluate(() => { fixture.restoreRefresh(); delete fixture.restoreRefresh; delete fixture.releaseRefresh; });
