@@ -261,6 +261,19 @@ function validateEventsQuery(params) {
 }
 
 function validateExpedition(body) {
+  if (body && Object.hasOwn(body, "prepAction")) {
+    const keys = ["schema", "revision", "rallyRevision", "signupVersion", "signupRole", "prepRevision", "prepAction"];
+    plainObject(body, "", keys, keys);
+    schema1(body);
+    return {
+      revision: matching(body.revision, "revision", /^[a-f0-9]{64}$/),
+      rallyRevision: matching(body.rallyRevision, "rallyRevision", /^[a-f0-9]{64}$/),
+      signupVersion: intRange(body.signupVersion, "signupVersion", 1, LIVE_LIMITS.version),
+      signupRole: oneOf(body.signupRole, "signupRole", ROLES),
+      prepRevision: body.prepRevision === null ? null : matching(body.prepRevision, "prepRevision", /^[a-f0-9]{64}$/),
+      prepAction: oneOf(body.prepAction, "prepAction", ["claim", "complete", "release"]),
+    };
+  }
   if (body && (Object.hasOwn(body, "rally") || Object.hasOwn(body, "arrived"))) {
     const revision = matching(body.revision, "revision", /^[a-f0-9]{64}$/);
     if (Object.hasOwn(body, "rally")) {

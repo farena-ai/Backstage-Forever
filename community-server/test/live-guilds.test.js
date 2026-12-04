@@ -57,6 +57,62 @@ test("an officer shares a camp point and each linked signup controls their own a
   assert.equal(count(s, "guild_rallies"), 0);
 });
 
+test("rally supplies can be claimed, completed and released by a signed-up member", async t => {
+  const s = await boot(MANY_LIVE); t.after(() => s.close());
+  assert.equal((await api(s, "GET", "/v1/health")).body.guildPrep, true);
+  const g = await makeGuild(s), bea = await joinGuild(s, g, "Bea"), dee = await joinGuild(s, g, "Dee");
+  const outsider = await makeGuild(s, { guildName: "Other Watch", leader: "Cy" });
+  const event = eventBody("prep1234", g.name);
+  assert.equal((await putEvent(s, g, g, event)).status, 200);
+  const url = `/v1/guilds/${g.guildId}/events/${event.id}/expedition`;
+  const get = actor => api(s, "GET", url, undefined, actor.H);
+  const put = (actor, body) => api(s, "PUT", url, { schema: 1, ...body }, actor.H);
+  const first = (await get(g)).body;
+  assert.equal((await put(g, { revision: first.revision, rally: { place: "Crossroads inn", supplies: "Cooking supplies" } })).status, 200);
+  assert.equal((await putSignup(s, g, bea, event.id, signupBody(bea.name, "healer"))).status, 200);
+  assert.equal((await putSignup(s, g, dee, event.id, signupBody(dee.name, "damage"))).status, 200);
+  const initial = (await get(bea)).body;
+  const change = (v, prepAction) => ({ revision: v.revision, rallyRevision: v.rallyRevision, signupVersion: v.mine?.version ?? 1,
+    signupRole: v.mine?.role ?? "damage", prepRevision: v.prep?.revision ?? null, prepAction });
+  assert.deepEqual(initial.prep, { state: "open", revision: null, by: null, mine: false });
+  assert.equal((await put(outsider, change(initial, "claim"))).status, 404);
+  assert.equal((await put(g, change((await get(g)).body, "claim"))).status, 409);
+  assert.equal((await put(bea, { ...change(initial, "claim"), privateBag: true })).status, 400);
+  assert.equal((await put(bea, change(initial, "claim"))).status, 200);
+  const claimed = (await get(dee)).body;
+  assert.deepEqual(claimed.prep, { state: "claimed", revision: claimed.prep.revision, by: "Bea", mine: false });
+  assert.match(claimed.prep.revision, /^[a-f0-9]{64}$/);
+  assert.equal((await put(dee, change(claimed, "release"))).status, 409);
+  assert.equal((await put(dee, change(claimed, "claim"))).status, 409);
+  assert.equal((await put(bea, change(initial, "complete"))).status, 409);
+  const mine = (await get(bea)).body;
+  assert.equal(mine.prep.mine, true);
+  assert.equal((await put(bea, change(mine, "complete"))).status, 200);
+  assert.equal((await get(dee)).body.prep.state, "complete");
+  assert.equal((await put(bea, change((await get(bea)).body, "release"))).status, 200);
+  assert.equal((await get(dee)).body.prep.state, "open");
+  assert.equal((await put(dee, change((await get(dee)).body, "claim"))).status, 200);
+  assert.equal((await putSignup(s, g, dee, event.id, signupBody(dee.name, "no", 2))).status, 200);
+  assert.equal((await get(bea)).body.prep.state, "open", "withdrawing a role releases the task");
+  assert.equal((await put(bea, change((await get(bea)).body, "claim"))).status, 200);
+  assert.equal((await api(s, "POST", `/v1/guilds/${g.guildId}/leave`, undefined, bea.H)).status, 200);
+  assert.equal((await get(dee)).body.prep.state, "open", "unlinking removes the assignment");
+  await putSignup(s, g, dee, event.id, signupBody(dee.name, "damage", 3));
+  assert.equal((await put(dee, change((await get(dee)).body, "claim"))).status, 200);
+  const beforeMove = (await get(dee)).body;
+  assert.equal((await put(g, { revision: beforeMove.revision, rallyRevision: beforeMove.rallyRevision,
+    rally: { place: "Ratchet dock", supplies: "Cooking supplies" } })).status, 200);
+  assert.equal((await put(dee, change(beforeMove, "complete"))).status, 409);
+  assert.equal((await get(dee)).body.prep.state, "open", "changing the rally retires the assignment");
+  assert.equal((await put(dee, change((await get(dee)).body, "claim"))).status, 200);
+  const beforeExpiry = (await get(dee)).body;
+  s.clock.t = Date.parse(event.at) + 4 * HOUR + 1000;
+  assert.equal(Object.hasOwn((await get(dee)).body, "prep"), false, "finished runs hide shared task assignments");
+  assert.equal((await put(dee, change(beforeExpiry, "complete"))).status, 409);
+  s.live.guilds.expire(s.clock.t);
+  assert.equal(count(s, "guild_rally_prep"), 0, "maintenance removes expired assignments");
+});
+
 test("expedition readiness is explicit, revision-scoped and visible only within the guild", async (t) => {
   const s = await boot(MANY_LIVE); t.after(() => s.close());
   const g = await makeGuild(s);
@@ -587,7 +643,7 @@ test("migration: a schema 3 database with data in every table gains the Live tab
 
   for (let pass = 0; pass < 2; pass++) { // twice: the upgrade is idempotent
     store = new Store(tmp.file);
-    assert.equal(SCHEMA_VERSION, 6);
+    assert.equal(SCHEMA_VERSION, 7);
     assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, SCHEMA_VERSION);
     assert.equal(snapshot(store.db), before, "every row of every older table is exactly as it was");
     for (const tb of LIVE_TABLES) assert.equal(store.db.prepare(`SELECT COUNT(*) AS c FROM ${tb}`).get().c, pass === 0 || tb !== "guilds" && tb !== "guild_members" && tb !== "live_daily" ? 0 : 1, tb);

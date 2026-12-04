@@ -170,7 +170,7 @@ function createApp({ store, config, now = () => Date.now(), log = (line) => cons
 
   const routes = {
     "GET /v1/health": (req, res) => {
-      send(res, 200, { ok: store.ping(), service: "bf-community", version: SERVICE_VERSION, packFormat: PACK_FORMAT, packMinor: PACK_MINOR, mine: true, desk: true, live: true, discord: !!config.discord, uptimeSec: Math.floor((now() - startedAt) / 1000) });
+      send(res, 200, { ok: store.ping(), service: "bf-community", version: SERVICE_VERSION, packFormat: PACK_FORMAT, packMinor: PACK_MINOR, mine: true, desk: true, live: true, guildPrep: true, discord: !!config.discord, uptimeSec: Math.floor((now() - startedAt) / 1000) });
     },
     "POST /v1/heartbeat": async (req, res) => {
       const hb = desk.validateHeartbeat(await readJson(req, BODY_LIMITS["/v1/heartbeat"]));
