@@ -200,7 +200,7 @@ window.NowView = (() => {
     const { trip, shortFinish, preparation } = a.automaticOptions || {};
     const take = trip?.canTake
       ? `<button type="button" data-now-expedition="take-trip" data-trip-key="${esc(trip.detourKey)}">Take this stop</button>` : "";
-    return `${trip && !a.opportunity ? `<div class="now-plan-note" data-now-double-duty><p><strong>Make this trip count twice</strong> ${esc(trip.title)}. ${esc(trip.detail)}</p><span class="now-actions"><button type="button" data-now-trip="${esc(trip.detourKey)}">Preview stops on map</button>${take}<button type="button" data-now-expedition="dismiss-trip" data-trip-key="${esc(trip.key)}">Not now</button></span></div>` : ""}
+    return `${trip ? `<div class="now-plan-note" data-now-double-duty><p><strong>Make this trip count twice</strong> ${esc(trip.title)}. ${esc(trip.detail)}</p><span class="now-actions"><button type="button" data-now-trip="${esc(trip.detourKey)}">Preview stops on map</button>${take}<button type="button" data-now-expedition="dismiss-trip" data-trip-key="${esc(trip.key)}">Not now</button></span></div>` : ""}
       ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
       ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p><button type="button" data-now-short-map>Show on map</button></details>` : ""}`;
   }
@@ -424,7 +424,7 @@ window.NowView = (() => {
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     b.innerHTML = body();
-    const short = b.querySelector("[data-now-short-finish]");
+    const short = shortOpen && b.querySelector("[data-now-short-finish]");
     if (short && shortOpen) short.open = true;
     const automatic = advice?.automaticPlan, progress = automatic?.progress;
     const painted = automatic ? { id: activeId(), questId: progress?.questId } : null;

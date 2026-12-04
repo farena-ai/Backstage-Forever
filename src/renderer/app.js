@@ -830,7 +830,7 @@ function paintAdventureOutlook() {
   const view = AdventureOutlook.selection(receipt, { profileId: id, pending, discovery, live, dismissed: outlookDismissals.get(context) });
   WorldMapView.reconcileDetour?.(view?.detour, id);
   WorldMapView.setPlanOutlook?.(view ? id : null, view?.campaign?.supplies);
-  const outlook = view && receipt?.automaticOptions?.trip && !receipt.opportunity && page !== "world-map" ? { ...view, detour: null } : view;
+  const outlook = view && receipt?.automaticOptions?.trip && page !== "world-map" ? { ...view, detour: null } : view;
   AdventureOutlook.paint(slot, outlook, { esc, surface: page,
     onPreview: detour => void openCurrentDetour(detour.key, id, slot),
     onPartyMap: (stop, control) => void openSharedQuest(stop, id, control),
@@ -916,7 +916,7 @@ function refreshCompanionGuidance() {
     const stop = pinned ? receipt.nextAction : expedition?.next;
     const reveal = !CommandCenter.discoveryEnabled(id);
     const recovery = receipt.recovery && (reveal || !["quest", "map"].includes(receipt.recovery.action?.id)) ? receipt.recovery : null;
-    const trip = reveal && !receipt.opportunity && receipt.automaticOptions?.trip;
+    const trip = reveal && receipt.automaticOptions?.trip;
     const prep = reveal && !receipt.opportunity && !trip && receipt.automaticOptions?.preparation;
     if ((!stop && !expedition?.progress && !recovery && !prep) || expedition?.status === "paused") { card?.remove(); return; }
     const display = card || document.createElement("section");
