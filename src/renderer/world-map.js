@@ -80,6 +80,7 @@ window.WorldMapView = (() => {
     "missing-location": ["Location missing", "Check your quest log for the destination. BF has no recorded waypoint for this step."],
     "recorded-objective": ["Recorded objective area", "Use this area as a reference for the quest objective."],
     "game-waypoint": ["Saved game waypoint", "WoW reported this destination in the saved quest log."],
+    "guild-rally": ["Accepted guild meeting point", "Your guild shared this point. Confirm travel and access in WoW."],
     reference: ["Reference location", "Confirm this destination in WoW."],
   };
   const destinationInfo = (evidence) => Object.hasOwn(DESTINATION, evidence) ? DESTINATION[evidence] : null;
@@ -117,7 +118,7 @@ window.WorldMapView = (() => {
   function nextActionMarkup(step, hideQuestDetails = false, expedition = null) {
     if (!step) return "";
     const where = step.where;
-    const freshness = step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
+    const freshness = step.source === "guild" ? "Guild meeting point" : step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference";
     const button = where ? '<button type="button" data-wm-act="show-next-action">Show next step on map</button>' : "";
     const heading = expedition?.next && expedition.next.key === step.key && !expedition.automatic ? "Expedition next stop" : "Do this next";
     const held = expedition?.status === "held" ? "<p><small>Automatic planning paused</small></p>" : "";
@@ -1591,7 +1592,9 @@ window.WorldMapView = (() => {
         return;
       }
       if (act === "show-next-action") {
-        focusNextAction(shownNextAction(), profile()?.id);
+        const step = shownNextAction(), id = profile()?.id;
+        if (step?.kind === "rally") void focusGuildRally(step, id, () => root.isConnected);
+        else focusNextAction(step, id);
         return;
       }
       if (act === "fit-quest-loop") { fitQuestLoop(); return; }
@@ -1733,6 +1736,15 @@ window.WorldMapView = (() => {
       advisorProfile: profileId, advisorKey: actionSignature(step), expedition: step.expeditionEndsAt,
       automaticRoute: step.automaticRoute === true,
       goal: { title: step.title, questId: step.questId, evidence: step.evidence, steps: [step.detail, step.turnIn].filter(Boolean) } }, { revealGoal: true });
+  }
+  async function focusGuildRally(step, profileId, stillCurrent) {
+    const receipt = await api.questLoop(step.key).catch(() => null);
+    if (!stillCurrent() || characterSelectionPending() || profile()?.id !== profileId) return false;
+    if (receipt?.profileId !== profileId || actionSignature(step) !== actionSignature(receipt.nextAction)) {
+      window.toast?.("The guild meeting point changed. Review the latest plan.");
+      return false;
+    }
+    return focusNextAction(receipt.nextAction, profileId);
   }
   function retargetAutomaticPin(step) {
     const previous = focused.pin;
@@ -1887,5 +1899,5 @@ window.WorldMapView = (() => {
   }
   // _areaCard renders one objective-area card against a given model (tests).
   const _areaCard = (a, m) => { const keep = model; model = m; try { return areaCard(a); } finally { model = keep; } };
-  return { page, mounted, focus, focusZone, focusNextAction, focusOpportunity, focusShortFinish, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _expeditionPreviewMarkup: expeditionPreviewMarkup, _pinQuestAction: pinQuestAction, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
+  return { page, mounted, focus, focusZone, focusNextAction, focusGuildRally, focusOpportunity, focusShortFinish, retireRouteFocus, previewDetour, reconcileDetour, setPlanOutlook, _areaCard, _goalEvidence: goalEvidence, _questLoopMarkup: questLoopMarkup, _nextActionMarkup: nextActionMarkup, _expeditionPreviewMarkup: expeditionPreviewMarkup, _pinQuestAction: pinQuestAction, _fillMarkup: fillMarkup, _communityMarkup: communityMarkup, _communityDetails: communityDetails, _state: () => ({ model, selected, view, trail, layers, results, journey, focused, clusters, onlyGatherable, seenWithin, visible: visiblePins().length }) };
 })();

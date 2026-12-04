@@ -169,7 +169,7 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
   const stopLimit = wrapUp ? 1 : session.automatic ? 3 : STOPS_FOR_DURATION[session.minutes];
   while (stops.length && stops.length < stopLimit && remaining.length) {
     const origin = stops.at(-1).where;
-    const nearest = remaining.reduce((best, step, index) =>
+    const nearest = session.outline ? 0 : remaining.reduce((best, step, index) =>
       (direction(origin, step.where)?.distance ?? Infinity) < (direction(origin, remaining[best].where)?.distance ?? Infinity) ? index : best, 0);
     stops.push(remaining.splice(nearest, 1)[0]);
   }

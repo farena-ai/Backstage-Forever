@@ -61,7 +61,8 @@
   topic("play", "expedition", "now", "Start or wrap up an expedition", "live expedition session length detour plan route wrap up keep my plan",
     ["On Now, open Plan a timed expedition if the automatic plan is showing. Pick a session length and choose Start expedition.",
      "Follow the same next stop on Now, World Map, or Companion. BF advances when it observes supported progress.",
-     "Choose Wrap up in 5 minutes for a shorter finish. Choose Resume full expedition to return to the longer route before its original deadline."]);
+     "Choose Wrap up in 5 minutes for a shorter finish. Choose Resume full expedition to return to the longer route before its original deadline.",
+     "Choose Copy route outline on a timed expedition. For another run, open Use a route outline, paste it, and choose Review outline. BF checks which stops it can guide for the selected character before you start."]);
   topic("play", "automatic-now", "now", "Let Now plan as you play", "automatic route do this next live pause resume pin follow wow",
     ["Log in on a character connected to BF through Live Link. When BF has the live quest log and location, Now picks a next step and shares it with World Map and Companion.",
      "Use the quest’s pin action to keep that goal first. Choose Pause automatic planning to hold the route, or Resume automatic planning to follow live changes again.",
@@ -213,7 +214,9 @@
   topic("groups", "guild", "guild", "Link a guild, sign up, or view a rally", "guild link discord bot invite code /bf guild link permissions sign up rally officer",
     ["Open Plans → Guild and follow the guild-link setup or your guild’s invite instructions.",
      "Use Guild & Party guide for the current in-game steps and the roles that can create, rotate or share a link.",
-     "Open an event to sign up, review readiness, or view an officer’s rally point. If Discord is available, follow the connection controls in Guild."],
+     "Open an event to sign up, review readiness, or view an officer’s rally point. Choose Follow this meeting point to add it to your plan. If it moves, review it in Guild before following the latest point.",
+     "If the event lists supplies, you can claim the task, share completion, or release it. Claiming shares your character name and task status with linked guild members.",
+     "If Discord is available, follow the connection controls in Guild."],
     "Discord access depends on the service and your server permissions. Guild plans and sign-ups can be used separately.");
   topic("groups", "guild-guide", "guild-guide", "Troubleshoot Guild and Party setup", "guild waiting discord connection unavailable test post bot help connect",
     ["Open the Guild & Party guide from the Field guide or the Guild page.",

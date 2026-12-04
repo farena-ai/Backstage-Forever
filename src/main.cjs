@@ -120,6 +120,7 @@ const links = {
   "forever-class-overview": "https://news.blizzard.com/en-us/article/24304075/create-the-hero-you-want-to-be-in-world-of-warcraft-forever",
   "forever-hotfixes": require("./core/forever-hotfixes.cjs").SOURCE_URL,
   "official-forever-dungeons": require("./core/dungeon-atlas.cjs").OFFICIAL_FOREVER_DUNGEONS_URL,
+  "official-forever-raids": require("./core/dungeon-atlas.cjs").OFFICIAL_FOREVER_RAIDS_URL,
   releases: "https://github.com/farena-ai/Backstage-Forever/releases",
   ollama: "https://ollama.com/",
   "ollama-cloud": "https://ollama.com/settings/keys",
@@ -946,6 +947,7 @@ app.whenReady().then(async () => {
   const { planNextAction } = require("./core/next-step.cjs");
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
   const { startExpedition, updateExpedition, repairStop, shortenExpedition, resumeExpedition, clearDetour } = require("./core/live-expedition.cjs");
+  const { exportOutline, parseOutline, outlineChoices } = require("./core/expedition-outline.cjs");
   const { buildLiveDetour, sharedQuestStop } = require("./core/live-detour.cjs");
   const { automaticRecovery } = require("./core/automatic-recovery.cjs");
   const { buildAutomaticOpportunities } = require("./core/automatic-opportunities.cjs");
@@ -980,7 +982,14 @@ app.whenReady().then(async () => {
   }
   function planExpedition(id, session, advice, plan, options, confirm) {
     const repair = session.repairs ? repairStop(companionService.vendorPack, leveling.profile(id), advice.character.position) : null;
-    return updateExpedition(session, advice, plan.recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+    let recommendations = plan.recommendations;
+    if (session.outline) {
+      const ids = session.detourQuest && !session.outline.includes(session.detourQuest)
+        ? [session.detourQuest, ...session.outline] : session.outline;
+      recommendations = outlineChoices(ids, advice, recommendations).stops;
+    }
+    const expedition = updateExpedition(session, advice, recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+    return { ...expedition, reusable: Boolean(exportOutline(expedition)), ...(session.outline && { fromOutline: true }) };
   }
   function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id), confirm = null) {
     if (advice.status !== "ok") return advice;
@@ -1113,8 +1122,10 @@ app.whenReady().then(async () => {
     if (options.trip) options.trip.canTake = options.trip.step.kind === "turnin" && pinnedQuest == null &&
       advice.expedition?.next?.choice !== "accepted-detour";
     const deadline = options.preparation?.page === "guild";
-    return { ...advice, detour: tripDismissed || deadline ? null : detour, recovery, automaticOptions: options,
-      opportunity: deadline ? null : currentOpportunity(profileId, advice) };
+    return require("./core/guild-rally-plan.cjs").applyGuildRally({ ...advice,
+      detour: tripDismissed || deadline ? null : detour, recovery, automaticOptions: options,
+      opportunity: deadline ? null : currentOpportunity(profileId, advice),
+    }, guildService?.rallyPlan(profile), pinnedQuest);
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
@@ -1128,10 +1139,17 @@ app.whenReady().then(async () => {
       cooperative: cooperative && { ...cooperative, stop: partyStop },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
-  handle("questLoop", (...args) => {
-    if (args.length) throw Error("Invalid quest loop request.");
+  handle("questLoop", async (...args) => {
+    const checkedRally = args[0];
+    if (args.length && (args.length !== 1 || typeof checkedRally !== "string" || !/^rally:[A-Za-z0-9_-]{1,24}:[a-f0-9]{64}$/.test(checkedRally))) throw Error("Invalid quest loop request.");
     const profileId = activeOwner();
-    const advice = adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
+    const read = () => adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
+    let advice = read();
+    if (checkedRally && advice.nextAction?.key === checkedRally) {
+      await guildService?.refreshRally(leveling.profile(profileId));
+      if (profileId !== activeOwner()) return { profileId: null, nextAction: null };
+      advice = read();
+    }
     return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
       ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
       recovery: advice.recovery, automaticOptions: advice.automaticOptions,
@@ -1179,7 +1197,28 @@ app.whenReady().then(async () => {
     const [id, action, value] = args;
     if (typeof id !== "string" || id !== activeOwner()) throw Error("Choose the current character.");
     const advice = leveling.advise(id);
-    if (action === "start" && args.length === 3 && value && typeof value === "object" &&
+    if (action === "copy-outline" && args.length === 2) {
+      const text = exportOutline(adviceWithNextAction(id, advice).expedition);
+      if (!text) throw Error("There are no expedition quests to copy.");
+      clipboard.writeText(text);
+      return { profileId: id, copied: true };
+    } else if (["preview-outline", "start-outline"].includes(action) && args.length === 3) {
+      const starting = action === "start-outline";
+      if (starting && (!value || Object.keys(value).sort().join(",") !== "revision,text")) throw Error("Review the outline first.");
+      const outline = parseOutline(starting ? value.text : value);
+      if (!outline) throw Error("Paste a valid Backstage Forever route outline.");
+      const options = stepOptions(id), plan = planNextAction(advice, options);
+      const choices = outlineChoices(outline.questIds, advice, plan.recommendations);
+      const revision = `${outline.minutes}:${choices.revision}`;
+      if (!starting) return { profileId: id, outline: { revision, minutes: outline.minutes,
+        stops: choices.stops.map(({ questId, title, source }) => ({ questId, title, source })), unavailable: choices.unavailable } };
+      if (revision !== value.revision || !choices.stops.length) throw Error("The available stops changed. Review the outline again.");
+      if (expeditions.get(id)?.owner === loopOwner(id)) throw Error("End the current expedition first.");
+      const session = startExpedition(advice, { minutes: outline.minutes });
+      session.outline = outline.questIds;
+      planExpedition(id, session, advice, plan, options);
+      expeditions.set(id, { owner: loopOwner(id), session });
+    } else if (action === "start" && args.length === 3 && value && typeof value === "object" &&
         Object.keys(value).sort().join(",") === "minutes,repairs") {
       const session = startExpedition(advice, value);
       if (!session) throw Error("Choose a session length and check your character.");

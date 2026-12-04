@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { isDeepStrictEqual } = require("node:util");
 const { atomic } = require("./store.cjs");
 const { DURATIONS } = require("./live-expedition.cjs");
+const { validOutlineIds } = require("./expedition-outline.cjs");
 
 const MAX_SESSIONS = 20;
 const MAX_HISTORY = 40;
@@ -93,6 +94,7 @@ function cleanRecord(raw, now, automatic) {
   return { owner: raw.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey, progress, lastLiveMapId: cleanMapId(s.lastLiveMapId),
     ...(fullEndsAt && { fullEndsAt, fullNextKey }),
+    ...(!automatic && validOutlineIds(s.outline) && { outline: [...s.outline] }),
     ...(automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
       catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(detourQuest && { detourQuest, detourReturnKey, ...(s.opportunityOnly === true && { opportunityOnly: true }) }) } };
@@ -117,6 +119,7 @@ function snapshot(entry, old) {
   return { owner: entry.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey: s.nextKey,
     ...(s.fullEndsAt && { fullEndsAt: s.fullEndsAt, fullNextKey: s.fullNextKey ?? null }),
+    ...(!s.automatic && validOutlineIds(s.outline) && { outline: [...s.outline] }),
     ...(s.automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
       catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(s.detourQuest && { detourQuest: s.detourQuest, detourReturnKey: s.detourReturnKey ?? null,

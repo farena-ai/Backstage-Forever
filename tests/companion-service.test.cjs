@@ -302,6 +302,20 @@ test('official Forever dungeon briefings answer offline using the reviewed previ
  assert.equal(f.service.session.status().turns,0);
 });
 
+test('official Forever raid answers use the upcoming release and verified entrance descriptions',async()=>{
+ const f=fixture();f.state.provider.model='';
+ for(const [prompt,pattern] of [
+  ['Where is the entrance to Barrow Deeps?',/10 players.*Mount Hyjal.*Winterspring.*Blackmaw Hold/s],
+  ['Tell me about Hyjal Summit',/20 players.*Nordrassil/s],
+  ['What is the attunement for Onyxia’s Lair?',/40 players.*Dustwallow Marsh.*Drakefire Amulet.*bags/s],
+ ]){
+  const r=await f.ask(prompt,{shareProfile:false});
+  assert.equal(r.topic,'official-dungeon');assert.match(r.text,pattern);assert.match(r.text,/December 9, 2026.*\/24320506\//s);
+  assert.doesNotMatch(r.text,/map #|coordinates? \d|ready to enter/i);
+ }
+ assert.equal(f.seen.length,0);
+});
+
 test('official briefing only answers the named instance and keeps evidence out of Memory and providers',async()=>{
  const f=fixture();
  const preview=await f.ask('How do I unlock City of Dalaran?');
@@ -331,7 +345,7 @@ test('dungeon prep never guesses a partial name or turns a clarification into a 
   assert.equal(r.topic,'dungeon-prep');assert.match(r.text,/Which instance/);assert.doesNotMatch(r.text,/approximate entrance/);
  }
  const raid=await f.ask('How should I prepare for Onyxia’s Lair?');
- assert.match(raid.text,/Onyxia's Lair.*#ony/);assert.doesNotMatch(raid.text,/attunement|Dustwallow/i);
+ assert.equal(raid.topic,'official-dungeon');assert.match(raid.text,/Onyxia’s Lair.*Drakefire Amulet/s);
  assert.equal(f.seen.length,0);
 });
 

@@ -178,6 +178,7 @@ test("the shared planner retires a confirmed trainer stop even when the advisor 
   const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
   const host = {
     stepOptions: () => ({}), currentLoop: () => null, loopOwner: () => "fixture",
+    ...require("../src/core/expedition-outline.cjs"),
     expeditions: Object.assign(new Map([["Alpha", { owner: "fixture", session }]]), { checkpoint() {} }),
     planNextAction: () => ({ recommendations: [training], nextAction: training }), updateExpedition, structuredClone,
   };
@@ -195,6 +196,7 @@ test("an explicit unmapped pin stays visible even when the expedition has no map
   const pin = { key: "quest:4", kind: "objective", questId: 4, where: null };
   const source = fs.readFileSync(require.resolve("../src/main.cjs"), "utf8");
   const host = { stepOptions: () => ({ pinnedQuest: 4 }), currentLoop: () => null, loopOwner: () => "fixture",
+    ...require("../src/core/expedition-outline.cjs"),
     expeditions: Object.assign(new Map([["Alpha", { owner: "fixture", session }]]), { checkpoint() {} }),
     planNextAction: () => ({ recommendations: [pin], nextAction: pin }), updateExpedition };
   vm.runInNewContext(source.slice(source.indexOf("  function planExpedition("), source.indexOf("  function suggestedStep(")), host);

@@ -67,6 +67,25 @@ test("local planning reads only an upcoming server-confirmed commitment for the 
   assert.equal(service.upcomingCommitment(owner), null);
 });
 
+test("expedition supports assignment only through bounded prep fields and accepts older service replies", async () => {
+  const service = new GuildService();
+  const guild = { guildId: "g_ashen", character: ABEL, member: "private-fixture-token" };
+  service.state.guilds.push(guild);
+  const id = G.memberId(guild), revision = "a".repeat(64), rallyRevision = "b".repeat(64), prepRevision = "c".repeat(64);
+  const response = { status: "open", revision, mine: { role: "healer", version: 2 }, ready: [], arrivals: [],
+    rally: { place: "Camp", supplies: "Cooking supplies" }, rallyRevision };
+  const calls = [];
+  service.guildCall = async (...params) => { calls.push(params); return response; };
+  assert.equal(Object.hasOwn(await service.expedition(id, "event01"), "prep"), false);
+  Object.assign(response, { prep: { state: "claimed", revision: prepRevision, by: ABEL.name, mine: true, stock: "private" } });
+  const intent = { revision, rallyRevision, signupVersion: 2, signupRole: "healer", prepRevision: null, prepAction: "claim" };
+  assert.deepEqual((await service.expedition(id, "event01", intent)).prep, { state: "claimed", revision: prepRevision, by: ABEL.name, mine: true });
+  assert.deepEqual(calls.at(-1), [guild, "PUT", "/events/event01/expedition", { schema: 1, ...intent }]);
+  await assert.rejects(() => service.expedition(id, "event01", { ...intent, stock: true }), { code: "invalid" });
+  response.prep.revision = "bad";
+  assert.equal(Object.hasOwn(await service.expedition(id, "event01"), "prep"), false);
+});
+
 test("expedition forwards only the displayed revision and rejects a response after leaving", async () => {
   const service = new GuildService();
   const guild = { guildId: "g_ashen", character: ABEL, member: "private-fixture-token" };

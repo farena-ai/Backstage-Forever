@@ -16,6 +16,7 @@ const fs = require("node:fs"), path = require("node:path"), crypto = require("no
 const { EventEmitter } = require("node:events");
 const { atomic } = require("./store.cjs");
 const { linky } = require("./guild-events.cjs");
+const { GuildRallyPlans } = require("./guild-rally-plan.cjs");
 
 const ROLES = Object.freeze(["tank", "healer", "damage"]);
 const ANSWERS = Object.freeze([...ROLES, "maybe", "no"]);
@@ -76,6 +77,10 @@ function eventShape(e) {
   if (typeof e.id !== "string" || !EVENT_ID_RE.test(e.id) || !int(e.version, 1, 1000000) || !creator || !at || !roles || typeof e.place !== "string" || !PLACE_RE.test(e.place) || !title || Array.from(title).length < 2 || note === null) return null;
   return { id: e.id, version: e.version, creator, editor, at, place: e.place, title, note, roles, cancelled: e.cancelled === true };
 }
+const eventRevision = event => {
+  const canonical = eventShape(event);
+  return canonical ? crypto.createHash("sha256").update(JSON.stringify(canonical)).digest("hex") : null;
+};
 /** E2. One sign-up in the contract's shape, or null. */
 function signupShape(s) {
   const w = who(s?.who);
@@ -211,6 +216,7 @@ class GuildService extends EventEmitter {
     this.dir = dir ? path.join(dir, "live") : null;
     this.state = this.read();
     this.eventReceipts = new WeakMap();
+    this.rallyPlans = new GuildRallyPlans({ now });
     this.board = { listings: new Map(), heard: new Map(), loadedAt: 0, error: null };   // the realm board: memory only
     this.party = null; this.partyAt = 0;                                              // the current group from the game: memory only
     this.pending = new Set();                                                         // what changed since the game last read the hand-off
@@ -582,6 +588,13 @@ class GuildService extends EventEmitter {
     if (this.stopped) return;
     if (this.state.board.listing && !this.listingLive()) { this.state.board.listing = null; this.save(); this.syncSubs(); this.changed("board"); }
     if (this.state.queue.length) await this.flush().catch(() => {});
+    await Promise.all(this.state.guilds.map(async guild => {
+      const eventId = this.rallyPlans.followedEvent(guild);
+      const event = guild.events.find(row => row.id === eventId);
+      if (!event || event.cancelled || Date.parse(event.at) + 30 * 60_000 < this.now()) return;
+      try { await this.expedition(memberId(guild), eventId); }
+      catch { /* The previously confirmed point ages out without a response. */ }
+    }));
   }
   /** An event the game's saved file holds but the service may not: take it in and send it ahead of what depends on it. */
   adoptSaved(g, eventId) {
@@ -642,6 +655,40 @@ class GuildService extends EventEmitter {
     return { sent: true, posted: j.posted === true }; // posted: whether a Discord post was queued
   }
 
+  rallyPlanFor(guildId, profileId, eventId) {
+    const guild = this.guild(guildId);
+    const event = guild.events.find(row => row.id === eventId);
+    return this.rallyPlans.forProfile(guild, profileId, event, eventRevision(event));
+  }
+
+  rallyPlan(profile) {
+    const guild = this.guildOf(who(profile));
+    if (!guild || faction(profile?.faction) !== guild.faction) return null;
+    return this.rallyPlanFor(memberId(guild), profile.id, this.rallyPlans.followedEvent(guild));
+  }
+
+  acceptRally(guildId, profileId, eventId, expected, result) {
+    const guild = this.guild(guildId);
+    const event = guild.events.find(row => row.id === eventId);
+    const hash = eventRevision(event);
+    return Boolean(hash && result.revision === hash && result.revision === expected.eventRevision &&
+      this.rallyPlans.accept(guild, profileId, event, result, expected.revision));
+  }
+
+  clearRally(guildId, profileId, eventId) {
+    return this.rallyPlans.clear(this.guild(guildId), profileId, eventId);
+  }
+
+  async refreshRally(profile) {
+    const guild = this.guildOf(who(profile));
+    const event = guild && this.rallyPlans.followedEvent(guild);
+    if (!event || faction(profile?.faction) !== guild.faction) return;
+    const ticket = this.rallyPlans.begin(guild, event);
+    // A failed explicit check must not permit a previously cached destination.
+    this.rallyPlans.observe(guild, event, null, ticket);
+    await this.expedition(memberId(guild), event).catch(() => {});
+  }
+
   async expedition(guildId, eventId, intent = null, recap = null) {
     const g = this.guild(guildId);
     if (memberId(g) !== guildId || (eventId === null ? Boolean(intent || recap) : typeof eventId !== "string" || !EVENT_ID_RE.test(eventId))) throw new GuildError("invalid");
@@ -653,7 +700,7 @@ class GuildService extends EventEmitter {
       return place && supplies !== null ? { place, supplies } : null;
     };
     if (intent) {
-      const { revision, signupVersion, signupRole, ready, arrived, rallyRevision } = intent;
+      const { revision, signupVersion, signupRole, ready, arrived, rallyRevision, prepAction, prepRevision } = intent;
       if (!isRevision(revision)) throw new GuildError("invalid");
       const keys = Object.keys(intent).sort().join(",");
       if (keys === "rally,rallyRevision,revision" && (rallyRevision === null || isRevision(rallyRevision))) {
@@ -662,14 +709,20 @@ class GuildService extends EventEmitter {
         action = { schema: 1, revision, rallyRevision, rally };
       } else if (int(signupVersion, 1, 1000000) && ROLES.includes(signupRole)) {
         const base = { schema: 1, revision, signupVersion, signupRole };
-        if (!Object.hasOwn(intent, "rally") && !Object.hasOwn(intent, "arrived") && typeof ready === "boolean") action = { ...base, ready };
+        if (!Object.hasOwn(intent, "rally") && !Object.hasOwn(intent, "arrived") && !Object.hasOwn(intent, "prepAction") &&
+            !Object.hasOwn(intent, "prepRevision") && typeof ready === "boolean") action = { ...base, ready };
         if (keys === "arrived,rallyRevision,revision,signupRole,signupVersion" && isRevision(rallyRevision) && typeof arrived === "boolean") action = { ...base, rallyRevision, arrived };
+        if (keys === "prepAction,prepRevision,rallyRevision,revision,signupRole,signupVersion" && isRevision(rallyRevision) &&
+            ["claim", "complete", "release"].includes(prepAction) && (prepAction === "claim" ? prepRevision === null : isRevision(prepRevision))) {
+          action = { ...base, rallyRevision, prepAction, prepRevision };
+        }
       }
       if (!action) throw new GuildError("invalid");
     }
     const counts = recapCounts(recap), at = time(recap?.at);
     if (recap && (intent || !counts || !at || typeof recap.place !== "string" || !PLACE_RE.test(recap.place))) throw new GuildError("invalid");
     const member = g.member;
+    const rallyTicket = this.rallyPlans.begin(g, eventId);
     const route = eventId === null ? "/expeditions" : `/events/${eventId}/expedition`;
     const before = recap ? await this.guildCall(g, "GET", route) : null;
     if (recap && (this.guild(guildId).member !== member || before?.status !== "finished" ||
@@ -696,9 +749,17 @@ class GuildService extends EventEmitter {
     const campAvailable = Object.hasOwn(result, "rally") && Array.isArray(result.arrivals);
     const rallyRevision = isRevision(result.rallyRevision) ? result.rallyRevision : null;
     const rally = campAvailable && result.status === "open" && rallyRevision ? rallyDetails(result.rally) : null;
-    return { status: result.status, revision: result.revision, mine, ready: rows,
+    const prep = result.prep;
+    const prepView = rally?.supplies && prep?.state === "open" && prep.revision === null && prep.by === null && prep.mine === false
+      ? { state: "open", revision: null, by: null, mine: false }
+      : rally?.supplies && ["claimed", "complete"].includes(prep?.state) && isRevision(prep.revision) && typeof prep.by === "string" && NAME_RE.test(prep.by)
+        ? { state: prep.state, revision: prep.revision, by: prep.by, mine: Boolean(prep.mine === true && mine && sameWho({ name: prep.by, realm: g.character.realm }, g.character)) } : null;
+    const view = { status: result.status, revision: result.revision, mine, ready: rows,
       ...(campAvailable ? { rally, rallyRevision: rally ? rallyRevision : null, arrived: Boolean(rally && mine && result.arrived === true), arrivals: rally ? members(result.arrivals) : [] } : {}),
+      ...(prepView ? { prep: prepView } : {}),
       recap: result.status === "finished" ? recapCounts(result.recap) : null };
+    this.rallyPlans.observe(g, eventId, view, rallyTicket);
+    return view;
   }
 
   // -------- Discord (D1, D3)

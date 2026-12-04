@@ -432,10 +432,10 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 17, questLog: [{ id: 844, complete: false }, { id: 845, complete: false }, pinnedQuest] });
     await page.waitForFunction(() => companionCueHistory?.active.has(845));
     await page.evaluate(async build => {
-      state = await backstage.changeObjective({
+      state = await mutateStateCall(() => backstage.changeObjective({
         profileId: "Alpha", expectedId: null, sourceId: "synthetic-alpha", build,
         target: { kind: "quest", questId: 5728, title: "Hidden Enemies" },
-      });
+      }));
     }, profile.clientBuild);
     await navigate(page, "now");
     await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
@@ -456,7 +456,9 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.equal(accepted.now.nextAction.choice, "accepted-detour");
     assert.equal(accepted.now.nextAction.key, offered.opportunity.step.key);
     assert.deepEqual(accepted.now.nextAction, accepted.map.expedition.next);
-    assert.equal(await page.evaluate(() => state.objectives[0].questId), pinnedQuest.id);
+    assert.ok((await page.evaluate(() => backstage.gameSnapshot())).state.objectives
+      .some(objective => objective.profileId === "Alpha" && objective.questId === pinnedQuest.id),
+    "Accepting a detour preserves the original pinned quest in the journal");
     assert.equal(await cue.isVisible(), false);
 
     await goBack.click();

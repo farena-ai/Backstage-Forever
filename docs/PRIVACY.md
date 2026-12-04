@@ -195,3 +195,5 @@ Automatic Now keeps a separate local checkpoint for each matched character, incl
 The Legacy roster planner saves manually confirmed progress and perk choices on this device. The Resource Atlas and Adventure Replay read existing character observations locally. The field guide answers supported spoken questions from local facts and uses the selected local Windows voice to read them. The guided voice path keeps its question and reply out of provider requests and conversation memory.
 
 Guild officers can explicitly share rally text and camping supplies with linked members. A signed-up member can separately share or clear their own arrival. The service keeps those rows with the guild event and retires arrival status when the rally changes or the member unlinks. Recipe and ingredient details shown from a character’s local save stay on that device.
+
+When a signed-up character claims a guild supplies task or shares its completion, linked members can see the character name and task status. Releasing the task, changing the rally or sign-up, unlinking, or closing the event retires the shared assignment. Bags and inventory contents are local.

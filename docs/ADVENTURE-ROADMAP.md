@@ -13,9 +13,12 @@ The desktop starts an untimed plan when it sees the selected character's matchin
 | Return to a character | A short local recap explains newly ready quests, confirmed turn-ins and a meaningful next-stop change. It is dismissible and scoped to the character. |
 | Prepare for a run | A plan scheduled for today or tomorrow surfaces its first evidenced preparation action alongside the route. Another character’s plan stays out of the cue. |
 | Make time for the guild | A recent server-confirmed sign-up can put an imminent event ahead of an optional errand. Open Guild to review the latest meeting point. The character’s pinned quest stays in place. |
+| Follow a guild rally | The character can explicitly follow a shared map point for the current app session. BF checks the followed event while signed in and asks before using a changed point. |
+| Share preparation | Linked guild members with a confirmed role can claim, complete, or release a rally's supply task. The community service shares the assignee and task status. |
+| Reuse a route | Copy an ordered outline from a timed expedition. The receiving character reviews current quest eligibility and supported stops before starting. |
 | Hear fewer interruptions | Opt-in spoken guidance waits through combat, death or AFK and reads a current step once play resumes. |
 
-The group, profession, reputation, travel, and reference workflows below include features already available in BF and further milestones. Broader exact entrances, two-client shared plans, live stock, and travel-time coverage still depend on qualified evidence and hands-on acceptance.
+Blizzard's December raid announcement adds verified entrance descriptions and access guidance to the Atlas and Companion. Exact entrance coordinates, floor-level markers, live stock, and walking durations still require stronger evidence. The group workflows are covered by simulated clients in Windows and HTTP tests.
 
 ## One plan that follows play
 

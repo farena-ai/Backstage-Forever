@@ -9226,6 +9226,46 @@
       "title": "Backstage Forever 1.32.0 — Automatic Now",
       "changes": [
         {
+          "id": "expedition-outline",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Take a route to another character. Copy a timed expedition’s outline, then review it on the other character. BF checks which quests are actionable and rebuilds their stops from that character’s evidence."
+        },
+        {
+          "id": "guild-supply-claims",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Share the work before a guild run. Signed-up members can claim an event’s supply task, report completion, or release it in Guild. Other members see who took the task and its status."
+        },
+        {
+          "id": "guild-rally-route",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Follow the guild’s meeting point. Choose a shared map point in Guild to see it in your plan. If an officer moves it, review the latest point before BF uses the new destination."
+        },
+        {
+          "id": "official-december-raids",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Prepare for Forever’s December raids. The Atlas and Companion include Blizzard’s announced opening, group sizes, entrance areas, and Onyxia’s access requirement."
+        },
+        {
           "id": "automatic-now-live-start",
           "kind": "new",
           "platforms": [

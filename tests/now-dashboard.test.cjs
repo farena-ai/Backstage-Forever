@@ -7,7 +7,7 @@ const test = require("node:test");
 const { recommendSteps } = require("../src/core/next-step.cjs");
 const src = (name) => readFileSync(join(__dirname, "../src/renderer", `${name}.js`), "utf8");
 
-function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day = new Date(2026, 10, 18) } = {}) {
+function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day = new Date(2026, 10, 18), timers = { setTimeout, clearTimeout } } = {}) {
   const character = { name: "Rolica", className: "Priest", race: "Undead", sex: "female", level: 15, xp: { savedLevel: 15, current: 300, max: 500, rested: 100 }, ...toon };
   const body = { innerHTML: "", querySelectorAll: () => [] };
   const header = { dataset: { nowIdentity: "" }, outerHTML: "", querySelector: () => null, contains: () => false };
@@ -17,8 +17,7 @@ function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day 
   const nodes = { "[data-now]": root, '[data-now] > [data-page-hero="now"]': header, "[data-now-body]": body, "#active-character": active };
   const globals = {
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [day.getTime()])); } },
-    setTimeout,
-    clearTimeout,
+    ...timers,
     CustomEvent,
     dispatchEvent() {},
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -42,8 +41,24 @@ function dashboard(overrides = {}, toon = {}, { storage = new Map(), state, day 
   return { view, header, body, active,
     click: (selector, stopPropagation) => click({ target: { closest: s => s === selector ? {} : null }, stopPropagation }),
     remount() { nodes["[data-now]"] = { ...root }; view.mounted(); },
+    unmount() { delete nodes["[data-now]"]; view.mounted(); },
     async mount() { view.mounted(); await new Promise(setImmediate); return body.innerHTML; } };
 }
+
+test("Now refreshes a followed rally on quiet game data and stops refreshing off-page", async () => {
+  const pending = new Map();
+  let reads = 0;
+  const subject = dashboard({ levelingAdvice: async () => ({ status: "no-character", rallyFollowing: ++reads < 2 }) }, {}, {
+    timers: { setTimeout: (fn, ms) => { const timer = { fn, ms }; pending.set(timer, timer); return timer; }, clearTimeout: timer => pending.delete(timer) },
+  });
+  await subject.mount();
+  const timer = [...pending.values()].find(item => item.ms === 30_000);
+  assert.ok(timer, "the followed rally must refresh even without a new frame");
+  await timer.fn();
+  assert.equal(reads, 2);
+  subject.unmount();
+  assert.equal(pending.size, 0);
+});
 
 test("next action precedes notices, support cards and visible setup", async () => {
   const html = await dashboard().mount();
@@ -83,6 +98,18 @@ test("a live expedition offers a way back after accepting an opportunistic stop"
     }),
   }).mount();
   assert.match(html, /data-now-expedition="skip-detour">Return to previous route/);
+});
+
+test("the timed expedition offers explicit outline review and only a reusable run can be copied", async () => {
+  const inactive = await dashboard({ changeExpedition: async () => {} }).mount();
+  assert.match(inactive, /Use a route outline[\s\S]*maxlength="2048"[\s\S]*Review outline/);
+  assert.doesNotMatch(inactive, /Start this outline|Copy route outline/);
+  const active = await dashboard({ changeExpedition: async () => {},
+    levelingAdvice: async () => ({ status: "ok", character: { name: "Rolica", level: 15 }, zones: [],
+      log: { ready: [], active: [] }, expedition: { status: "complete", fromOutline: true, reusable: true, stops: [], completed: [{}] } }),
+  }).mount();
+  assert.match(active, /From a route outline[\s\S]*Copy route outline/);
+  assert.doesNotMatch(active, /Use a route outline/);
 });
 
 test("the active character uses the shared PageHero portrait markup", async () => {

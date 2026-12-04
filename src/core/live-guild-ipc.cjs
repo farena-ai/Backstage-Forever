@@ -210,13 +210,24 @@ function registerLiveGuildHandlers({ handle, hub, service, group, openExternal =
   });
   handle("liveExpedition", async (...args) => {
     const a = args[0];
-    need(args.length === 1 && only(a, ["profileId", "guildId", "eventId", "intent", "recap"]) && str(a.profileId, 100) &&
+    need(args.length === 1 && only(a, ["profileId", "guildId", "eventId", "intent", "recap", "routeAction"]) && str(a.profileId, 100) &&
       guildId(a.guildId) && (a.eventId === null || str(a.eventId, 24)));
     const owner = () => {
       const shown = snapshot(a.profileId);
       return shown.context?.profileId === a.profileId ? shown.guildId : null;
     };
     need(owner() === a.guildId);
+    const route = a.routeAction;
+    const selected = () => snapshot().context?.profileId === a.profileId;
+    if (route !== undefined) {
+      const revision = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+      const follow = only(route, ["kind", "revision", "eventRevision"]) && route.kind === "follow" && revision(route.revision) && revision(route.eventRevision);
+      const clear = only(route, ["kind"]) && route.kind === "clear";
+      need(a.eventId && a.intent === undefined && a.recap === undefined && selected() && (follow || clear));
+      if (clear) return { routePlanCleared: service.clearRally(a.guildId, a.profileId, a.eventId) };
+      await service.refreshEvents(a.guildId);
+      need(owner() === a.guildId && selected());
+    }
     if (a.intent !== undefined) {
       const i = a.intent;
       const freshness = i && str(i.revision, 64);
@@ -226,13 +237,18 @@ function registerLiveGuildHandlers({ handle, hub, service, group, openExternal =
         str(i.rallyRevision, 64) && signup() && typeof i.arrived === "boolean";
       const rally = () => only(i, ["revision", "rallyRevision", "rally"]) && (i.rallyRevision === null || str(i.rallyRevision, 64)) &&
         (i.rally === null || (only(i.rally, ["place", "supplies"]) && str(i.rally.place, 80) && typeof i.rally.supplies === "string" && i.rally.supplies.length <= 120));
-      need(freshness && (ready() || arrive() || rally()));
+      const prep = () => only(i, ["revision", "rallyRevision", "signupVersion", "signupRole", "prepRevision", "prepAction"]) && signup() &&
+        str(i.rallyRevision, 64) && ["claim", "complete", "release"].includes(i.prepAction) && (i.prepAction === "claim" ? i.prepRevision === null : str(i.prepRevision, 64));
+      need(freshness && (ready() || arrive() || rally() || prep()));
     }
     if (a.recap !== undefined) need(a.intent === undefined && only(a.recap, ["at", "place", "attended", "bosses", "durationSec"]) &&
       str(a.recap.at, 40) && str(a.recap.place, 8) && [a.recap.attended, a.recap.bosses, a.recap.durationSec].every(Number.isSafeInteger));
     const result = await service.expedition(a.guildId, a.eventId, a.intent, a.recap);
     need(owner() === a.guildId);
-    return result;
+    if (route) need(selected());
+    const changed = route && !service.acceptRally(a.guildId, a.profileId, a.eventId, route, result);
+    const routePlan = a.eventId && service.rallyPlanFor?.(a.guildId, a.profileId, a.eventId);
+    return { ...result, ...(routePlan && { routePlan: routePlan.status }), ...(changed && { routePlanChanged: true }) };
   }, { privateOnly: true });
   handle("liveBoard", async (...args) => {
     need(args.length === 1 && only(args[0], ["action", "profileId", "listing", "consent"]) && ["on", "off", "watch", "unwatch", "browse", "post", "renew", "remove"].includes(args[0].action));

@@ -923,14 +923,14 @@ function refreshCompanionGuidance() {
     const card = preview.parentElement.querySelector("[data-companion-expedition]");
     const expedition = receipt.expedition || receipt.automaticPlan;
     const pinned = expedition?.status === "pinned";
-    const stop = pinned ? receipt.nextAction : expedition?.next;
+    const stop = pinned || receipt.nextAction?.kind === "rally" ? receipt.nextAction : expedition?.next;
     const reveal = !CommandCenter.discoveryEnabled(id);
     const recovery = receipt.recovery && (reveal || !["quest", "map"].includes(receipt.recovery.action?.id)) ? receipt.recovery : null;
     const trip = reveal && receipt.automaticOptions?.trip;
     const prep = reveal && !receipt.opportunity && !trip && receipt.automaticOptions?.preparation;
     if ((!stop && !expedition?.progress && !recovery && !prep) || expedition?.status === "paused") { card?.remove(); return; }
     const display = card || document.createElement("section");
-    const label = stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
+    const label = stop?.source === "guild" ? "Guild meeting point" : stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
     const held = expedition?.status === "held";
     const progress = !held && reveal ? expedition?.progress : null;
     const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
@@ -949,6 +949,11 @@ function refreshCompanionGuidance() {
     const button = display.querySelector("[data-companion-plan-map]");
     if (button) button.onclick = () => {
       if (state.activeProfileId !== id || characterSelectionPending() || !display.isConnected) return;
+      if (stop.kind === "rally") {
+        void WorldMapView.focusGuildRally(stop, id, () => button.isConnected)
+          .then(opened => { if (opened) root.querySelector('[data-nav="world-map"]')?.click(); });
+        return;
+      }
       if (WorldMapView.focusNextAction(stop, id)) root.querySelector('[data-nav="world-map"]')?.click();
     };
     if (!card) preview.before(display);
