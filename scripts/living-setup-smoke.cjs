@@ -204,7 +204,6 @@ async function finishRefresh(page) {
       };
     });
     const offlineRoot = roots[1] + ".offline";
-    await fs.rename(roots[1], offlineRoot);
     await navigate(page, "game");
     await openConnectionChecks(page);
     await beginRefresh(page);
@@ -216,6 +215,7 @@ async function finishRefresh(page) {
     });
     assert.equal(await page.evaluate(() => window.livingRefreshFixture.settled), false, "Physical click returns while the actual Refresh action is held");
     assert.equal((await page.evaluate(() => window.backstage.bootstrap())).gameStatus.phase, "synced", "A bootstrap read before Refresh completion still contains the previous status");
+    await fs.rename(roots[1], offlineRoot);
     await app.evaluate(() => fixture.releaseRefresh());
     await finishRefresh(page);
     await app.evaluate(() => { fixture.restoreRefresh(); delete fixture.restoreRefresh; delete fixture.releaseRefresh; });
@@ -372,6 +372,16 @@ async function finishRefresh(page) {
     await app.evaluate(() => fixture.releaseCandidate());
     await app.evaluate(async () => { while (fixture.finishedCandidate !== 2) await new Promise(resolve => setTimeout(resolve, 10)); });
     assert.equal(JSON.parse(await fs.readFile(path.join(profile, "game-connection.private.json"), "utf8")).root, await fs.realpath(roots[1]));
+    // An explicit automatic setup retry rediscovers a moved installation once.
+    const beforeMove = await page.evaluate(() => window.backstage.bootstrap());
+    await fs.rename(roots[1], offlineRoot);
+    const unavailable = await page.evaluate(() => window.backstage.refreshGame());
+    assert.equal(unavailable.gameStatus.phase, "folder-unavailable");
+    await app.evaluate((_electron, root) => { fixture.candidates = [{ id: "moved", label: "Moved Forever", path: root }]; }, offlineRoot);
+    const repaired = await page.evaluate(() => window.backstage.startCompanion());
+    assert.notEqual(repaired.gameStatus.phase, "folder-unavailable");
+    assert.equal(repaired.gameStatus.addonCurrent, true);
+    assert.deepEqual(repaired.state.profiles.map(p => p.id).sort(), beforeMove.state.profiles.map(p => p.id).sort());
     assert.deepEqual(errors, []);
     console.log("PASS: living UI no/one/multiple installs, explicit picker, prepared no-snapshot entry, closed/running/unknown, unavailable-folder loss/restoration/recovery with preserved journals, launch-request semantics, optional activation, cached follow/private journal, partial coverage, timestamp focus preservation, reset/close cancellation, compact keyboard/reduced-motion, fictional faction evidence.");
   } finally {

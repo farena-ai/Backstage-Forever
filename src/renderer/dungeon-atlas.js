@@ -43,7 +43,7 @@ window.DungeonAtlas = (() => {
       <details class="atlas-recap atlas-chest-leads" data-chest-pilot><summary>Chest gear acquisition leads</summary>
         <div data-chest-leads aria-live="polite"></div>
       </details>
-      <details class="atlas-recap atlas-official-forever" data-atlas-official-forever hidden><summary>Official Forever dungeon briefings</summary>
+      <details class="atlas-recap atlas-official-forever" data-atlas-official-forever hidden><summary>Official Forever instance briefings</summary>
         <div data-atlas-official-content></div>
       </details>
       <div class="atlas-grid" data-atlas-grid><p class="atlas-loading">Opening the atlas…</p></div>
@@ -51,13 +51,14 @@ window.DungeonAtlas = (() => {
       </div>
     </section>`;
   }
-  function officialForeverContent({ reviewedOn, dungeons }) {
+  function officialForeverContent({ reviewedOn, dungeons, raids = [], raidLaunch }) {
     return `<p class="atlas-recap-note">Blizzard’s five-player dungeon preview · Reviewed <time datetime="${esc(reviewedOn)}">${esc(reviewedOn)}</time>. Instance IDs and encounter mechanics are unverified here.</p>
       <ol>${dungeons.map(({ name, min, max, region, location, brief }) => `<li>
         <strong>${esc(name)}</strong><small>Levels ${esc(min)}–${esc(max)} · ${esc(region)}</small>
         <p>${esc(location)}</p><p>${esc(brief)}</p>
       </li>`).join("")}</ol>
-      <button type="button" data-link="official-forever-dungeons">Read Blizzard’s dungeon preview <span aria-hidden="true">↗</span></button>`;
+      <button type="button" data-link="official-forever-dungeons">Read Blizzard’s dungeon preview <span aria-hidden="true">↗</span></button>
+      ${raids.length ? `<h3>Level 60 raids</h3><p>Blizzard announced a global opening on ${esc(raidLaunch)}.</p><ol>${raids.map(({ name, size, location, brief }) => `<li><strong>${esc(name)}</strong><small>${esc(size)} players</small><p>${esc(location)}</p><p>${esc(brief)}</p></li>`).join("")}</ol><button type="button" data-link="official-forever-raids">Read Blizzard’s raid announcement <span aria-hidden="true">↗</span></button>` : ""}`;
   }
   function activeProfileId() {
     // The placeholder option has no value attribute; do not use its text as an ID.

@@ -127,7 +127,7 @@ contextBridge.exposeInMainWorld(
     worldSearchDetail: (kind, id) => invoke("worldSearchDetail", kind, id),
     worldMapNpc: (npcId) => invoke("worldMapNpc", npcId),
     levelingAdvice: () => invoke("levelingAdvice"),
-    questLoop: () => invoke("questLoop"),
+    questLoop: (...args) => invoke("questLoop", ...args),
     adventureOpportunity: (...args) => invoke("adventureOpportunity", ...args),
     soloNotice: (...args) => invoke("soloNotice", ...args),
     changeExpedition: (...args) => invoke("changeExpedition", ...args),

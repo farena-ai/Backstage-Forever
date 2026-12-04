@@ -47,16 +47,24 @@ test("real persisted-disconnect sharing failure aborts the main replacement tran
   scope.privateAfterAction = new (require("../src/core/private-after-action.cjs").PrivateAfterAction)();
   scope.nearbyLoops = new Map();
   scope.dismissedNow = new Map();
+  scope.dismissedTrips = new Map();
   const { ExpeditionStore } = require("../src/core/expedition-persistence.cjs");
-  const { startExpedition } = require("../src/core/live-expedition.cjs");
+  const { startExpedition, startAutomaticExpedition } = require("../src/core/live-expedition.cjs");
   const expeditionFile = path.join(f.dir, "expeditions.json");
   const openExpeditions = () => new ExpeditionStore({ file: expeditionFile });
   scope.expeditions = openExpeditions();
   scope.expeditions.set("old-profile", { owner: "[null,null]", session: startExpedition({ status: "ok" }, { minutes: 15 }) });
+  const automaticFile = path.join(f.dir, "automatic-expeditions.json");
+  const openAutomatic = () => new ExpeditionStore({ file: automaticFile, automatic: true });
+  scope.automaticExpeditions = openAutomatic();
+  scope.automaticExpeditions.set("old-profile", { owner: "[null,null]", session: startAutomaticExpedition({ status: "ok" }) });
   const expeditionBefore = fs.readFileSync(expeditionFile);
+  const automaticBefore = fs.readFileSync(automaticFile);
   const assertExpeditionPreserved = () => {
     assert.ok(scope.expeditions.get("old-profile"));
     assert.deepEqual(fs.readFileSync(expeditionFile), expeditionBefore);
+    assert.ok(scope.automaticExpeditions.get("old-profile"));
+    assert.deepEqual(fs.readFileSync(automaticFile), automaticBefore);
   };
   vm.runInNewContext(source.slice(source.indexOf("  async function replaceJournal("), source.indexOf("  recovery = registerRecoveryHandlers")) + "globalThis.replace = replaceJournal;", scope);
   const script = '$a=[System.IO.File]::Open($env:BF_LOCK_CONNECTION,[System.IO.FileMode]::Open,[System.IO.FileAccess]::Read,[System.IO.FileShare]::Read); [Console]::WriteLine("LOCKED"); [Console]::ReadLine() | Out-Null; $a.Dispose()';
@@ -80,6 +88,7 @@ test("real persisted-disconnect sharing failure aborts the main replacement tran
   await scope.replace(() => f.store.restoreCheckpoint(point.id, point.sha256)); assert.equal(fs.existsSync(connection), false);
   assert.equal(scope.expeditions.get("old-profile"), undefined);
   assert.equal(openExpeditions().get("old-profile"), undefined);
+  assert.equal(openAutomatic().get("old-profile"), undefined);
   assert.equal(guidanceInvalidations, 3, "Confirmed replacement/reset attempts invalidate guidance, including failed disconnects");
   let reconnected = 0; const reconnect = GameSync.prototype._connect; GameSync.prototype._connect = async () => { reconnected++; };
   try { const restarted = new GameSync({ dataDir: f.dir, addonDir: path.join(__dirname, "../addon/BackstageForever"), runtime: { probe: async () => ({ state: "not-running" }) } }); await restarted.ready; restarted.close(); assert.equal(reconnected, 0); } finally { GameSync.prototype._connect = reconnect; }

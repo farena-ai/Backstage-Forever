@@ -1,6 +1,6 @@
 "use strict";
 // The Companion's dated answer stays on the pinned single-build file it names (see ENCOUNTER_URL).
-const { BASELINE, OFFICIAL_FOREVER_BRIEFINGS, OFFICIAL_FOREVER_DUNGEONS_URL, loadPinnedEncounters: loadEncounters } = require("./dungeon-atlas.cjs");
+const { BASELINE, OFFICIAL_FOREVER_BRIEFINGS, OFFICIAL_FOREVER_DUNGEONS_URL, OFFICIAL_FOREVER_RAIDS_URL, loadPinnedEncounters: loadEncounters } = require("./dungeon-atlas.cjs");
 const buildCompat = require("./build-compat.cjs");
 const { mentionsDungeonAlias } = require("./companion-intents.cjs");
 const { savedSource } = require("./journal-data.cjs");
@@ -71,7 +71,7 @@ const FACT_CUE = /\b(?:boss(?:es)?|encounters?|entrance|level(?:s| range)?|lvl|a
 const LEARNING = /\b(?:learn|train)(?:ing)?\b/i;
 const INSTANCE_CUE = /\b(?:dungeon|raid|instance)\b/i;
 
-const OFFICIAL_TARGETS = new Map(OFFICIAL_FOREVER_BRIEFINGS.dungeons.map(row => [nameKey(row.name), row]));
+const OFFICIAL_TARGETS = new Map([...OFFICIAL_FOREVER_BRIEFINGS.dungeons, ...OFFICIAL_FOREVER_BRIEFINGS.raids].map(row => [nameKey(row.name), row]));
 const OFFICIAL_SHAPES = [
   ["prep", EXPLICIT_PREP],
   ["prep", NATURAL_PREP],
@@ -92,11 +92,14 @@ function officialDungeonAnswer(prompt) {
     const edition = target.replace(/\s+in (?:wow |world of warcraft: )?forever$/, "");
     const subject = edition.replace(EDITION_SUFFIX, "").replace(/^(?:the )?(?:wow )?(?:retail|classic)\s+/, "");
     const isDungeon = /\s+dungeon$/.test(subject);
-    const row = OFFICIAL_TARGETS.get(nameKey(subject.replace(/\s+dungeon$/, "")));
+    const row = OFFICIAL_TARGETS.get(nameKey(subject.replace(/\s+(?:dungeon|raid)$/, "")));
     if (!row) continue;
     // “Excavation Site” also describes a place outside the instance. Require a dungeon cue.
     if (row.name === "Excavation Site" && !isDungeon && ["location", "lore"].includes(intent) && !/\bentrance\b/.test(question)) continue;
     if (FACT_OTHER_EDITION.test(edition)) return WRONG_EDITION;
+    if (row.size) {
+      return `**${row.name}**\n\nLevel 60 raid for ${row.size} players. ${row.location}. ${row.brief}\n\nBlizzard announced a global opening on ${OFFICIAL_FOREVER_BRIEFINGS.raidLaunch}. Check the Forever client for exact entrance details and character eligibility.\n\n${OFFICIAL_FOREVER_RAIDS_URL}`;
+    }
     const source = `Blizzard Entertainment · Dungeon preview · reviewed ${OFFICIAL_FOREVER_BRIEFINGS.reviewedOn}\n${OFFICIAL_FOREVER_DUNGEONS_URL}`;
     const details = intent === "roster"
       ? "The full boss roster is unverified in this reference. Check the Forever client for encounter information."

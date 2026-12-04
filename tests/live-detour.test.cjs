@@ -66,6 +66,17 @@ test("keeps the material key stable despite player motion or recommendation orde
   assert.equal(buildLiveDetour(advice, context).key, first.key);
 });
 
+test("retires the previous preview when a confirmed receiver or waypoint changes", () => {
+  const { advice, context } = fixture();
+  const first = buildLiveDetour(advice, context);
+  advice.recommendations[1].destination = "Alternate receiver";
+  advice.recommendations[1].npcId = 93;
+  advice.recommendations[1].where.x = .552;
+  const updated = buildLiveDetour(advice, context);
+  assert.notEqual(updated.key, first.key);
+  assert.equal(updated.added[0].destination, "Alternate receiver");
+});
+
 test("combines a ready hand-in and a documented supply lead without replacing the expedition", () => {
   const { advice, context } = fixture();
   const supply = { key: "supply:42:2320", kind: "supply", title: "Check supplies at a vendor",
@@ -90,6 +101,15 @@ test("a nearby eligible hand-in can advance a pinned reputation goal without inv
   const result = buildLiveDetour(advice, context);
   assert.match(result.why, /lists 75 Orgrimmar reputation toward Friendly/);
   assert.match(result.why, /hand-in reward/i);
+});
+
+test("a pinned quest can anchor an optional preview without exposing a different primary route", () => {
+  const { advice, context } = fixture();
+  assert.equal(buildLiveDetour(advice, { ...context, pinnedQuest: 3700 }), null);
+  const preview = buildLiveDetour(advice, { ...context, pinnedQuest: 3700, allowPinnedPreview: true });
+  assert.equal(preview.original.key, advice.nextAction.key);
+  assert.equal(preview.stops.at(-1).key, advice.nextAction.key);
+  assert.equal(buildLiveDetour(advice, { ...context, pinnedQuest: 999, allowPinnedPreview: true }), null);
 });
 
 test("a known shared hand-in adds a reason without replacing the character's expedition", () => {
@@ -117,6 +137,7 @@ test("invalid live receipts do not offer detours", () => {
     (a, c) => { c.liveStatus.signal = "stale"; },
     (a, c) => { c.liveStatus.frame.combat = true; },
     (a, c) => { c.liveStatus.frame.dead = true; },
+    (a, c) => { c.liveStatus.frame.afk = true; },
     (a, c) => { c.liveStatus.frame.characterHash += 1; },
     (a, c) => { c.liveStatus.frame.ageMs = 4001; },
     (a, c) => { delete c.liveStatus.frame.questLog; },

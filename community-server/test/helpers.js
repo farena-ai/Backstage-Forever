@@ -17,7 +17,7 @@ function tempDb() {
 
 // Turns a database file made by this server back into what the 1.0.0 server left behind: schema 3,
 // none of the Backstage Live tables. The file must not be open.
-const LIVE_TABLES = ["guild_rally_arrivals", "guild_rallies", "guild_expedition_ready", "guild_expedition_recaps", "guild_signups", "guild_events", "guild_summaries", "guild_members", "guilds", "discord_codes", "lfg", "live_daily"];
+const LIVE_TABLES = ["guild_rally_prep", "guild_rally_arrivals", "guild_rallies", "guild_expedition_ready", "guild_expedition_recaps", "guild_signups", "guild_events", "guild_summaries", "guild_members", "guilds", "discord_codes", "lfg", "live_daily"];
 function asSchema3(file) {
   const { DatabaseSync } = require("node:sqlite");
   const raw = new DatabaseSync(file);

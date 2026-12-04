@@ -357,6 +357,8 @@ Schema 5 adds the `guild_expedition_ready` and `guild_expedition_recaps` tables 
 
 Schema 6 adds guild rallies and voluntary arrival records. Keep its additive tables and triggers during rollback to schema 5. The triggers retire a rally or arrival when the older server accepts an event or sign-up write, including a same-version replacement. A return to schema 6 then preserves current consent.
 
+Schema 7 adds voluntary guild supplies task assignments. Keep the additive `guild_rally_prep` table and its trigger when rolling back to schema 6. Rally removal, sign-up writes, and membership removal retire assignments even under schema 6. Confirm `guildPrep: true` in `/v1/health` after deployment. Desktop apps hide controls until the updated service returns `prep` on the linked expedition response.
+
 ### 9.2 The web server
 
 `deploy/htaccess-snippet.conf` now forwards three things to the service, HTTPS only: `/v1/`,

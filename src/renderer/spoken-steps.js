@@ -32,7 +32,8 @@ window.SpokenSteps = (() => {
     busy = true;
     try {
       const r = await api.nextStep(), step = r?.step || null;
-      const key = stepKey(step);
+      if (r?.quiet) return;
+      const key = step ? `${r.profileId ?? ""}|${stepKey(step)}` : null;
       if (step?.spoken && (force || (key !== lastKey && Date.now() - lastAt >= GAP))) {
         lastKey = key; lastAt = Date.now();
         await say(step.spoken, r.profileId ?? null);

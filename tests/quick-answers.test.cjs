@@ -2,6 +2,19 @@
 const test = require("node:test"), assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path");
 const { quickAnswer, questQuery } = require("../src/core/quick-answers.cjs");
+
+test("Companion explains the same fresh return recap and declines to reconstruct unknown activity", () => {
+  const advice = { status: "ok", character: { name: "Aeralyn", level: 16, live: true }, log: { live: true },
+    automaticPlan: { catchUp: { turnedIn: [{ title: "The Missing Scout", source: "saved" }], readyCount: 2, nextChanged: true } },
+    nextAction: { title: "Head to the camp", detail: "Verified route" } };
+  const result = quickAnswer("What changed while I was away?", { advise: () => advice });
+  assert.equal(result.topic, "catch-up");
+  assert.match(result.text, /Missing Scout.*Last saved/s);
+  assert.match(result.text, /2 quests newly ready/);
+  assert.match(result.text, /Head to the camp/);
+  advice.automaticPlan.catchUp = null;
+  assert.match(quickAnswer("What changed while I was away?", { advise: () => advice }).text, /No verified return recap/);
+});
 const { createCompanionTools } = require("../src/core/companion-tools.cjs");
 const { KnowledgeIndex } = require("../src/core/knowledge.cjs");
 const { LevelingAdvisor } = require("../src/core/leveling.cjs");

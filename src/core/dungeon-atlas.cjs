@@ -10,9 +10,16 @@ const { tipFor } = require("./boss-tips.cjs");
 const { normalizeEncounterHistory } = require("./journal-data.cjs");
 const { loadRoster } = require("./encounter-roster.cjs");
 const OFFICIAL_FOREVER_DUNGEONS_URL = "https://news.blizzard.com/en-us/article/24301455/explore-the-new-dungeons-of-world-of-warcraft-forever";
+const OFFICIAL_FOREVER_RAIDS_URL = "https://news.blizzard.com/en-us/article/24320506/world-of-warcraft-forever-raids-go-live-december-9";
 // Blizzard's article identifies these by name, with no map or encounter IDs for joining saved observations.
 const OFFICIAL_FOREVER_BRIEFINGS = Object.freeze({
   reviewedOn: "2026-12-01",
+  raidLaunch: "December 9, 2026 at 23:00 UTC",
+  raids: Object.freeze([
+    ["The Barrow Deeps", 10, "Mount Hyjal, Winterspring, or Blackmaw Hold", "Blizzard lists multiple entrances and eight bosses."],
+    ["Hyjal Summit", 20, "Mount Hyjal near Nordrassil", "Blizzard describes 13 bosses and several paths through the raid."],
+    ["Onyxia’s Lair", 40, "Dustwallow Marsh", "Keep the Drakefire Amulet in your bags. Blizzard recommends preparing fire resistance."],
+  ].map(([name, size, location, brief]) => Object.freeze({ name, size, location, brief }))),
   dungeons: Object.freeze([
     ["Hall of Thanes", 13, 18, "Eastern Kingdoms", "Below Ironforge, Dun Morogh", "Intruders have entered the dwarven royal tombs. Horde groups must cross Alliance territory."],
     ["Ruins of Lordaeron", 15, 20, "Eastern Kingdoms", "Above the Undercity, Tirisfal Glades", "Help the Forsaken secure the ruins against the Scourge. Alliance groups must cross Horde territory."],
@@ -203,4 +210,4 @@ function buildAtlas({ profile = null, encounters = null, knowledgePack = null } 
     caution: "Baseline levels, entrances and bosses come from the original game era; World of Warcraft: Forever may differ. Observed Forever encounters are marked.",
   };
 }
-module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE, OFFICIAL_FOREVER_DUNGEONS_URL, OFFICIAL_FOREVER_BRIEFINGS };
+module.exports = { buildAtlas, loadEncounters, loadPinnedEncounters, sameBoss, difficulty, dungeonQuests, norm, BASELINE, OFFICIAL_FOREVER_DUNGEONS_URL, OFFICIAL_FOREVER_RAIDS_URL, OFFICIAL_FOREVER_BRIEFINGS };

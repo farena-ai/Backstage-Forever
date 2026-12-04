@@ -53,6 +53,25 @@ test("an unfinished route and a pin resume for the same character using only cur
   assert.equal(resumed.next.where.x, .75);
 });
 
+test("a reusable route keeps the accepted order through restart and qualifies the current character again", t => {
+  const { outlineChoices } = require("../src/core/expedition-outline.cjs");
+  const { file, open } = fixture(t);
+  const initial = journal({ active: [quest(1), quest(2), quest(3)] });
+  const session = startExpedition(initial, { minutes: 30 }, started);
+  session.outline = [3, 2, 1];
+  const replan = (value, advice) => updateExpedition(value, advice,
+    outlineChoices(value.outline, advice, recommendSteps(advice)).stops, { now: started + 500 });
+  assert.deepEqual(replan(session, initial).stops.map(x => x.questId), [3, 2, 1]);
+  open().set("alpha", { owner, session });
+  assert.match(fs.readFileSync(file, "utf8"), /"outline":\[3,2,1\]/);
+  const restored = open().get("alpha").session;
+  assert.deepEqual(restored.outline, [3, 2, 1]);
+  const changed = journal({ active: [quest(1), quest(2, { ...point, x: .75 })], completed: [3] });
+  const resumed = replan(restored, changed);
+  assert.deepEqual(resumed.stops.map(x => x.questId), [2, 1]);
+  assert.equal(resumed.next.where.x, .75);
+});
+
 test("immediate live resume keeps an unpinned stop on the same map and replans after zoning", t => {
   const { open } = fixture(t);
   const first = open(), initial = journal();

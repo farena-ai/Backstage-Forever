@@ -14,6 +14,7 @@ const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where
 const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on)|where did (?:we|i) leave off|why this next step)(?: in wow forever)?$/.test(norm(question));
 const isDetourQuestion = (question) => /^(?:is it worth (?:a|the) detour|any detours|should i detour|show (?:a|the|my) detour)(?: in wow forever)?$/.test(norm(question));
 const isRecoveryQuestion = question => /^(?:get me unstuck|i (?:am|m) stuck|im stuck|help me get unstuck)(?: in wow forever)?$/.test(norm(question));
+const isCatchUpQuestion = question => /^(?:what changed (?:while i was away|since i last played)|catch me up(?: on my character)?)(?: in wow forever)?$/.test(norm(question));
 const isShortFinishQuestion = question => /^(?:(?:help me do |give me )?one (?:quick|worthwhile) thing(?: before i log off)?|what can i (?:do|finish) before i log off|i (?:only )?have (?:5|five|10|ten) minutes(?: what (?:can|should) i do)?)(?: in wow forever)?$/.test(norm(question));
 const isTargetQuestion = (question) => /^(?:what am i looking at|(?:who|what) is my (?:current )?target|what am i targeting)(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
@@ -179,13 +180,21 @@ function nextAnswer(advice) {
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
     const expedition = advice.expedition;
-    const progress = expedition?.progress;
+    const automatic = advice.automaticPlan;
+    const progress = (expedition || automatic)?.progress;
     if (progress) out.push(`Turn-in confirmed · ${progress.title} (${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}).`);
     if (expedition?.status === "parked") out.push("Your full expedition is parked. Open Now to resume it.");
+    if (automatic?.status === "saved") out.push("Your automatic route will advance when live progress is available again.");
+    if (automatic?.status === "held") out.push("Automatic planning is paused. Open Now to resume it.");
     const opportunity = advice.opportunity;
     if (opportunity && opportunity.step.key !== step?.key) {
       out.push(`Nearby opportunity · ${opportunity.title}. ${opportunity.reason}`);
     }
+    if (advice.recovery && automatic?.status !== "held") out.push(`**${advice.recovery.title}.** ${advice.recovery.detail}`);
+    const trip = advice.automaticOptions?.trip;
+    if (!opportunity && trip) out.push(`**Make this trip count twice.** ${trip.title}. ${trip.detail}`);
+    const prep = advice.automaticOptions?.preparation;
+    if (!opportunity && !trip && prep) out.push(`**Prepare for ${prep.name}.** ${prep.title}. ${prep.detail} (${prep.evidence})`);
     if (!step) return { text: [...out, "No next action is available from your current journal.", `${freshness}.`].join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
     const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
     const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
@@ -217,10 +226,24 @@ function nearbyHandIn(advice, excludedKey) {
     .sort((a, b) => a.distance - b.distance)[0]?.step;
 }
 
+function catchUpAnswer(advice) {
+  const recap = advice?.automaticPlan?.catchUp;
+  const changes = recap ? recap.turnedIn.map(quest => `Turn-in confirmed · ${quest.title} (${quest.source === "live" ? "Live" : "Last saved"}).`) : [];
+  if (recap?.readyCount) changes.push(`${recap.readyCount} ${recap.readyCount === 1 ? "quest" : "quests"} newly ready to turn in.`);
+  if (!changes.length) changes.push("No verified return recap is available for this character.");
+  const step = advice?.nextAction;
+  if (step) changes.push(`**Current next step** · ${step.title}. ${step.detail}`);
+  return { text: changes.join("\n\n"), kind: "quick", topic: "catch-up", usedLive: Boolean(advice?.log?.live) };
+}
+
 function recoveryAnswer(advice, shortFinish = false) {
-  if (advice?.status !== "ok") return null;
+  if (advice?.status !== "ok" && (shortFinish || !advice?.recovery)) return null;
+  const issue = !shortFinish && advice.recovery;
+  if (issue) return { text: `**${issue.title}.** ${issue.detail}${issue.action?.id === "game" ? " Open Settings → Game connection to continue." : ""}`,
+    kind: "quick", topic: "recovery", usedLive: Boolean(advice.character?.live || advice.log?.live) };
   const step = advice.nextAction;
-  const fallback = nearbyHandIn(advice, shortFinish ? null : step?.key);
+  const fallback = shortFinish && advice.automaticOptions
+    ? advice.automaticOptions.shortFinish?.step : nearbyHandIn(advice, shortFinish ? null : step?.key);
   const out = [];
   if (step && !shortFinish) {
     out.push(`**Your current step · ${step.title}**`);
@@ -321,6 +344,7 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   if (!q) return null;
   try {
     if (advise && isRecoveryQuestion(question)) return recoveryAnswer(advise());
+    if (advise && isCatchUpQuestion(question)) return catchUpAnswer(advise());
     if (advise && isShortFinishQuestion(question)) return recoveryAnswer(advise(), true);
     // Talents first: resolved by talent-context.cjs from the game client's own talent trees.
     if (talent) { const a = talentQuickAnswer(talent); if (a) return a; }
@@ -342,4 +366,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isRecoveryQuestion, isShortFinishQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isRecoveryQuestion, isCatchUpQuestion, isShortFinishQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

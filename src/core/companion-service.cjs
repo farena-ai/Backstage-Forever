@@ -6,7 +6,7 @@ const {ConversationSession}=require('./companion-conversation.cjs');
 const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
 const {createCompanionTools}=require('./companion-tools.cjs');
-const {quickAnswer,isNextQuestion,isDetourQuestion,isRecoveryQuestion,isShortFinishQuestion,isTargetQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
+const {quickAnswer,isNextQuestion,isDetourQuestion,isRecoveryQuestion,isCatchUpQuestion,isShortFinishQuestion,isTargetQuestion,isQuestProgressQuestion,questAnswer,questStartAnswer}=require('./quick-answers.cjs');
 const {isBoardingQuestion}=require('./travel.cjs');
 const {loreAnswer,fieldNoteAnswer}=require('./forever-lore.cjs');
 const {workshopQuestion,workshopAnswer}=require('./companion-workshop.cjs');
@@ -177,11 +177,13 @@ class CompanionService {
       });
       const lookingForDetour=isDetourQuestion(input.prompt);
       const lookingForRecovery=isRecoveryQuestion(input.prompt);
+      const lookingForCatchUp=isCatchUpQuestion(input.prompt);
       const lookingForFinish=isShortFinishQuestion(input.prompt);
       if(lookingForDetour&&!advise) return finishPrivateQuick("Turn on Use my active character to compare a detour with your current plan.",'detour',prepared.meta);
       if(lookingForRecovery&&!advise) return finishPrivateQuick("Turn on Use my active character so Companion can check your quest log and suggest your next action.",'recovery',prepared.meta);
+      if(lookingForCatchUp&&!advise) return finishPrivateQuick("Turn on Use my active character to check for a verified return recap.",'catch-up',prepared.meta);
       if(lookingForFinish&&!advise) return finishPrivateQuick("Turn on Use my active character so Companion can look for one useful nearby stop.",'short-finish',prepared.meta);
-      if(advise&&(lookingForDetour||lookingForRecovery||lookingForFinish||isNextQuestion(input.prompt))){
+      if(advise&&(lookingForDetour||lookingForRecovery||lookingForCatchUp||lookingForFinish||isNextQuestion(input.prompt))){
         const next=quickAnswer(input.prompt,{advise});
         if(next)return finishNext(next);
       }

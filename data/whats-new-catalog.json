@@ -9218,6 +9218,114 @@
           "text": "Receive verified quest-reference refreshes between app releases. BF checks that a published pack is signed and compatible with your saved Forever patch, and keeps the last usable reference if a refresh fails."
         }
       ]
+    },
+    {
+      "version": "1.32.0",
+      "channel": "stable",
+      "source": "docs/releases/1.32.0.md",
+      "title": "Backstage Forever 1.32.0 — Automatic Now",
+      "changes": [
+        {
+          "id": "expedition-outline",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Take a route to another character. Copy a timed expedition’s outline, then review it on the other character. BF checks which quests are actionable and rebuilds their stops from that character’s evidence."
+        },
+        {
+          "id": "guild-supply-claims",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Share the work before a guild run. Signed-up members can claim an event’s supply task, report completion, or release it in Guild. Other members see who took the task and its status."
+        },
+        {
+          "id": "guild-rally-route",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Follow the guild’s meeting point. Choose a shared map point in Guild to see it in your plan. If an officer moves it, review the latest point before BF uses the new destination."
+        },
+        {
+          "id": "official-december-raids",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Prepare for Forever’s December raids. The Atlas and Companion include Blizzard’s announced opening, group sizes, entrance areas, and Onyxia’s access requirement."
+        },
+        {
+          "id": "automatic-now-live-start",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Pick up a plan as soon as you start playing. Now, World Map, and Companion share the same live next step. Each character keeps a separate plan. Pin a quest, pause the automatic route, or start a timed expedition whenever you want."
+        },
+        {
+          "id": "automatic-now-quest-recovery",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See what’s holding up the plan. BF distinguishes a missing live quest log, a game window it can’t see, and a quest without a confirmed destination. Game setup can find a moved installation when you ask it to try again."
+        },
+        {
+          "id": "automatic-now-extra-stop",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Fit another useful stop into the same trip. See a nearby quest hand-in, trainer, or recipe supply lead on the map. Open the short-session option for one verified hand-in, or check the next preparation task for an upcoming dungeon."
+        },
+        {
+          "id": "automatic-now-return-recap",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See what changed while you were away. BF checks the returning character’s fresh data for confirmed turn-ins and newly ready quests. When the next documented quest is already in the live log and mapped in your current zone, BF can continue the chain."
+        },
+        {
+          "id": "automatic-now-guild-commitment",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Keep time free for an upcoming guild event. A recently confirmed sign-up takes priority over an optional errand when the event is about to start. Open Guild to check the meeting point."
+        },
+        {
+          "id": "automatic-now-quiet-voice",
+          "kind": "improved",
+          "platforms": [
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Let spoken steps wait for a better moment. Optional local speech waits until you’re out of combat and reads only the step that’s still current."
+        }
+      ]
     }
   ],
   "excluded": [

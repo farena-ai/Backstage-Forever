@@ -114,7 +114,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     // First-run checklist and this session's card.
     assert.match(await page.locator(".now-setup h2").innerText(), /Get set up/);
     // One click sets up what the app can do itself (stubbed here: never touch a real game folder in tests).
-    await app.evaluate(({ ipcMain }) => { globalThis.setupCalls = 0; ipcMain.removeHandler("backstage:startCompanion"); ipcMain.handle("backstage:startCompanion", () => { globalThis.setupCalls++; return { connected: true, addonCurrent: true }; }); });
+    await app.evaluate(({ ipcMain }) => { globalThis.setupCalls = 0; ipcMain.removeHandler("backstage:startCompanion"); ipcMain.handle("backstage:startCompanion", () => { globalThis.setupCalls++; return { gameStatus: { connected: true, addonCurrent: true, phase: "waiting" } }; }); });
     await page.locator('[data-now-act="setup"]').click();
     await page.locator(".now-oneclick").getByText(/Done\. Log in to WoW/).waitFor({ timeout: 15000 });
     assert.equal(await app.evaluate(() => globalThis.setupCalls), 1);
@@ -432,10 +432,10 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 17, questLog: [{ id: 844, complete: false }, { id: 845, complete: false }, pinnedQuest] });
     await page.waitForFunction(() => companionCueHistory?.active.has(845));
     await page.evaluate(async build => {
-      state = await backstage.changeObjective({
+      state = await mutateStateCall(() => backstage.changeObjective({
         profileId: "Alpha", expectedId: null, sourceId: "synthetic-alpha", build,
         target: { kind: "quest", questId: 5728, title: "Hidden Enemies" },
-      });
+      }));
     }, profile.clientBuild);
     await navigate(page, "now");
     await page.locator(".now-step-priority").getByText(/Hidden Enemies/).waitFor();
@@ -456,7 +456,9 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.equal(accepted.now.nextAction.choice, "accepted-detour");
     assert.equal(accepted.now.nextAction.key, offered.opportunity.step.key);
     assert.deepEqual(accepted.now.nextAction, accepted.map.expedition.next);
-    assert.equal(await page.evaluate(() => state.objectives[0].questId), pinnedQuest.id);
+    assert.ok((await page.evaluate(() => backstage.gameSnapshot())).state.objectives
+      .some(objective => objective.profileId === "Alpha" && objective.questId === pinnedQuest.id),
+    "Accepting a detour preserves the original pinned quest in the journal");
     assert.equal(await cue.isVisible(), false);
 
     await goBack.click();
@@ -475,11 +477,13 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     // The expedition shares exactly one live decision across all three views.
     await frame({ seq: 19, questLog: ready, turnedIn: [] });
     await page.waitForFunction(() => NowView._state().advice?.log?.ready?.some(q => q.id === 844));
-    const detourCard = page.locator("[data-adventure-outlook]");
-    await detourCard.getByText("Worth the detour?", { exact: true }).waitFor();
+    const detourCard = page.locator("[data-adventure-outlook], [data-now-double-duty]");
+    const openDetour = detourCard.getByRole("button", { name: "Preview stops on map" });
+    await openDetour.waitFor();
+    assert.equal(await openDetour.count(), 1, "Now presents a single preview action for the detour");
     const beforePreview = await page.evaluate(() => backstage.levelingAdvice());
     assert.equal(beforePreview.detour.status, "opportunity");
-    await detourCard.getByRole("button", { name: "Preview stops on map" }).click();
+    await openDetour.click();
     await page.locator("[data-world-map]").waitFor();
     const detourPreview = page.locator("[data-wm-detour]");
     try { await detourPreview.getByText("Alternate stops", { exact: true }).waitFor(); }
@@ -498,10 +502,11 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     assert.equal(await mapFocus.getAttribute("aria-pressed"), "true");
     assert.ok(await page.evaluate((before) => WorldMapView._state().visible < before, allPins));
     await mapFocus.click();
-    await detourCard.getByRole("button", { name: "Keep my plan" }).click();
+    await detourCard.getByRole("button", { name: /^(Keep my plan|Not now)$/ }).click();
     await detourPreview.waitFor({ state: "hidden" });
     await navigate(page, "now");
-    assert.equal(await detourCard.getByText("Worth the detour?", { exact: true }).isVisible(), false);
+    await openDetour.waitFor({ state: "hidden" });
+    await page.getByText("Plan a timed expedition", { exact: true }).click();
     await page.getByLabel("Expedition session length").selectOption("15");
     await page.getByRole("button", { name: "Start expedition", exact: true }).click();
     const expeditionCard = page.locator("[data-now-expedition-card]");
@@ -568,7 +573,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await page.locator("#active-character").selectOption("Alpha");
     await navigate(page, "now");
     await expeditionCard.getByRole("button", { name: "End expedition", exact: true }).click();
-    await expeditionCard.getByRole("button", { name: "Start expedition", exact: true }).waitFor();
+    await expeditionCard.getByText("Plan a timed expedition", { exact: true }).waitFor();
     console.log("Live expedition passed shared next stop, matched turn-in replanning, actual Companion answer and alt isolation");
 
     await navigate(page, "characters");
@@ -622,7 +627,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     const saveRoster = async (active, count, observedAt) => fs.writeFile(file, "BackstageForeverExport = " + JSON.stringify(JSON.stringify({
       schema: 1, observedAt, activeId: active.id,
       characters: heroes.slice(0, count).map(({ id, name, mapId, zone, className }) => ({
-        id, name, realm: "Synthetic", className, faction: "Horde", level: 19, updatedAt: observedAt,
+        id, name, realm: "Synthetic", className, faction: "Horde", level: 19, updatedAt: observedAt, clientBuild: profile.clientBuild,
         location: { mapId, zone, subZone: "", x: 0.51, y: 0.30 }, quests: [],
       })),
     })));
@@ -729,6 +734,63 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await pickerShows("Rill");
     await locationShows("Live location · The Barrens");
     console.log("Follow WoW passed live switching, alt pinning, first save, and saved fallback");
+
+    // A connected solo character gets the same untimed route without starting an expedition.
+    const rillFrame = (seq, questLog, turnedIn = []) => frame({
+      seq, characterHash: identityHash(heroes[0].id), questLog, turnedIn,
+    });
+    await rillFrame(19, ready);
+    await navigate(page, "now");
+    const automaticCard = page.locator("[data-now-automatic]");
+    await automaticCard.getByText("Automatic plan · Live", { exact: true }).waitFor();
+    const sharedAutomatic = () => page.evaluate(async () => {
+      const [now, map] = await Promise.all([backstage.levelingAdvice(), backstage.questLoop()]);
+      return { now, map };
+    });
+    const firstAutomatic = await sharedAutomatic();
+    assert.equal(firstAutomatic.now.expedition, undefined);
+    assert.equal(firstAutomatic.now.automaticPlan.endsAt, null);
+    assert.deepEqual(firstAutomatic.now.automaticPlan, firstAutomatic.map.automaticPlan);
+    assert.deepEqual(firstAutomatic.now.automaticOptions, firstAutomatic.map.automaticOptions);
+    const firstQuest = firstAutomatic.now.nextAction.questId;
+    const nextReady = ready.filter(quest => quest.id !== firstQuest);
+    await navigate(page, "assistant");
+    const automaticCompanion = page.locator("[data-companion-expedition]");
+    await automaticCompanion.getByRole("heading", { name: "Automatic plan", exact: true }).waitFor();
+    await automaticCompanion.getByText(firstAutomatic.now.nextAction.title, { exact: true }).waitFor();
+    await navigate(page, "now");
+    await page.locator(".now-step-priority").getByRole("button", { name: "Show on map" }).click();
+    const focusedQuest = id => page.waitForFunction(questId => {
+      const focus = WorldMapView._state().focused;
+      return focus?.automaticRoute && focus.pin.questId === questId;
+    }, id);
+    await focusedQuest(firstQuest);
+    const routeCamera = await page.evaluate(() => WorldMapView._state().view);
+    await rillFrame(20, nextReady, [firstQuest]);
+    await focusedQuest(nextReady[0].id);
+    assert.deepEqual(await page.evaluate(() => WorldMapView._state().view), routeCamera, "Live retargeting preserves the current map camera");
+    await navigate(page, "assistant");
+    await automaticCompanion.getByText("Turn-in confirmed", { exact: true }).waitFor();
+    const advancedAutomatic = await sharedAutomatic();
+    assert.equal(advancedAutomatic.now.nextAction.questId, nextReady[0].id);
+    assert.deepEqual(advancedAutomatic.now.nextAction, advancedAutomatic.map.nextAction);
+    await navigate(page, "now");
+    await automaticCard.getByText("Turn-in confirmed", { exact: true }).waitFor();
+    await automaticCard.getByRole("button", { name: "Pause automatic planning" }).click();
+    await automaticCard.getByText("Automatic planning paused", { exact: true }).waitFor();
+    assert.equal((await sharedAutomatic()).map.automaticPlan.status, "held");
+    await automaticCard.getByRole("button", { name: "Resume automatic planning" }).click();
+    await automaticCard.getByText("Automatic plan · Live", { exact: true }).waitFor();
+    await app.evaluate(() => { liveFixture.bridge.signal = "minimized"; liveFixture.bridge.emit(); });
+    await automaticCard.getByText("Automatic plan · Last saved", { exact: true }).waitFor();
+    const savedAutomatic = await sharedAutomatic();
+    assert.equal(savedAutomatic.map.automaticPlan.status, "saved");
+    assert.deepEqual(savedAutomatic.now.automaticPlan.completed.map(stop => stop.questId), [firstQuest]);
+    assert.deepEqual(savedAutomatic.now.recovery, savedAutomatic.map.recovery);
+    assert.equal(savedAutomatic.now.recovery.kind, "game-minimized");
+    assert.equal(savedAutomatic.now.automaticOptions.shortFinish, null);
+    await page.locator("[data-now-recovery]").getByText("WoW is minimized", { exact: true }).waitFor();
+    console.log("Automatic Now passed untimed live start, shared progress, pause/resume and saved fallback");
     console.log("Now smoke passed, including shared advice, quest loop progression and character switching");
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { clearTimeout(watchdog); await app?.close().catch(() => {}); await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }

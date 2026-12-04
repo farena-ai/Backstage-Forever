@@ -143,7 +143,7 @@ test("the live schema (3) with data: old rows are untouched by the schema 4 upgr
     const store = new Store(db.file);
     // Schema 4 only adds the Backstage Live tables; no table or row of schema 3 changes. (Going back to the
     // 1.0.0 server afterwards needs the version number set back: OPERATIONS.md, "Rolling back".)
-    assert.equal(SCHEMA_VERSION, 6);
+    assert.equal(SCHEMA_VERSION, 7);
     assert.equal(store.db.prepare("PRAGMA user_version").get().user_version, SCHEMA_VERSION);
     assert.deepEqual(store.db.prepare("SELECT * FROM obs ORDER BY kind, key, install").all(), before);
     assert.deepEqual(buildPackData(store, 3, 2).npcs.rows, [[197, 1429, 0.485, 0.42, 3, "2026-10-25", "2026-11-14"]]);

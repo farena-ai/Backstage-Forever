@@ -1,5 +1,25 @@
 # Backstage Forever adventure roadmap
 
+## Connected automation candidate
+
+The desktop starts an untimed plan when it sees the selected character's matching live location and quest log. The shared decision advances across Now, World Map, and Companion. Each character can pause it, pin their own priority, or start a timed expedition. The local checkpoint keeps progress while the link is unavailable. After reconnecting, BF checks for new live progress and confirmed turn-ins from a newer save. Candidate validation uses isolated Windows fixtures.
+
+| Player workflow | Candidate behavior |
+| --- | --- |
+| Get unstuck | A connection, quest log or quest-location problem has one specific explanation and, when useful, one action. A missing marker never produces a guessed point. Explicit setup can rediscover a moved Forever folder. |
+| Put another goal on the same trip | A verified nearby turn-in, a documented training lead, or a recipe supply lead can accompany the current stop. Preview numbered stops on the map or dismiss the suggestion. |
+| Finish something in a short session | A nearby confirmed hand-in can be mapped from the automatic plan without starting a timer. Walking time stays unknown when no applicable evidence supports it. |
+| Continue a quest chain | A new confirmed live hand-in can advance to its documented successor when that quest is already in the matching live log and the stop is in the current zone. Pins stay first. |
+| Return to a character | A short local recap explains newly ready quests, confirmed turn-ins and a meaningful next-stop change. It is dismissible and scoped to the character. |
+| Prepare for a run | A plan scheduled for today or tomorrow surfaces its first evidenced preparation action alongside the route. Another character’s plan stays out of the cue. |
+| Make time for the guild | A recent server-confirmed sign-up can put an imminent event ahead of an optional errand. Open Guild to review the latest meeting point. The character’s pinned quest stays in place. |
+| Follow a guild rally | The character can explicitly follow a shared map point for the current app session. BF checks the followed event while signed in and asks before using a changed point. |
+| Share preparation | Linked guild members with a confirmed role can claim, complete, or release a rally's supply task. The community service shares the assignee and task status. |
+| Reuse a route | Copy an ordered outline from a timed expedition. The receiving character reviews current quest eligibility and supported stops before starting. |
+| Hear fewer interruptions | Opt-in spoken guidance waits through combat, death or AFK and reads a current step once play resumes. |
+
+Blizzard's December raid announcement adds verified entrance descriptions and access guidance to the Atlas and Companion. Exact entrance coordinates, floor-level markers, live stock, and walking durations still require stronger evidence. The group workflows are covered by simulated clients in Windows and HTTP tests.
+
 ## One plan that follows play
 
 BF already shares a quest next step across Now, World Map, and Companion. The desktop currently calculates the expedition before attaching its detour, campaign supplies, and optional party context. Extend the existing expedition and next-action path so an agreed deadline, a verified blocker, or an accepted group goal can affect the choice itself. Keep the existing tools as places to examine facts and act on them. [Desktop planning entry point](../src/main.cjs)

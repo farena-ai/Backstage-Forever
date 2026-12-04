@@ -232,10 +232,28 @@ window.LiveGuild = (() => {
       : result?.status === "open"
       ? `<p>Your name and role are shown to linked guild members when you share readiness.</p>
         ${result.mine ? `<button type="button" class="lg-answer-btn" data-lg="expedition-ready" ${attrs}${current.busy ? " disabled" : ""}>${result.mine.ready ? "Clear my ready status" : "Share that I’m ready"}</button>` : "<p>Sign up for a role to share readiness.</p>"}
-        ${result.ready.length ? `<ul>${result.ready.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : "<p>Nobody has shared readiness yet.</p>"}${Object.hasOwn(result, "rally") ? rallyCard(result, attrs, current.busy) : ""}`
+        ${result.ready.length ? `<ul>${result.ready.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : "<p>Nobody has shared readiness yet.</p>"}${Object.hasOwn(result, "rally") ? rallyCard(result, attrs, current.busy) : ""}${prepCard(result, attrs, current.busy)}`
       : result?.recap ? `<p>${totals(result.recap)}</p>`
         : result ? `<p>${result.status === "cancelled" ? "This event was called off." : "No shared recap for this run yet."}</p>` : "";
     return `<div class="lg-expedition" data-lg-expedition="${esc(event)}">${refresh}${current ? ` <button type="button" class="lg-answer-btn" data-lg="expedition-close" ${attrs}>Close</button><div aria-live="polite">${current.busy ? "<p>Checking the guild service…</p>" : ""}${current.error ? `<p>${esc(current.error)}</p>` : ""}${readout}</div>` : ""}</div>`;
+  }
+  function prepIntent(result, prepAction) {
+    const task = result?.prep, mine = result?.mine;
+    if (result?.status !== "open" || !task || !mine || !result.rallyRevision) return null;
+    const allowed = prepAction === "claim" ? task.state === "open" && task.revision === null
+      : task.mine && (prepAction === "release" || (prepAction === "complete" && task.state === "claimed"));
+    if (!allowed) return null;
+    return { revision: result.revision, rallyRevision: result.rallyRevision, signupVersion: mine.version, signupRole: mine.role,
+      prepRevision: task.revision, prepAction };
+  }
+  function prepCard(result, attrs, pending) {
+    const task = result.prep;
+    if (!task || !result.rally?.supplies) return "";
+    const buttons = [["claim", "Claim supplies task"], ["complete", "Share completion"], ["release", "Release task"]]
+      .filter(([action]) => prepIntent(result, action))
+      .map(([action, label]) => `<button type="button" class="lg-answer-btn" data-lg="expedition-prep" data-prep="${action}" data-prep-event-revision="${esc(result.revision)}" data-prep-rally-revision="${esc(result.rallyRevision)}" data-prep-revision="${esc(task.revision ?? "")}" ${attrs}${pending ? " disabled" : ""}>${label}</button>`).join(" ");
+    const status = task.state === "open" ? "Available to a signed-up guild member" : `${task.state === "complete" ? "Completed by" : "Claimed by"} ${esc(task.by)}`;
+    return `<section class="lg-rally"><h5>Prepare supplies together</h5><p>${esc(result.rally.supplies)} · ${status}</p>${buttons ? `<p>Claiming or completing shares your character name and task status with linked guild members.</p>${buttons}` : ""}</section>`;
   }
   function campSupplies() {
     const poi = host.profile?.(guildProfileShown())?.readiness?.workshop?.recipes;
@@ -285,13 +303,19 @@ window.LiveGuild = (() => {
       : rally?.place;
     const disabled = pending ? " disabled" : "";
     const map = target ? `<button type="button" data-lg="expedition-rally-map" ${attrs}${disabled}>Show meeting point on map</button>` : "";
+    const route = result.routePlan;
+    const follow = target && result.mine && !result.arrived && route !== "accepted"
+      ? `<button type="button" data-lg="expedition-rally-follow" ${attrs}${disabled}>${route ? "Follow the latest meeting point" : "Follow this meeting point"}</button>` : "";
+    const clearRoute = route ? `<button type="button" class="subtle" data-lg="expedition-rally-stop" ${attrs}${disabled}>Stop following</button>` : "";
     const draftMap = manage ? `<button type="button" class="subtle" data-lg="expedition-rally-position" ${attrs}${disabled}>Use my live position</button>` : "";
     const share = `<button type="button" data-lg="expedition-rally" ${attrs}${disabled}>${rally ? "Update meeting point" : "Share meeting point"}</button>`;
     const clear = rally ? ` <button type="button" data-lg="expedition-clear-rally" ${attrs}${disabled}>Remove meeting point</button>` : "";
     return `<section class="lg-rally" data-lg-rally>
       <h4>Rally point & camp</h4>
       ${rally ? `<p><strong>${esc(meeting)}</strong>${rally.supplies ? ` · ${esc(rally.supplies)}` : ""}</p>` : "<p>No meeting point shared yet.</p>"}
-      ${!target && rally ? "<p>Shared directions · ask your group for the exact point.</p>" : ""}${map}
+      ${!target && rally ? "<p>Shared directions · ask your group for the exact point.</p>" : ""}${map}${follow}${clearRoute}
+      ${route === "accepted" ? "<p>Following privately for this session. Your pinned quest stays in place.</p>"
+        : route === "changed" || route === "waiting" ? "<p>Review the shared meeting point before following it again.</p>" : ""}
       ${rally && result.mine ? `<button type="button" data-lg="expedition-arrive" ${attrs}${disabled}>${result.arrived ? "Clear my arrival" : "Share that I’ve arrived"}</button>` : ""}
       ${rally && result.arrivals?.length ? `<ul>${result.arrivals.map(row => `<li>${keep(row.name)} · ${ROLE[row.role]}</li>`).join("")}</ul>` : ""}
       ${manage ? `<div class="lg-rally-edit"><label>Meeting point<input type="text" maxlength="80" data-lg-input="rally:place" value="${esc(draft("rally:place", rally?.place || ""))}" placeholder="Zone and landmark"></label>
@@ -327,7 +351,8 @@ window.LiveGuild = (() => {
       paint();
       if (focus?.lg?.startsWith("expedition-") && document.activeElement === document.body) {
         [...document.querySelectorAll("[data-lg-expedition] button")].find(button =>
-          button.dataset.lg === focus.lg && button.dataset.event === focus.event && button.dataset.guild === focus.guild)?.focus({ preventScroll: true });
+          button.dataset.lg === focus.lg && button.dataset.event === focus.event && button.dataset.guild === focus.guild &&
+          button.dataset.prep === focus.prep)?.focus({ preventScroll: true });
       }
     }
   }
@@ -633,8 +658,8 @@ window.LiveGuild = (() => {
     const b = t.closest("[data-lg]");
     if (!b || b.disabled) return;
     const a = b.dataset.lg, guild = b.dataset.guild, id = host.profileId?.() ?? null, pid = S.loadedFor ?? id;
-    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share", "expedition-arrive", "expedition-rally",
-      "expedition-clear-rally", "expedition-rally-position", "expedition-rally-map"].includes(a)) {
+    if (["expedition-read", "expedition-ready", "expedition-close", "expedition-share", "expedition-arrive", "expedition-rally", "expedition-prep",
+      "expedition-clear-rally", "expedition-rally-position", "expedition-rally-map", "expedition-rally-follow", "expedition-rally-stop"].includes(a)) {
       const profile = guildProfileShown();
       if (host.page() !== "guild" || !profile || S.loadedFor !== profile || myGuild(S.data)?.memberId !== guild) return;
       const event = b.dataset.event || null, past = b.dataset.past === "true", previous = S.expedition;
@@ -646,6 +671,26 @@ window.LiveGuild = (() => {
       }
       const mine = previous?.value?.mine;
       const current = previous?.guild === guild && previous.event === event && !previous.busy ? previous.value : null;
+      if (a === "expedition-rally-follow" || a === "expedition-rally-stop") {
+        const follow = a === "expedition-rally-follow";
+        if (!current || !ownsExpedition(previous) || previous.request || id !== profile ||
+            (follow ? !mine || current.arrived || !rallyTarget(current) : !current.routePlan)) return;
+        previous.busy = true;
+        try {
+          const result = await api.liveExpedition({ profileId: profile, guildId: guild, eventId: event,
+            routeAction: follow ? { kind: "follow", revision: current.rallyRevision, eventRevision: current.revision } : { kind: "clear" } });
+          if (!ownsExpedition(previous) || host.profileId?.() !== id) return;
+          previous.value = follow ? result : { ...current, routePlan: null };
+          previous.rallyMessage = !follow ? "Stopped following this meeting point."
+            : result.routePlanChanged ? "The meeting point changed. Review the latest location." : "Following this meeting point for this session.";
+        } catch (error) {
+          if (ownsExpedition(previous)) previous.rallyMessage = error?.message || "The meeting point could not be updated.";
+        } finally {
+          previous.busy = false;
+          if (ownsExpedition(previous) && host.profileId?.() === id) paint();
+        }
+        return;
+      }
       if (a === "expedition-rally-position") {
         if (!current || !ownsExpedition(previous) || !myGuild(S.data)?.canManage) return;
         const place = rallyFromLive(window.LiveLink?.status(), id, profile);
@@ -678,6 +723,11 @@ window.LiveGuild = (() => {
         return;
       }
       let intent;
+      if (a === "expedition-prep") {
+        intent = prepIntent(current, b.dataset.prep);
+        if (!intent || !ownsExpedition(previous) || b.dataset.prepEventRevision !== intent.revision ||
+            b.dataset.prepRallyRevision !== intent.rallyRevision || b.dataset.prepRevision !== (intent.prepRevision ?? "")) return;
+      }
       if (a === "expedition-ready" || a === "expedition-arrive") {
         if (!current || !mine || (a === "expedition-arrive" && !current.rallyRevision)) return;
         const signup = { revision: current.revision, signupVersion: mine.version, signupRole: mine.role };

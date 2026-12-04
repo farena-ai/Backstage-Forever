@@ -4,11 +4,13 @@ const fs = require("node:fs");
 const { isDeepStrictEqual } = require("node:util");
 const { atomic } = require("./store.cjs");
 const { DURATIONS } = require("./live-expedition.cjs");
+const { validOutlineIds } = require("./expedition-outline.cjs");
 
 const MAX_SESSIONS = 20;
 const MAX_HISTORY = 40;
 // Allow the fully supported saved quest history plus one complete set of live turn-in pages.
 const MAX_QUEST_IDS = 20_090;
+const MAX_READY_QUESTS = 90;
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_TIMESTAMP = 253402300799999;
 const safeText = (text, length) => typeof text === "string" && text.length > 0 && text.length <= length && !/[\x00-\x1f\x7f]/.test(text);
@@ -58,12 +60,27 @@ function cleanProgress(progress, completed, turnIns) {
   return completed.some(stop => stop.questId === id && stop.title === title) ? { questId: id, title, source } : null;
 }
 
-function cleanRecord(raw, now) {
+function cleanReady(ids) {
+  return Array.isArray(ids) ? [...new Set(ids.slice(0, MAX_READY_QUESTS).filter(positiveId))].sort((a, b) => a - b) : null;
+}
+
+function cleanCatchUp(raw, completed, turnIns) {
+  if (!raw || !stamp(raw.at) || !["returned", "reopened", "switched"].includes(raw.reason)) return null;
+  const turnedIn = [...new Map((Array.isArray(raw.turnedIn) ? raw.turnedIn.slice(0, 3) : [])
+    .map(progress => cleanProgress(progress, completed, turnIns)).filter(Boolean).map(progress => [progress.questId, progress])).values()];
+  const readyCount = Number.isSafeInteger(raw.readyCount) && raw.readyCount >= 0 && raw.readyCount <= MAX_READY_QUESTS ? raw.readyCount : 0;
+  const nextChanged = raw.nextChanged === true && Boolean(readyCount || turnedIn.length);
+  return readyCount || turnedIn.length ? { at: raw.at, reason: raw.reason, turnedIn, readyCount, nextChanged } : null;
+}
+
+function cleanRecord(raw, now, automatic) {
   const s = raw?.session;
   const fullEndsAt = stamp(s?.fullEndsAt) && s.fullEndsAt > s.endsAt ? s.fullEndsAt : null;
   const deadline = fullEndsAt ?? s?.endsAt;
-  if (!validOwner(raw?.owner) || !DURATIONS.includes(s?.minutes) || typeof s.repairs !== "boolean" ||
-      !stamp(s.endsAt) || deadline <= now || deadline > now + s.minutes * 60_000 || !stamp(s.seenSave)) return null;
+  if (!validOwner(raw?.owner) || !stamp(s?.seenSave)) return null;
+  if (automatic ? s.automatic !== true || s.minutes !== null || s.endsAt !== null || s.repairs !== false
+    : !DURATIONS.includes(s.minutes) || typeof s.repairs !== "boolean" ||
+      !stamp(s.endsAt) || deadline <= now || deadline > now + s.minutes * 60_000) return null;
   const alreadyCompleted = cleanIds(s.alreadyCompleted), baseline = new Set(alreadyCompleted);
   const confirmedTurnIns = cleanIds(s.confirmedTurnIns).filter(id => !baseline.has(id));
   const completed = cleanStops(s.completed);
@@ -77,6 +94,9 @@ function cleanRecord(raw, now) {
   return { owner: raw.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey, progress, lastLiveMapId: cleanMapId(s.lastLiveMapId),
     ...(fullEndsAt && { fullEndsAt, fullNextKey }),
+    ...(!automatic && validOutlineIds(s.outline) && { outline: [...s.outline] }),
+    ...(automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
+      catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(detourQuest && { detourQuest, detourReturnKey, ...(s.opportunityOnly === true && { opportunityOnly: true }) }) } };
 }
 
@@ -99,6 +119,9 @@ function snapshot(entry, old) {
   return { owner: entry.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey: s.nextKey,
     ...(s.fullEndsAt && { fullEndsAt: s.fullEndsAt, fullNextKey: s.fullNextKey ?? null }),
+    ...(!s.automatic && validOutlineIds(s.outline) && { outline: [...s.outline] }),
+    ...(s.automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
+      catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(s.detourQuest && { detourQuest: s.detourQuest, detourReturnKey: s.detourReturnKey ?? null,
       ...(s.opportunityOnly === true && { opportunityOnly: true }) }),
     progress: cleanProgress(s.progress, completed, confirmedTurnIns),
@@ -112,18 +135,19 @@ class ExpeditionStore {
   #records = new Map();
   #dirty = false;
 
-  constructor({ file, now = Date.now, write = atomic }) {
-    Object.assign(this, { file, now, write });
+  constructor({ file, now = Date.now, write = atomic, automatic = false }) {
+    Object.assign(this, { file, now, write, automatic });
+    this.capacity = automatic ? 100 : MAX_SESSIONS;
     try {
       const meta = fs.statSync(file);
       this.#dirty = true;
-      if (!meta.isFile() || meta.size > MAX_BYTES) return;
+      if (!meta.isFile() || meta.size > (automatic ? 64 * 1024 * 1024 : MAX_BYTES)) return;
       const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
       if (parsed?.version !== 1 || !Array.isArray(parsed.entries)) return;
       const timestamp = now();
-      for (const pair of parsed.entries.slice(-MAX_SESSIONS)) {
+      for (const pair of parsed.entries.slice(-this.capacity)) {
         if (!Array.isArray(pair) || pair.length !== 2 || !safeText(pair[0], 100) || this.#records.has(pair[0])) continue;
-        const record = cleanRecord(pair[1], timestamp);
+        const record = cleanRecord(pair[1], timestamp, automatic);
         if (!record) continue;
         this.#records.set(pair[0], record);
         this.#entries.set(pair[0], hydrate(record));
@@ -142,7 +166,8 @@ class ExpeditionStore {
   #retireInvalid(owners) {
     const now = this.now(), records = new Map(this.#records);
     for (const [id, entry] of this.#entries) {
-      if (now < (entry.session.fullEndsAt ?? entry.session.endsAt) && (!owners || owners.get(id) === entry.owner)) continue;
+      if ((entry.session.automatic || now < (entry.session.fullEndsAt ?? entry.session.endsAt)) &&
+          (!owners || owners.get(id) === entry.owner)) continue;
       this.#entries.delete(id);
     }
     for (const id of records.keys()) if (!this.#entries.has(id)) records.delete(id);
@@ -159,7 +184,7 @@ class ExpeditionStore {
   set(id, entry) {
     const records = new Map([...this.#records].filter(([key]) => this.#entries.has(key)));
     records.set(id, snapshot(entry));
-    if (records.size > MAX_SESSIONS) records.delete(records.keys().next().value);
+    if (records.size > this.capacity) records.delete(records.keys().next().value);
     this.#save(records);
     this.#entries.set(id, entry);
     for (const key of this.#entries.keys()) if (!records.has(key)) this.#entries.delete(key);

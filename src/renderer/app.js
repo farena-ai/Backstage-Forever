@@ -830,7 +830,8 @@ function paintAdventureOutlook() {
   const view = AdventureOutlook.selection(receipt, { profileId: id, pending, discovery, live, dismissed: outlookDismissals.get(context) });
   WorldMapView.reconcileDetour?.(view?.detour, id);
   WorldMapView.setPlanOutlook?.(view ? id : null, view?.campaign?.supplies);
-  AdventureOutlook.paint(slot, view, { esc, surface: page,
+  const outlook = view && receipt?.automaticOptions?.trip && page !== "world-map" ? { ...view, detour: null } : view;
+  AdventureOutlook.paint(slot, outlook, { esc, surface: page,
     onPreview: detour => void openCurrentDetour(detour.key, id, slot),
     onPartyMap: (stop, control) => void openSharedQuest(stop, id, control),
     onDismiss(detour) {
@@ -838,6 +839,16 @@ function paintAdventureOutlook() {
       outlookDismissals.set(context, new Set([...keys, detour.key].slice(-30)));
       if (outlookDismissals.size > 50) outlookDismissals.delete(outlookDismissals.keys().next().value);
       paintAdventureOutlook();
+      const trip = receipt?.automaticOptions?.trip;
+      if (trip?.detourKey === detour.key && id && state.activeProfileId === id && !characterSelectionPending()) {
+        void api.changeExpedition(id, "dismiss-trip", trip.key).then(() => {
+          if (state.activeProfileId === id && !characterSelectionPending()) {
+            window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
+          }
+        }).catch(() => {
+          if (state.activeProfileId === id) toast("This stop changed. Check your current plan.");
+        });
+      }
     },
   });
 }
@@ -910,24 +921,39 @@ function refreshCompanionGuidance() {
     paintCompanionLiveCue();
     if (!preview) return;
     const card = preview.parentElement.querySelector("[data-companion-expedition]");
-    const expedition = receipt.expedition;
+    const expedition = receipt.expedition || receipt.automaticPlan;
     const pinned = expedition?.status === "pinned";
-    const stop = pinned ? receipt.nextAction : expedition?.next;
-    if ((!stop && !expedition?.progress) || expedition?.status === "paused") { card?.remove(); return; }
+    const stop = pinned || receipt.nextAction?.kind === "rally" ? receipt.nextAction : expedition?.next;
+    const reveal = !CommandCenter.discoveryEnabled(id);
+    const recovery = receipt.recovery && (reveal || !["quest", "map"].includes(receipt.recovery.action?.id)) ? receipt.recovery : null;
+    const trip = reveal && receipt.automaticOptions?.trip;
+    const prep = reveal && !receipt.opportunity && !trip && receipt.automaticOptions?.preparation;
+    if ((!stop && !expedition?.progress && !recovery && !prep) || expedition?.status === "paused") { card?.remove(); return; }
     const display = card || document.createElement("section");
-    const label = stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
-    const progress = !CommandCenter.discoveryEnabled(id) ? expedition.progress : null;
+    const label = stop?.source === "guild" ? "Guild meeting point" : stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
+    const held = expedition?.status === "held";
+    const progress = !held && reveal ? expedition?.progress : null;
     const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
-    const signature = JSON.stringify([stop, label, progress, why, expedition.restored]);
+    const signature = JSON.stringify([stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";
     display.dataset.expeditionSignature = signature;
     display.className = "companion-expedition";
     const completed = progress ? `<p class="expedition-progress"><strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : "";
-    display.innerHTML = `<h3>Expedition next stop</h3>${expedition.restored ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button">Show next stop</button>' : ""}` : "<p>No further mapped stop in this expedition.</p>"}`;
-    const button = display.querySelector("button");
+    const help = recovery && !held ? `<p><strong>${esc(recovery.title)}</strong> ${esc(recovery.detail)}</p>${recovery.action?.id === "game" ? `<button type="button" data-nav="game">${esc(recovery.action.label)}</button>` : recovery.action?.id === "quest" ? `<button type="button" data-quest-open="${esc(recovery.action.questId)}">${esc(recovery.action.label)}</button>` : ""}` : "";
+    const extraStop = trip ? `<p><strong>Make this trip count twice</strong> ${esc(trip.title)}.</p><button type="button" data-companion-trip-map>Preview extra stop</button>`
+      : prep ? `<p><strong>${esc(prep.title)}</strong> · ${esc(prep.name)}. ${esc(prep.detail)}</p><button type="button" data-nav="${esc(prep.page)}">Review preparation</button>` : "";
+    display.innerHTML = `<h3>${expedition && !expedition.automatic ? "Expedition next stop" : "Automatic plan"}</h3>${held ? '<small>Automatic planning paused</small>' : expedition?.restored && !expedition.automatic ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button" data-companion-plan-map>Show next stop</button>' : ""}` : recovery ? "" : "<p>No further mapped stop.</p>"}${help}${extraStop}`;
+    const extra = display.querySelector("[data-companion-trip-map]");
+    if (extra) extra.onclick = () => void openCurrentDetour(trip.detourKey, id, extra);
+    const button = display.querySelector("[data-companion-plan-map]");
     if (button) button.onclick = () => {
       if (state.activeProfileId !== id || characterSelectionPending() || !display.isConnected) return;
+      if (stop.kind === "rally") {
+        void WorldMapView.focusGuildRally(stop, id, () => button.isConnected)
+          .then(opened => { if (opened) root.querySelector('[data-nav="world-map"]')?.click(); });
+        return;
+      }
       if (WorldMapView.focusNextAction(stop, id)) root.querySelector('[data-nav="world-map"]')?.click();
     };
     if (!card) preview.before(display);
