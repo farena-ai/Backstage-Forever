@@ -839,6 +839,16 @@ function paintAdventureOutlook() {
       outlookDismissals.set(context, new Set([...keys, detour.key].slice(-30)));
       if (outlookDismissals.size > 50) outlookDismissals.delete(outlookDismissals.keys().next().value);
       paintAdventureOutlook();
+      const trip = receipt?.automaticOptions?.trip;
+      if (trip?.detourKey === detour.key && id && state.activeProfileId === id && !characterSelectionPending()) {
+        void api.changeExpedition(id, "dismiss-trip", trip.key).then(() => {
+          if (state.activeProfileId === id && !characterSelectionPending()) {
+            window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
+          }
+        }).catch(() => {
+          if (state.activeProfileId === id) toast("This stop changed. Check your current plan.");
+        });
+      }
     },
   });
 }
