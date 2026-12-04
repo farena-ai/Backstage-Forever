@@ -52,6 +52,10 @@ test("local planning reads only an upcoming server-confirmed commitment for the 
   service.guildCall = async () => structuredClone({ events: [event], signups: guild.signups });
   await service.refreshEvents(G.memberId(guild));
   assert.deepEqual(service.upcomingCommitment(owner), { title: event.title, at: guild.events[0].at, role: "healer" });
+  const serverEvent = guild.events[0];
+  guild.events[0] = { ...serverEvent, title: "An unconfirmed same-version edit", at: new Date(now + 15 * 60000).toISOString() };
+  assert.equal(service.upcomingCommitment(owner), null);
+  guild.events[0] = serverEvent;
   assert.equal(service.upcomingCommitment({ ...owner, realm: "Other Realm" }), null);
   guild.signups[event.id][0].answer = "maybe";
   assert.equal(service.upcomingCommitment(owner), null);

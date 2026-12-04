@@ -289,7 +289,7 @@ class GuildService extends EventEmitter {
       if (event.cancelled || !Number.isFinite(start) || start <= now || start - now > 90 * 60_000) continue;
       const signup = guild.signups[event.id]?.find(row => sameWho(row.who, guild.character));
       const verified = receipt.rows.get(event.id);
-      if (verified && verified.eventVersion === event.version && verified.signupVersion === signup?.version && verified.role === signup.answer) {
+      if (verified && verified.event === JSON.stringify(eventShape(event)) && verified.signupVersion === signup?.version && verified.role === signup.answer) {
         return { title: event.title, at: event.at, role: signup.answer };
       }
     }
@@ -440,7 +440,7 @@ class GuildService extends EventEmitter {
       const rows = new Map();
       for (const event of server.events) {
         const mine = server.signups[event.id]?.find(row => sameWho(row.who, g.character));
-        if (ROLES.includes(mine?.answer)) rows.set(event.id, { eventVersion: event.version, signupVersion: mine.version, role: mine.answer });
+        if (ROLES.includes(mine?.answer)) rows.set(event.id, { event: JSON.stringify(event), signupVersion: mine.version, role: mine.answer });
       }
       this.eventReceipts.set(g, { at: this.now(), rows });
       for (const id of merged.changed.events) this.pending.add(`e:${id}`);

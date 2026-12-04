@@ -1143,7 +1143,7 @@ app.whenReady().then(async () => {
     const owner = activeOwner();
     const base = leveling.advise(owner);
     const advice = adviceWithNextAction(owner, base);
-    const opportunity = currentOpportunity(owner, advice);
+    const opportunity = action === "add" ? adventureDecision(owner, campaignAdvice(owner, advice)).opportunity : currentOpportunity(owner, advice);
     if (opportunity?.id !== id) return false;
     if (action === "dismiss") return opportunities.dismiss(id);
     if (!opportunity.canAdd) return false;
