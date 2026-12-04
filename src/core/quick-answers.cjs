@@ -14,6 +14,7 @@ const NEXT = /\b(what (should|do|can) i do( next| now)?|what now|what next|where
 const isNextQuestion = (question) => /^(?:(?:what (?:(?:quest|quests) )?|which quest )should i do (?:next|now)|what next|what now|where should i (?:level|quest)(?: next)?|(?:what is|whats) (?:my|the) next (?:expedition )?stop|next expedition stop|why did (?:my|the) expedition (?:change|move on)|where did (?:we|i) leave off|why this next step)(?: in wow forever)?$/.test(norm(question));
 const isDetourQuestion = (question) => /^(?:is it worth (?:a|the) detour|any detours|should i detour|show (?:a|the|my) detour)(?: in wow forever)?$/.test(norm(question));
 const isRecoveryQuestion = question => /^(?:get me unstuck|i (?:am|m) stuck|im stuck|help me get unstuck)(?: in wow forever)?$/.test(norm(question));
+const isCatchUpQuestion = question => /^(?:what changed (?:while i was away|since i last played)|catch me up(?: on my character)?)(?: in wow forever)?$/.test(norm(question));
 const isShortFinishQuestion = question => /^(?:(?:help me do |give me )?one (?:quick|worthwhile) thing(?: before i log off)?|what can i (?:do|finish) before i log off|i (?:only )?have (?:5|five|10|ten) minutes(?: what (?:can|should) i do)?)(?: in wow forever)?$/.test(norm(question));
 const isTargetQuestion = (question) => /^(?:what am i looking at|(?:who|what) is my (?:current )?target|what am i targeting)(?: in wow forever)?$/.test(norm(question));
 const isTurnInQuestion = (question) => /^(?:where|can|how|who|is|did|have)\b.*\b(?:turn(?:ed)? (?:\S+ ){0,8}in|hand(?:ed)? (?:\S+ ){0,8}in)\b/.test(norm(question));
@@ -225,6 +226,16 @@ function nearbyHandIn(advice, excludedKey) {
     .sort((a, b) => a.distance - b.distance)[0]?.step;
 }
 
+function catchUpAnswer(advice) {
+  const recap = advice?.automaticPlan?.catchUp;
+  const changes = recap ? recap.turnedIn.map(quest => `Turn-in confirmed · ${quest.title} (${quest.source === "live" ? "Live" : "Last saved"}).`) : [];
+  if (recap?.readyCount) changes.push(`${recap.readyCount} ${recap.readyCount === 1 ? "quest" : "quests"} newly ready to turn in.`);
+  if (!changes.length) changes.push("No verified return recap is available for this character.");
+  const step = advice?.nextAction;
+  if (step) changes.push(`**Current next step** · ${step.title}. ${step.detail}`);
+  return { text: changes.join("\n\n"), kind: "quick", topic: "catch-up", usedLive: Boolean(advice?.log?.live) };
+}
+
 function recoveryAnswer(advice, shortFinish = false) {
   if (advice?.status !== "ok" && (shortFinish || !advice?.recovery)) return null;
   const issue = !shortFinish && advice.recovery;
@@ -333,6 +344,7 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   if (!q) return null;
   try {
     if (advise && isRecoveryQuestion(question)) return recoveryAnswer(advise());
+    if (advise && isCatchUpQuestion(question)) return catchUpAnswer(advise());
     if (advise && isShortFinishQuestion(question)) return recoveryAnswer(advise(), true);
     // Talents first: resolved by talent-context.cjs from the game client's own talent trees.
     if (talent) { const a = talentQuickAnswer(talent); if (a) return a; }
@@ -354,4 +366,4 @@ function quickAnswer(question, { tools = null, advise = null, live = null, talen
   return null;
 }
 const QUICK_HELP = "Without an AI model I can still answer right away: “how do I do <quest name>?”, “what should I do next?”, “what should I do tonight?”, “what do I train?”, “what does <talent> do?”, “what talents should I take?”, “how many talent points at level 20?”, “where is <NPC>?” and “how do I get to <place>?”. For anything else, turn on an AI model in Settings → Connections.";
-module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isRecoveryQuestion, isShortFinishQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };
+module.exports = { quickAnswer, isNextQuestion, isDetourQuestion, isRecoveryQuestion, isCatchUpQuestion, isShortFinishQuestion, isTargetQuestion, isQuestProgressQuestion, questAnswer, questStartAnswer, questQuery, tonightAnswer, QUICK_HELP, minutesIn };

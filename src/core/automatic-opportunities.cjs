@@ -50,7 +50,9 @@ function buildAutomaticOpportunities(advice, { detour, profile, liveStatus, dung
   const frame = matchingLiveFrame(profile, liveStatus);
   if (!frame || frame.combat || frame.dead || frame.afk || !Number.isFinite(frame.ageMs) || frame.ageMs < 0 ||
       frame.ageMs > FRESH_MS || localDistance(frame.position, advice.character.position) > POINT_MATCH_RADIUS) return none;
-  const log = completeQuestLog(frame, advice.log);
+  const empty = advice.log?.live && advice.log.inLog === 0 && advice.log.active?.length === 0 && advice.log.ready?.length === 0 &&
+    frame.questLog?.length === 0 && (frame.questLogHash == null || frame.questLogHash === 0);
+  const log = empty ? new Map() : completeQuestLog(frame, advice.log);
   if (!log) return none;
   const run = [dungeon?.next, ...(dungeon?.upcoming || [])].find(row => row?.profileId === profile.id &&
     row.daysRemaining >= 0 && row.daysRemaining <= 1 && row.kind !== "checks-complete" && PREPARATION_PAGES.has(row.page));

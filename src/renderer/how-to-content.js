@@ -66,7 +66,7 @@
     ["Log in on a character connected to BF through Live Link. When BF has the live quest log and location, Now picks a next step and shares it with World Map and Companion.",
      "Use the quest’s pin action to keep that goal first. Choose Pause automatic planning to hold the route, or Resume automatic planning to follow live changes again.",
      "When the live link is unavailable, BF uses Last saved guidance and shows the most useful recovery step it can identify. Once it reconnects, BF checks for confirmed progress before advancing.",
-     "Look for Since you last played after returning to a character. Dismiss the recap when you’ve read it. The next action is already updated."]);
+     "Look for Since you last played after returning to a character, or ask Companion ‘What changed while I was away?’ Dismiss the recap when you’ve read it. The next action is already updated."]);
   topic("play", "automatic-extra-stops", "now", "Fit another useful stop into your trip", "trip counts twice trainer supply vendor quest short session hand in dungeon prep",
     ["When Now or World Map offers a useful stop near your main destination, choose Preview stops on map. Your original plan stays in place.",
      "Use Not now on Now to skip that extra suggestion. Check any listed vendor stock or trainer skills in WoW.",
