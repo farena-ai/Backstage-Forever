@@ -214,6 +214,7 @@ app.whenReady().then(async () => {
   if (!ownsInstance) return;
   let fieldDispatch, expeditions, automaticExpeditions;
   const expeditionOwner = (profile) => JSON.stringify([profile?.source?.id, profile?.clientBuild]);
+  let notifyAutomaticOwner = () => {};
   const retainExpeditions = () => {
     const owners = new Map(store.state.profiles.map(p => [p.id, expeditionOwner(p)]));
     for (const checkpoints of [expeditions, automaticExpeditions]) {
@@ -244,6 +245,7 @@ app.whenReady().then(async () => {
     });
     store.onStateChange = () => {
       companionContext.sync(); characterGuidance?.sync();
+      notifyAutomaticOwner(store.state.activeProfileId);
       privateWeekly.sync(store.state); privateAfterAction.sync(store.state);
       retainExpeditions();
       try { economy?.absorb(store.state); } catch { /* History keeping must never block a save. */ }
@@ -562,7 +564,8 @@ app.whenReady().then(async () => {
     const cancelled = () => resetting || epoch !== subscriptionEpoch || actionEpoch !== gameActionEpoch;
     await game.ready;
     if (cancelled()) return gameSnapshot();
-    if (game.status().connected) {
+    const status = game.status();
+    if (status.connected && status.phase !== "folder-unavailable") {
       await game.prepare(undefined, cancelled);
       return gameSnapshot();
     }
@@ -594,7 +597,8 @@ app.whenReady().then(async () => {
     if (cancelled()) return gameSnapshot();
     if (root !== undefined) v.str(root, 1000, false);
     else {
-      if (automatic && game.status().connected) {
+      const status = game.status();
+      if (automatic && status.connected && status.phase !== "folder-unavailable") {
         await game.prepare(undefined, cancelled);
         return gameSnapshot();
       }
@@ -842,8 +846,7 @@ app.whenReady().then(async () => {
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
     advise: (profileId) => {
       const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
-      return { ...advice, detour: currentDetour(profileId, advice),
-        opportunity: profileId === activeOwner() ? currentOpportunity(profileId, advice) : null };
+      return adventureDecision(profileId, advice);
     },
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: {
@@ -944,12 +947,16 @@ app.whenReady().then(async () => {
   const { buildLoop, advanceLoop } = require("./core/quest-loop.cjs");
   const { startExpedition, updateExpedition, repairStop, shortenExpedition, resumeExpedition, clearDetour } = require("./core/live-expedition.cjs");
   const { buildLiveDetour, sharedQuestStop } = require("./core/live-detour.cjs");
+  const { automaticRecovery } = require("./core/automatic-recovery.cjs");
+  const { buildAutomaticOpportunities } = require("./core/automatic-opportunities.cjs");
   const { AdventureOpportunity } = require("./core/adventure-opportunity.cjs");
   const { buildCampaign, withCampaignReputation } = require("./core/campaign.cjs");
   const opportunities = new AdventureOpportunity();
   const automatic = new (require("./core/automatic-plan.cjs").AutomaticPlan)(automaticExpeditions);
-  const nearbyLoops = new Map(), dismissedNow = new Map();
+  const nearbyLoops = new Map(), dismissedNow = new Map(), dismissedTrips = new Map();
   const activeOwner = () => store.state.activeProfileId ?? null;
+  notifyAutomaticOwner = id => automatic.select(id ?? null);
+  notifyAutomaticOwner(activeOwner());
   const loopOwner = (id) => expeditionOwner(leveling.profile(id));
   function stepOptions(id) {
     const pinned = store.state.objectives?.find((o) => o.profileId === id && o.kind === "quest" && !o.completion);
@@ -1018,7 +1025,12 @@ app.whenReady().then(async () => {
     const frame = matchingLiveFrame(profile, liveBridge.status());
     const live = Boolean(advice.character.live && advice.log.live && frame?.position && !frame.combat &&
       !frame.dead && !frame.afk && frame.position.mapId === advice.character.position?.mapId);
-    const automaticDecision = automatic.update(id, loopOwner(id), advice, plan, { live, pinnedQuest: options.pinnedQuest });
+    const automaticDecision = automatic.update(id, loopOwner(id), advice, plan, { live, pinnedQuest: options.pinnedQuest,
+      linkedQuest: questId => {
+        const detail = leveling.reference(profile)?.details(profile, questId);
+        return detail?.status === "match" ? detail.links?.next?.[0]?.id : null;
+      },
+    });
     if (!automaticDecision) return base;
     const { recommendations, ...automaticPlan } = automaticDecision;
     return { ...base, recommendations, automaticPlan, nextAction: automaticPlan.next };
@@ -1032,6 +1044,7 @@ app.whenReady().then(async () => {
     return buildLiveDetour({ ...advice, profileId }, {
       profile, liveStatus: liveBridge.status(), cooperative: partyCooperation.read(profile),
       pinnedQuest: stepOptions(profileId).pinnedQuest, trainerPack: insights, travelPack: travelReference,
+      allowPinnedPreview: true,
       supplyStops: currentCampaign(profileId)?.supplyStops,
     });
   }
@@ -1058,6 +1071,7 @@ app.whenReady().then(async () => {
     ]);
     if (observation === lastOpportunityObservation) return;
     lastOpportunityObservation = observation;
+    if (profileId && (!here || !frame?.questLog)) automatic.noteUnavailable(profileId, expeditionOwner(profile));
     const advice = here && frame?.questLog && !frame.combat && !frame.dead && !frame.afk
       ? campaignAdvice(profileId, adviceWithNextAction(profileId)) : null;
     opportunities.update({ profile, advice, liveStatus });
@@ -1083,26 +1097,43 @@ app.whenReady().then(async () => {
     const questPack = (profile?.clientBuild ? knowledge.index(profile)?.pack : null) || knowledge.bundled?.pack;
     return withCampaignReputation({ ...advice, profileId }, campaign, questPack);
   }
+  function adventureDecision(profileId, advice) {
+    if (profileId !== activeOwner()) return advice;
+    const profile = leveling.profile(profileId), liveStatus = liveBridge.status();
+    const detour = currentDetour(profileId, advice);
+    const recovery = automaticRecovery({ advice, profile, liveStatus, gameStatus: game.status(),
+      frame: matchingLiveFrame(profile, liveStatus), questDetails: id => leveling.reference(profile)?.details(profile, id) });
+    const skipped = dismissedTrips.get(profileId);
+    const pinnedQuest = stepOptions(profileId).pinnedQuest;
+    const options = buildAutomaticOpportunities({ ...advice, profileId }, {
+      detour, profile, liveStatus, dungeon: currentCampaign(profileId)?.dungeon,
+    });
+    const tripDismissed = options.trip && skipped?.day === new Date().toDateString() && skipped.keys.includes(options.trip.key);
+    if (tripDismissed) options.trip = null;
+    if (options.trip) options.trip.canTake = options.trip.step.kind === "turnin" && pinnedQuest == null &&
+      advice.expedition?.next?.choice !== "accepted-detour";
+    return { ...advice, detour: tripDismissed ? null : detour, recovery, automaticOptions: options, opportunity: currentOpportunity(profileId, advice) };
+  }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
-    const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
+    const advice = adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
     const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
     return { ...advice, profileId, log,
-      detour: currentDetour(profileId, advice),
       campaign: currentCampaign(profileId),
-      opportunity: currentOpportunity(profileId, advice),
       cooperative: cooperative && { ...cooperative, stop: partyStop },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
   handle("questLoop", (...args) => {
     if (args.length) throw Error("Invalid quest loop request.");
     const profileId = activeOwner();
-    const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
+    const advice = adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
     return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
-      ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: currentOpportunity(profileId, advice) };
+      ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
+      recovery: advice.recovery, automaticOptions: advice.automaticOptions,
+      ...(advice.automaticOptions?.trip && { detour: advice.detour }) };
   }, { privateOnly: true });
   handle("adventureOpportunity", (...args) => {
     const [id, action] = args;
@@ -1114,21 +1145,25 @@ app.whenReady().then(async () => {
     if (opportunity?.id !== id) return false;
     if (action === "dismiss") return opportunities.dismiss(id);
     if (!opportunity.canAdd) return false;
+    if (!acceptHandIn(owner, base, opportunity.step.questId)) return false;
+    opportunities.dismiss(id);
+    return true;
+  }, { privateOnly: true });
+  function acceptHandIn(owner, base, questId) {
     const existing = expeditions.get(owner), identity = loopOwner(owner);
     const continuing = existing?.owner === identity;
     const session = continuing ? structuredClone(existing.session)
       : startExpedition(base, { minutes: 15 });
     if (!session) return false;
     if (!continuing) session.opportunityOnly = true;
-    session.detourQuest = opportunity.step.questId;
+    session.detourQuest = questId;
     session.detourReturnKey = session.nextKey;
     const options = stepOptions(owner);
     const result = planExpedition(owner, session, base, planNextAction(base, options), options);
     if (result.next?.choice !== "accepted-detour") return false;
     expeditions.set(owner, { owner: identity, session });
-    opportunities.dismiss(id);
     return true;
-  }, { privateOnly: true });
+  }
   handle("soloNotice", require("./core/solo-notice-client.cjs").createSoloNoticeHandler({
     community,
     enabled: app.isPackaged || Boolean(process.env.BF_COMMUNITY_URL),
@@ -1152,6 +1187,18 @@ app.whenReady().then(async () => {
       expeditions.set(id, { owner: loopOwner(id), session });
     } else if (["pause-auto", "resume-auto"].includes(action) && args.length === 2) {
       if (!automatic.pause(id, loopOwner(id), action === "pause-auto")) throw Error("The automatic plan has changed. Refresh Now.");
+    } else if (action === "dismiss-catch-up" && args.length === 2) {
+      if (!automatic.dismissCatchUp(id, loopOwner(id))) throw Error("The automatic plan has changed. Refresh Now.");
+    } else if (["dismiss-trip", "take-trip"].includes(action) && args.length === 3 && typeof value === "string" && value.length <= 4096) {
+      const decision = adventureDecision(id, campaignAdvice(id, adviceWithNextAction(id, advice)));
+      const trip = decision.automaticOptions?.trip;
+      const accepted = action === "take-trip" ? trip?.detourKey === value && trip.canTake && acceptHandIn(id, advice, trip.step.questId) : trip?.key === value;
+      if (!accepted) {
+        throw Error("This stop changed. Check your current plan.");
+      }
+      const day = new Date().toDateString(), previous = dismissedTrips.get(id);
+      dismissedTrips.set(id, { day, keys: [...(previous?.day === day ? previous.keys : []), trip.key].slice(-30) });
+      if (dismissedTrips.size > 100) dismissedTrips.delete(dismissedTrips.keys().next().value);
     } else if (action === "end" && args.length === 2) {
       expeditions.delete(id);
     } else if (["wrap-up", "resume"].includes(action) && args.length === 2) {
@@ -1675,7 +1722,10 @@ app.whenReady().then(async () => {
   // Spoken next steps (0.45, 3.5): the same one step, with its sentence, for the voice.
   handle("nextStep", (...args) => {
     if (args.length) throw Error("Invalid next step request.");
-    return { profileId: activeOwner(), step: suggestedStep(leveling.advise()) };
+    const profileId = activeOwner();
+    const frame = matchingLiveFrame(leveling.profile(profileId), liveBridge.status());
+    const quiet = Boolean(frame?.combat || frame?.dead || frame?.afk);
+    return { profileId, quiet, step: quiet ? null : suggestedStep(leveling.advise()) };
   });
   handle("fieldGuide", (...args) => {
     const [id, question] = args;

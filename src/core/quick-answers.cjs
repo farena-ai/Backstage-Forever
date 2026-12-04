@@ -189,6 +189,11 @@ function nextAnswer(advice) {
     if (opportunity && opportunity.step.key !== step?.key) {
       out.push(`Nearby opportunity · ${opportunity.title}. ${opportunity.reason}`);
     }
+    if (advice.recovery && automatic?.status !== "held") out.push(`**${advice.recovery.title}.** ${advice.recovery.detail}`);
+    const trip = advice.automaticOptions?.trip;
+    if (!opportunity && trip) out.push(`**Make this trip count twice.** ${trip.title}. ${trip.detail}`);
+    const prep = advice.automaticOptions?.preparation;
+    if (!opportunity && !trip && prep) out.push(`**Prepare for ${prep.name}.** ${prep.title}. ${prep.detail} (${prep.evidence})`);
     if (!step) return { text: [...out, "No next action is available from your current journal.", `${freshness}.`].join("\n\n"), kind: "quick", topic: "next", usedLive: Boolean(c.live || log.live) };
     const where = step.where && (step.where.mapName || `Map ${step.where.mapId}`);
     const point = step.where && step.kind !== "turnin" ? `${pct(step.where.x)}, ${pct(step.where.y)}` : null;
@@ -221,9 +226,13 @@ function nearbyHandIn(advice, excludedKey) {
 }
 
 function recoveryAnswer(advice, shortFinish = false) {
-  if (advice?.status !== "ok") return null;
+  if (advice?.status !== "ok" && (shortFinish || !advice?.recovery)) return null;
+  const issue = !shortFinish && advice.recovery;
+  if (issue) return { text: `**${issue.title}.** ${issue.detail}${issue.action?.id === "game" ? " Open Settings → Game connection to continue." : ""}`,
+    kind: "quick", topic: "recovery", usedLive: Boolean(advice.character?.live || advice.log?.live) };
   const step = advice.nextAction;
-  const fallback = nearbyHandIn(advice, shortFinish ? null : step?.key);
+  const fallback = shortFinish && advice.automaticOptions
+    ? advice.automaticOptions.shortFinish?.step : nearbyHandIn(advice, shortFinish ? null : step?.key);
   const out = [];
   if (step && !shortFinish) {
     out.push(`**Your current step · ${step.title}**`);

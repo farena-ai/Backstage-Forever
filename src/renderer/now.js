@@ -168,7 +168,11 @@ window.NowView = (() => {
       waiting: "Automatic plan · Waiting for a verified stop",
       complete: "Automatic plan · Checking for your next stop",
     }[plan.status] || "Automatic plan · Live";
-    const progress = !window.CommandCenter?.discoveryEnabled?.(activeId()) && plan.progress;
+    const reveal = !window.CommandCenter?.discoveryEnabled?.(activeId());
+    const progress = reveal && plan.progress;
+    const recap = reveal && plan.catchUp;
+    const recapText = recap ? [recap.turnedIn.length && `Turned in ${recap.turnedIn.map(quest => quest.title).join(", ")}.`,
+      recap.readyCount && `${recap.readyCount} newly ready to turn in.`, recap.nextChanged && "Your next stop changed."].filter(Boolean).join(" ") : "";
     const next = plan.next;
     const pin = !held && ["turnin", "objective"].includes(next?.kind) && next.questTitle
       ? window.ObjectiveView?.pin({ kind: "quest", questId: next.questId, title: next.questTitle }, activeId()) : "";
@@ -176,8 +180,29 @@ window.NowView = (() => {
       <div class="now-automatic-controls"><span class="now-automatic-state">${esc(message)}</span><span class="now-actions">${pin || ""}
         <button type="button" class="subtle" data-now-expedition="${held ? "resume-auto" : "pause-auto"}">${held ? "Resume automatic planning" : "Pause automatic planning"}</button></span>
       </div>
-      ${progress && !held ? `<p class="now-automatic-finished" data-now-automatic-finished><span aria-hidden="true">✓</span> <strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : ""}
+      ${recapText && !held ? `<div class="now-plan-note" data-now-catch-up><p><strong>Since you last played</strong> ${esc(recapText)}</p><button type="button" data-now-expedition="dismiss-catch-up">Dismiss recap</button></div>` : ""}
+      ${progress && !held && !recap?.turnedIn.some(quest => quest.questId === progress.questId) ? `<p class="now-automatic-finished" data-now-automatic-finished><span aria-hidden="true">✓</span> <strong>Turn-in confirmed</strong> · ${esc(progress.title)} <small>${progress.source === "live" ? "Live turn-in" : "Last saved turn-in"}</small></p>` : ""}
     </div>`;
+  }
+  function recoveryNote(recovery) {
+    if (!recovery || window.CommandCenter?.discoveryEnabled?.(activeId()) && ["quest", "map"].includes(recovery.action?.id)) return "";
+    const action = recovery.action;
+    const retry = action?.id === "game" && ["game-folder", "missing-addon", "addon-repair"].includes(recovery.kind);
+    const button = retry ? `<button type="button" data-now-act="setup"${setting === "working" ? " disabled" : ""}>${setting === "working" ? "Setting up…" : esc(action.label)}</button>`
+      : action?.id === "game" ? `<button type="button" data-nav="game">${esc(action.label)}</button>`
+      : action?.id === "quest" ? `<button type="button" data-quest-open="${esc(action.questId)}">${esc(action.label)}</button>`
+      : action?.id === "map" ? mapBtn(action.where, recovery.title, recovery.detail)
+      : action?.id === "resume" && !advice?.automaticPlan ? `<button type="button" data-now-expedition="resume-auto">${esc(action.label)}</button>` : "";
+    return `<div class="now-plan-note" data-now-recovery><p><strong>${esc(recovery.title)}</strong> ${esc(recovery.detail)}</p>${button}</div>`;
+  }
+  function automaticOptions(a) {
+    if (window.CommandCenter?.discoveryEnabled?.(activeId())) return "";
+    const { trip, shortFinish, preparation } = a.automaticOptions || {};
+    const take = trip?.canTake
+      ? `<button type="button" data-now-expedition="take-trip" data-trip-key="${esc(trip.detourKey)}">Take this stop</button>` : "";
+    return `${trip && !a.opportunity ? `<div class="now-plan-note" data-now-double-duty><p><strong>Make this trip count twice</strong> ${esc(trip.title)}. ${esc(trip.detail)}</p><span class="now-actions"><button type="button" data-now-trip="${esc(trip.detourKey)}">Preview stops on map</button>${take}<button type="button" data-now-expedition="dismiss-trip" data-trip-key="${esc(trip.key)}">Not now</button></span></div>` : ""}
+      ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
+      ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p>${mapBtn(shortFinish.step.where, shortFinish.step.destination || shortFinish.step.title, shortFinish.step.detail)}</details>` : ""}`;
   }
   const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || s.kind === "death" ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
@@ -313,7 +338,7 @@ window.NowView = (() => {
       const hint = advice.status === "no-level" || setup?.game?.connected
         ? "Log in on your character and type <code>/reload</code> in WoW to bring in a fresh save."
         : "Connect your WoW Forever folder to bring your character into the journal.";
-      return `${priorityPin || `<article class="now-card now-next">${nextHeading}<p>${hint}</p></article>`}${reloadBanner()}${setupCard(advice)}${weekStrip()}${supportingPin}`;
+      return `${priorityPin || `<article class="now-card now-next">${nextHeading}${recoveryNote(advice.recovery) || `<p>${hint}</p>`}</article>`}${reloadBanner()}${setupCard(advice)}${weekStrip()}${supportingPin}`;
     }
     const a = advice, c = a.character, [first, ...followups] = steps(a, keys, suggestPin || keys.includes(pinKey) ? pin?.questId : null);
     const alternatives = priorityPin ? [first, ...followups].filter(Boolean) : followups;
@@ -338,10 +363,11 @@ window.NowView = (() => {
     // Keep alternative steps with the primary task, before supporting progress on the keyboard and at compact widths.
     return `<div class="now-grid now-overview">
       <div class="now-task-stack">
-      ${priorityPin && a.automaticPlan ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}</article>` : ""}
+      ${priorityPin && (a.automaticPlan || a.recovery) ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}</article>` : ""}
       ${priorityPin || `<article class="now-card now-next">${nextHeading}
         ${automaticPlanControls(a.automaticPlan)}
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
+        ${recoveryNote(a.recovery)}${automaticOptions(a)}
       </article>`}
       ${expeditionCard(a)}
       ${loopAction(a)}
@@ -388,8 +414,9 @@ window.NowView = (() => {
     paintFieldWatch();
     const followupsOpen = b.querySelector?.(".now-followups")?.open;
     const timedOpen = b.querySelector?.("[data-now-timed]")?.open;
+    const shortOpen = b.querySelector?.("[data-now-short-finish]")?.open;
     const focused = document.activeElement;
-    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition"];
+    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition", "data-now-trip"];
     const focusAttr = focused?.closest(".now-next, .now-objective") && focusAttrs.find(attr => focused.hasAttribute(attr));
     const focusValue = focusAttr && focused.getAttribute(focusAttr);
     const expeditionFocus = focused?.closest("[data-now-expedition-card]") &&
@@ -397,6 +424,8 @@ window.NowView = (() => {
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     b.innerHTML = body();
+    const short = b.querySelector("[data-now-short-finish]");
+    if (short && shortOpen) short.open = true;
     const automatic = advice?.automaticPlan, progress = automatic?.progress;
     const painted = automatic ? { id: activeId(), questId: progress?.questId } : null;
     if (progress && paintedAutomatic?.id === painted?.id && paintedAutomatic.questId !== progress.questId) {
@@ -506,7 +535,10 @@ window.NowView = (() => {
     try {
       const r = await api.startCompanion();
       if (r?.setupCandidates?.length > 1) { setting = "Found more than one WoW install: pick yours on the Game connection page."; document.querySelector('[data-nav="game"]')?.click(); }
-      else if (!r?.connected) setting = "Couldn't find WoW Forever automatically. Pick its folder on the Game connection page (Settings).";
+      else if (!r?.gameStatus?.connected || r.gameStatus.phase === "folder-unavailable" || !r.gameStatus.addonCurrent) {
+        setting = "Couldn’t prepare WoW Forever automatically. Pick its folder on the Game connection page.";
+        document.querySelector('[data-nav="game"]')?.click();
+      }
       else {
         const live = await api.liveLinkStatus?.().catch(() => null);
         if (live && live.signal !== "unsupported" && live.enabled === false) await api.setLiveLink(true);
@@ -545,6 +577,8 @@ window.NowView = (() => {
         return;
       }
       const loopButton = e.target.closest("[data-now-loop-action]");
+      const trip = e.target.closest("[data-now-trip]");
+      if (trip) { void previewTrip(trip, root); return; }
       if (loopButton) { void changeLoop(loopButton, root); return; }
       const expeditionButton = e.target.closest("[data-now-expedition]");
       if (expeditionButton) { void changeExpedition(expeditionButton, root); return; }
@@ -582,7 +616,7 @@ window.NowView = (() => {
     button.disabled = true;
     try {
       const args = action === "start" ? [{ minutes: expeditionDraft.minutes, repairs: expeditionDraft.repairs }]
-        : action === "mark" || action === "skip-detour" ? [next?.key] : [];
+        : action === "mark" || action === "skip-detour" ? [next?.key] : ["dismiss-trip", "take-trip"].includes(action) ? [button.dataset.tripKey] : [];
       await api.changeExpedition(id, action, ...args);
       window.dispatchEvent(new CustomEvent("bf-planner-changed", { detail: { profileId: id } }));
       if (root === mountedFor && activeId() === id && expeditionRequest === current) {
@@ -595,6 +629,22 @@ window.NowView = (() => {
       button.disabled = false;
       if (expeditionRequest === current) expeditionRequest = null;
     }
+  }
+  async function previewTrip(button, owner) {
+    const id = activeId(), key = button.dataset.nowTrip;
+    if (!id || owner !== mountedFor || window.characterSelectionPending?.() || button.disabled) return;
+    button.disabled = true;
+    try {
+      const current = await api.levelingAdvice();
+      if (owner !== mountedFor || activeId() !== id || current?.profileId !== id || window.characterSelectionPending?.()) return;
+      if (window.CommandCenter?.discoveryEnabled?.(id) || current.automaticOptions?.trip?.detourKey !== key || current.detour?.key !== key) {
+        window.toast?.("This stop changed. Check your current plan.");
+        return;
+      }
+      if (window.WorldMapView?.previewDetour(current.detour, id)) document.querySelector('[data-nav="world-map"]')?.click();
+    } catch (error) {
+      if (owner === mountedFor && activeId() === id) window.DeskView?.caught?.(error, "now");
+    } finally { button.disabled = false; }
   }
   async function changeLoop(button, owner) {
     const id = activeId(), action = button.dataset.nowLoopAction;

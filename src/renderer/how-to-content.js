@@ -65,7 +65,13 @@
   topic("play", "automatic-now", "now", "Let Now plan as you play", "automatic route do this next live pause resume pin follow wow",
     ["Log in on a character connected to BF through Live Link. When BF has the live quest log and location, Now picks a next step and shares it with World Map and Companion.",
      "Use the quest’s pin action to keep that goal first. Choose Pause automatic planning to hold the route, or Resume automatic planning to follow live changes again.",
-     "When the live link is unavailable, BF uses Last saved guidance. Once it reconnects, BF checks for confirmed progress before advancing."]);
+     "When the live link is unavailable, BF uses Last saved guidance and shows the most useful recovery step it can identify. Once it reconnects, BF checks for confirmed progress before advancing.",
+     "Look for Since you last played after returning to a character. Dismiss the recap when you’ve read it. The next action is already updated."]);
+  topic("play", "automatic-extra-stops", "now", "Fit another useful stop into your trip", "trip counts twice trainer supply vendor quest short session hand in dungeon prep",
+    ["When Now or World Map offers a useful stop near your main destination, choose Preview stops on map. Your original plan stays in place.",
+     "Use Not now on Now to skip that extra suggestion. Check any listed vendor stock or trainer skills in WoW.",
+     "Open Only have a few minutes? for a verified nearby hand-in when available. Walking time can be unknown.",
+     "If an upcoming dungeon belongs to this character, Now can show a preparation check. Open it to review the dated evidence and the rest of your checklist."]);
   topic("play", "live-opportunity", "now", "Catch a nearby hand-in while you play", "live opportunity catch nearby ready quest turn-in hand-in map companion keep route get unstuck",
     ["Play with Live Link connected. When BF confirms a newly actionable hand-in nearby, the same opportunity appears on Now, World Map, and Companion.",
      "Choose Show on map to see the receiver, or dismiss the opportunity and keep your current route.",

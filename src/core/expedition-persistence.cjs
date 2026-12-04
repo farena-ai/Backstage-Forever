@@ -9,6 +9,7 @@ const MAX_SESSIONS = 20;
 const MAX_HISTORY = 40;
 // Allow the fully supported saved quest history plus one complete set of live turn-in pages.
 const MAX_QUEST_IDS = 20_090;
+const MAX_READY_QUESTS = 90;
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_TIMESTAMP = 253402300799999;
 const safeText = (text, length) => typeof text === "string" && text.length > 0 && text.length <= length && !/[\x00-\x1f\x7f]/.test(text);
@@ -58,6 +59,19 @@ function cleanProgress(progress, completed, turnIns) {
   return completed.some(stop => stop.questId === id && stop.title === title) ? { questId: id, title, source } : null;
 }
 
+function cleanReady(ids) {
+  return Array.isArray(ids) ? [...new Set(ids.slice(0, MAX_READY_QUESTS).filter(positiveId))].sort((a, b) => a - b) : null;
+}
+
+function cleanCatchUp(raw, completed, turnIns) {
+  if (!raw || !stamp(raw.at) || !["returned", "reopened", "switched"].includes(raw.reason)) return null;
+  const turnedIn = [...new Map((Array.isArray(raw.turnedIn) ? raw.turnedIn.slice(0, 3) : [])
+    .map(progress => cleanProgress(progress, completed, turnIns)).filter(Boolean).map(progress => [progress.questId, progress])).values()];
+  const readyCount = Number.isSafeInteger(raw.readyCount) && raw.readyCount >= 0 && raw.readyCount <= MAX_READY_QUESTS ? raw.readyCount : 0;
+  const nextChanged = raw.nextChanged === true && Boolean(readyCount || turnedIn.length);
+  return readyCount || turnedIn.length ? { at: raw.at, reason: raw.reason, turnedIn, readyCount, nextChanged } : null;
+}
+
 function cleanRecord(raw, now, automatic) {
   const s = raw?.session;
   const fullEndsAt = stamp(s?.fullEndsAt) && s.fullEndsAt > s.endsAt ? s.fullEndsAt : null;
@@ -79,7 +93,8 @@ function cleanRecord(raw, now, automatic) {
   return { owner: raw.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey, progress, lastLiveMapId: cleanMapId(s.lastLiveMapId),
     ...(fullEndsAt && { fullEndsAt, fullNextKey }),
-    ...(automatic && { automatic: true, held: s.held === true }),
+    ...(automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
+      catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(detourQuest && { detourQuest, detourReturnKey, ...(s.opportunityOnly === true && { opportunityOnly: true }) }) } };
 }
 
@@ -102,7 +117,8 @@ function snapshot(entry, old) {
   return { owner: entry.owner, session: { minutes: s.minutes, repairs: s.repairs, endsAt: s.endsAt, seenSave: s.seenSave,
     alreadyCompleted, confirmedTurnIns, completed, tracked, nextKey: s.nextKey,
     ...(s.fullEndsAt && { fullEndsAt: s.fullEndsAt, fullNextKey: s.fullNextKey ?? null }),
-    ...(s.automatic && { automatic: true, held: s.held === true }),
+    ...(s.automatic && { automatic: true, held: s.held === true, readyAtCheckpoint: cleanReady(s.readyAtCheckpoint),
+      catchUp: cleanCatchUp(s.catchUp, completed, confirmedTurnIns) }),
     ...(s.detourQuest && { detourQuest: s.detourQuest, detourReturnKey: s.detourReturnKey ?? null,
       ...(s.opportunityOnly === true && { opportunityOnly: true }) }),
     progress: cleanProgress(s.progress, completed, confirmedTurnIns),

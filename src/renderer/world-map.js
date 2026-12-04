@@ -143,8 +143,18 @@ window.WorldMapView = (() => {
     const loop = shownQuestLoop();
     const hidden = questDetailsHidden();
     const expedition = shownRoute();
+    const plan = nextAdvice?.profileId === model?.profileId ? nextAdvice : null;
+    const recovery = plan?.recovery, opportunity = shownLiveOpportunity();
+    const trip = !hidden && !opportunity && plan?.automaticOptions?.trip;
+    const prep = !hidden && !opportunity && !trip && plan?.automaticOptions?.preparation;
+    const recoveryAction = recovery?.action?.id === "game" ? `<button type="button" data-nav="game">${esc(recovery.action.label)}</button>`
+      : recovery?.action?.id === "quest" && !hidden ? `<button type="button" data-quest-open="${esc(recovery.action.questId)}">${esc(recovery.action.label)}</button>` : "";
+    const help = recovery && (!hidden || !["quest", "map"].includes(recovery.action?.id))
+      ? `<div class="wm-guide" data-wm-plan-recovery><p><strong>${esc(recovery.title)}</strong> ${esc(recovery.detail)}</p>${recoveryAction}</div>` : "";
+    const extra = trip ? `<div class="wm-guide" data-wm-plan-trip><p><strong>Make this trip count twice</strong> ${esc(trip.title)}.</p><button type="button" data-wm-plan-preview>Preview extra stop</button></div>`
+      : prep ? `<div class="wm-guide" data-wm-plan-prepare><p><strong>${esc(prep.title)}</strong> · ${esc(prep.name)}. ${esc(prep.detail)}</p><button type="button" data-nav="${esc(prep.page)}">Review preparation</button></div>` : "";
     const markup = nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
-      (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) : "");
+      help + (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) + extra : "");
     box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
     const active = box.contains(document.activeElement) && document.activeElement;
@@ -155,6 +165,14 @@ window.WorldMapView = (() => {
     box._loopMarkup = markup;
     box.innerHTML = markup;
     window.I18n?.apply(box);
+    const extraButton = box.querySelector("[data-wm-plan-preview]");
+    if (extraButton) extraButton.onclick = async () => {
+      const fresh = await api.questLoop().catch(() => null);
+      if (!fresh || !extraButton.isConnected || characterSelectionPending() || questDetailsHidden() ||
+          fresh?.profileId !== model?.profileId || fresh?.profileId !== profile()?.id) return;
+      if (fresh.detour?.key === trip.detourKey && fresh.automaticOptions?.trip?.detourKey === trip.detourKey) previewDetour(fresh.detour, fresh.profileId);
+      else window.toast?.("This stop changed. Check your current plan.");
+    };
     const preview = box.querySelector("[data-wm-expedition-preview]");
     if (preview && open === false) preview.open = false;
     if (focusedStop) box.querySelector(`[data-wm-quest-stop="${focusedStop}"]`)?.focus({ preventScroll: true });
@@ -1653,8 +1671,8 @@ window.WorldMapView = (() => {
   }
   if (api?.onLiveLink) api.onLiveLink(onLive);
   window.addEventListener("bf-planner-changed", event => {
-    if (!event.detail?.opportunityId || event.detail.profileId !== model?.profileId) return;
-    if (nextAdvice?.opportunity?.id === event.detail.opportunityId) {
+    if (!event.detail?.profileId || event.detail.profileId !== model?.profileId) return;
+    if (event.detail.opportunityId && nextAdvice?.opportunity?.id === event.detail.opportunityId) {
       nextAdvice = { ...nextAdvice, opportunity: null };
       retireOpportunityFocus(null);
       draw();

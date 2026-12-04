@@ -370,3 +370,8 @@
 .now-loop-controls span { color: #f5e2b7; font-size: 12px; }
 .now-evidence { display: inline-block; color: #66502d; background-color: #d5b27544; padding: 2px 6px; border-radius: 4px; }
 .now-evidence[data-now-evidence="verified-turn-in"] { color: #265626; background-color: #a3b97953; }
+.now-plan-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 12px; border-inline-start: 2px solid #9a7335; background: #9a73351a; margin-block: 9px; }
+.now-plan-note p { flex: 1 1 230px; margin: 0; }
+.now-plan-note strong { margin-inline-end: .25em; }
+.now-short-finish { border-block-start: 1px solid #9a73354d; margin-block-start: 10px; padding-block-start: 7px; }
+.now-short-finish summary { cursor: pointer; }

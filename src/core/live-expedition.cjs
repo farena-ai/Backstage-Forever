@@ -11,6 +11,7 @@ const MAX_HISTORY = 40;
 const WRAP_UP_MS = 5 * 60_000;
 const CHOICES = {
   "accepted-detour": "You chose to make this hand-in first. Your previous route is still available.",
+  "continue-chain": "The next quest in this chain is in your live quest log.",
   pinned: "Your pinned quest takes priority.",
   "existing-stop": "You’re still on course for this stop.",
   "requested-repair": "You included a repair stop.",
@@ -95,7 +96,7 @@ function repairStop(pack, profile, here) {
   };
 }
 
-function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, repair = null, confirm = null } = {}) {
+function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, repair = null, confirm = null, linkedQuest } = {}) {
   const { character, log } = advice;
   const deadline = session.automatic ? Infinity : session.endsAt;
   const wrapUp = deadline - now <= WRAP_UP_MS;
@@ -143,6 +144,9 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
       ["verified-turn-in", "game-waypoint"].includes(step.evidence));
   if (session.detourQuest && (turnedIn.has(session.detourQuest) || (log?.live && !ready.has(session.detourQuest)))) clearDetour(session);
   const liveMap = here?.mapId || null;
+  const successor = session.automatic && pinnedQuest == null && advanced && advanced.key === session.nextKey &&
+    log.liveCompleted?.includes(advanced.questId) && linkedQuest?.(advanced.questId);
+  const chainStep = successor && candidates.find(step => step.questId === successor && step.source === "live" && step.where.mapId === liveMap);
   const finalHandIn = wrapUp && pinnedQuest == null && character?.live && log?.live &&
     candidates.filter(step => step.kind === "turnin" && ready.has(step.questId) && step.source === "live" && step.where.mapId === liveMap)
       .map(step => ({ step, distance: direction(here, step.where)?.distance }))
@@ -152,6 +156,7 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
   const choices = [
     ["accepted-detour", session.detourQuest && accepted],
     ["pinned", candidates.find(step => step.questId === pinnedQuest)],
+    ["continue-chain", chainStep],
     ["wrap-up", finalHandIn],
     [["pinned", "wrap-up", null].includes(session.nextChoice) ? "existing-stop" : session.nextChoice, !moved && candidates.find(step => step.key === session.nextKey)],
     ["requested-repair", candidates.find(step => step.kind === "repair")],

@@ -7,12 +7,12 @@ const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 function harness({ step, voices = [{ id: "Microsoft Zira", culture: "en-US", name: "Zira" }], on = false } = {}) {
   const store = new Map(on ? [["bf-spoken-steps-v1", JSON.stringify({ on: true })]] : []), spoken = [], listeners = {};
   let intervals = 0;
-  const current = { step };
+  const current = { step, quiet: false, profileId: "p1", at: Date.now() };
   const ctx = {
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     document: { readyState: "complete", addEventListener: (e, f) => { listeners[e] = f; }, querySelectorAll: () => [] },
-    setInterval: () => ++intervals, clearInterval: () => {}, Date,
-    window: { backstage: { nextStep: async () => ({ profileId: "p1", step: current.step }), voiceCapabilities: async () => ({ synthesis: { available: voices.length > 0, voices } }), voiceSpeak: async (input) => { spoken.push(input); return { phase: "starting" }; } } },
+    setInterval: () => ++intervals, clearInterval: () => {}, Date: { now: () => current.at },
+    window: { backstage: { nextStep: async () => ({ profileId: current.profileId, quiet: current.quiet, step: current.step }), voiceCapabilities: async () => ({ synthesis: { available: voices.length > 0, voices } }), voiceSpeak: async (input) => { spoken.push(input); return { phase: "starting" }; } } },
   };
   vm.createContext(ctx); vm.runInContext(read("src/renderer/spoken-steps.js"), ctx);
   const click = (act) => listeners.click({ target: { closest: () => ({ dataset: { spokenAct: act } }) } });
@@ -47,6 +47,22 @@ test("without a Windows voice it says so instead of failing", async () => {
   const h = harness({ voices: [], step: { kind: "zone", title: "Head to The Barrens", spoken: "Head to The Barrens." } });
   h.click("toggle"); await flush();
   assert.equal(h.spoken.length, 0); assert.match(h.S.control(), /No Windows voice is installed/);
+});
+
+test("combat defers speech, rereads the current stop afterward and keeps separate character identity", async () => {
+  const h = harness({ step: { kind: "turnin", questId: 1, title: "Old", spoken: "Old stop" } });
+  h.current.quiet = true;
+  h.click("toggle"); await flush();
+  h.click("again"); await flush();
+  assert.equal(h.spoken.length, 0);
+  h.current.step = { kind: "turnin", questId: 2, title: "New", spoken: "New stop" };
+  h.current.quiet = false;
+  h.S.start(); await flush();
+  assert.deepEqual(h.spoken.map(item => item.text), ["New stop"]);
+  h.current.profileId = "p2";
+  h.current.at += 9000;
+  h.S.start(); await flush();
+  assert.equal(h.spoken[1]?.profileId, "p2");
 });
 
 test("spoken steps are wired: handler, preload, Now control, script, help", () => {

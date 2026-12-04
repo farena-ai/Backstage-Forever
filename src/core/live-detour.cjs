@@ -1,5 +1,6 @@
 "use strict";
 
+const { createHash } = require("node:crypto");
 const { matchingLiveFrame } = require("./character-freshness.cjs");
 const { FRESH_MS } = require("./live-bridge.cjs");
 const { usable } = require("./build-compat.cjs");
@@ -153,11 +154,13 @@ function gainText(stops) {
 }
 
 /** Offer a small route comparison from trusted, already collected game observations. */
-function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trainerPack, travelPack, cooperative, supplyStops = [] } = {}) {
+function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, allowPinnedPreview = false,
+  trainerPack, travelPack, cooperative, supplyStops = [] } = {}) {
   if (advice?.status !== "ok" || !profile?.id || (advice.profileId != null && advice.profileId !== profile.id) ||
-      pinnedQuest != null || !advice.character?.live || advice.character.dead) return null;
+      !advice.character?.live || advice.character.dead ||
+      (pinnedQuest != null && (!allowPinnedPreview || advice.nextAction?.questId !== pinnedQuest))) return null;
   const frame = matchingLiveFrame(profile, liveStatus);
-  if (!frame || frame.dead || frame.combat || !Number.isFinite(frame.ageMs) || frame.ageMs < 0 || frame.ageMs > FRESH_MS ||
+  if (!frame || frame.dead || frame.combat || frame.afk || !Number.isFinite(frame.ageMs) || frame.ageMs < 0 || frame.ageMs > FRESH_MS ||
       !samePosition(frame.position, advice.character.position)) return null;
   const log = completeQuestLog(frame, advice.log);
   const original = log && currentStop(advice.nextAction, log);
@@ -182,14 +185,16 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, trai
   const added = chooseAdditions(start, original, [...nearbyTurnIns, ...suppliers, ...trainers], direct + allowance);
   if (!added.length) return null;
   const stops = [...added, original];
-  const material = added.map(step => step.key).sort().join(",");
+  const material = stops.map(step => [step.key, step.where.x, step.where.y, step.evidence, step.npcId, step.destination])
+    .sort(([a], [b]) => a.localeCompare(b));
+  const receipt = createHash("sha256").update(JSON.stringify(material)).digest("hex").slice(0, 24);
   const partyGoal = cooperative?.stage === "turn-in" && cooperative.ownReady && cooperative.ready > 1
     && stops.find(step => step.kind === "turnin" && step.questId === cooperative.questId)?.questId;
   const reputation = stops.find(step => step.reputation)?.reputation;
   const reward = reputation
     ? ` The reference lists ${reputation.estimated ? "about " : ""}${reputation.amount} ${reputation.faction} reputation toward ${reputation.target} as a hand-in reward.` : "";
   return structuredClone({
-    key: [player.mapId, anchor.mapId, original.key, material, road?.id || "local", partyGoal || ""].join("|"),
+    key: [player.mapId, anchor.mapId, original.key, receipt, road?.id || "local", partyGoal || ""].join("|"),
     status: "opportunity", original, first: stops[0], stops, added,
     why: `You can ${gainText(stops)} near your current destination.${reward}${partyGoal ? " Your party is ready for one of these hand-ins." : ""}`,
     comparison: {
