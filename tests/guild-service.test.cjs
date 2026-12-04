@@ -40,6 +40,29 @@ async function leaderGuild(fake) {
 }
 const stateFile = (d) => fs.readFileSync(path.join(d.dir, "live", "guild-state.json"), "utf8");
 
+test("local planning reads only an upcoming server-confirmed commitment for the matching character", async () => {
+  let now = Date.parse("2026-12-04T01:00:00Z");
+  const service = new GuildService({ now: () => now });
+  const event = EVENT({ at: new Date(now + 10 * 60000).toISOString() });
+  const guild = { guildId: "g_ashen", character: ABEL, faction: "horde", events: [event],
+    signups: { [event.id]: [{ who: ABEL, answer: "healer", version: 2, via: "desktop" }] } };
+  service.state.guilds.push(guild);
+  const owner = { ...ABEL, faction: "Horde" };
+  assert.equal(service.upcomingCommitment(owner), null);
+  service.guildCall = async () => structuredClone({ events: [event], signups: guild.signups });
+  await service.refreshEvents(G.memberId(guild));
+  assert.deepEqual(service.upcomingCommitment(owner), { title: event.title, at: guild.events[0].at, role: "healer" });
+  assert.equal(service.upcomingCommitment({ ...owner, realm: "Other Realm" }), null);
+  guild.signups[event.id][0].answer = "maybe";
+  assert.equal(service.upcomingCommitment(owner), null);
+  guild.signups[event.id][0].answer = "healer";
+  guild.events[0].cancelled = true;
+  assert.equal(service.upcomingCommitment(owner), null);
+  guild.events[0].cancelled = false;
+  now += 120 * 60000;
+  assert.equal(service.upcomingCommitment(owner), null);
+});
+
 test("expedition forwards only the displayed revision and rejects a response after leaving", async () => {
   const service = new GuildService();
   const guild = { guildId: "g_ashen", character: ABEL, member: "private-fixture-token" };

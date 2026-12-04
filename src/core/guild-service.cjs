@@ -210,6 +210,7 @@ class GuildService extends EventEmitter {
     Object.assign(this, { community, live, feed, setHandoff, getSaved, getPlan, now, randomId, timers });
     this.dir = dir ? path.join(dir, "live") : null;
     this.state = this.read();
+    this.eventReceipts = new WeakMap();
     this.board = { listings: new Map(), heard: new Map(), loadedAt: 0, error: null };   // the realm board: memory only
     this.party = null; this.partyAt = 0;                                              // the current group from the game: memory only
     this.pending = new Set();                                                         // what changed since the game last read the hand-off
@@ -278,6 +279,22 @@ class GuildService extends EventEmitter {
   }
   has(id) { return this.state.guilds.some((g) => memberId(g) === id); }
   guildOf(character) { return character ? this.state.guilds.find((g) => sameWho(g.character, character)) || null : null; }
+  upcomingCommitment(profile) {
+    if (!faction(profile?.faction)) return null;
+    const guild = this.guildOf(who(profile)), now = this.now();
+    const receipt = guild && this.eventReceipts.get(guild);
+    if (!receipt || guild.faction !== faction(profile.faction) || now < receipt.at || now - receipt.at > 60 * 60_000) return null;
+    for (const event of guild.events) {
+      const start = Date.parse(event.at);
+      if (event.cancelled || !Number.isFinite(start) || start <= now || start - now > 90 * 60_000) continue;
+      const signup = guild.signups[event.id]?.find(row => sameWho(row.who, guild.character));
+      const verified = receipt.rows.get(event.id);
+      if (verified && verified.eventVersion === event.version && verified.signupVersion === signup?.version && verified.role === signup.answer) {
+        return { title: event.title, at: event.at, role: signup.answer };
+      }
+    }
+    return null;
+  }
 
   // -------- network plumbing
   async call(method, route, { body, member } = {}) {
@@ -419,6 +436,13 @@ class GuildService extends EventEmitter {
       const kept = { events: g.events.filter((e) => serverIds.has(e.id) || this.gameKnown.has(e.id) || this.state.queue.some((q) => q.guildId === mid && q.eventId === e.id)), signups: g.signups };
       const merged = mergeGuild(kept, { events: j.events, signups: j.signups && typeof j.signups === "object" ? j.signups : {} });
       g.events = merged.events; g.signups = merged.signups;
+      const server = mergeGuild(null, j);
+      const rows = new Map();
+      for (const event of server.events) {
+        const mine = server.signups[event.id]?.find(row => sameWho(row.who, g.character));
+        if (ROLES.includes(mine?.answer)) rows.set(event.id, { eventVersion: event.version, signupVersion: mine.version, role: mine.answer });
+      }
+      this.eventReceipts.set(g, { at: this.now(), rows });
       for (const id of merged.changed.events) this.pending.add(`e:${id}`);
       for (const [id, name] of merged.changed.signups) this.pending.add(`s:${id}:${lower(name)}`);
       this.save(); this.updateHandoff(); this.changed("events");

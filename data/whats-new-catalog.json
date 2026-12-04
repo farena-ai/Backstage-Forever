@@ -9266,6 +9266,16 @@
           "text": "See what changed while you were away. BF checks the returning character’s fresh data for confirmed turn-ins and newly ready quests. When the next documented quest is already in the live log and mapped in your current zone, BF can continue the chain."
         },
         {
+          "id": "automatic-now-guild-commitment",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Keep time free for an upcoming guild event. A recently confirmed sign-up takes priority over an optional errand when the event is about to start. Open Guild to check the meeting point."
+        },
+        {
           "id": "automatic-now-quiet-voice",
           "kind": "improved",
           "platforms": [

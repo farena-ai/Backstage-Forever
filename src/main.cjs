@@ -1106,13 +1106,15 @@ app.whenReady().then(async () => {
     const skipped = dismissedTrips.get(profileId);
     const pinnedQuest = stepOptions(profileId).pinnedQuest;
     const options = buildAutomaticOpportunities({ ...advice, profileId }, {
-      detour, profile, liveStatus, dungeon: currentCampaign(profileId)?.dungeon,
+      detour, profile, liveStatus, dungeon: currentCampaign(profileId)?.dungeon, commitment: guildService?.upcomingCommitment(profile),
     });
     const tripDismissed = options.trip && skipped?.day === new Date().toDateString() && skipped.keys.includes(options.trip.key);
     if (tripDismissed) options.trip = null;
     if (options.trip) options.trip.canTake = options.trip.step.kind === "turnin" && pinnedQuest == null &&
       advice.expedition?.next?.choice !== "accepted-detour";
-    return { ...advice, detour: tripDismissed ? null : detour, recovery, automaticOptions: options, opportunity: currentOpportunity(profileId, advice) };
+    const deadline = options.preparation?.page === "guild";
+    return { ...advice, detour: tripDismissed || deadline ? null : detour, recovery, automaticOptions: options,
+      opportunity: deadline ? null : currentOpportunity(profileId, advice) };
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();

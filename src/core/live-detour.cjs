@@ -24,7 +24,7 @@ const text = value => typeof value === "string" && value.trim() && value.length 
 function completeQuestLog(frame, log) {
   const rows = frame.questLog;
   if (!log?.live || !Array.isArray(log.ready) || !Array.isArray(log.active) ||
-      !Array.isArray(rows) || !rows.length || rows.length > MAX_QUESTS ||
+      !Array.isArray(rows) || rows.length > MAX_QUESTS ||
       rows.length !== log.inLog || log.ready.length + log.active.length !== rows.length) return null;
   const entries = new Map();
   let hash = 0;

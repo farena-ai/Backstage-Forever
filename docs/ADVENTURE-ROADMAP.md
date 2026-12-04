@@ -12,6 +12,7 @@ The desktop starts an untimed plan when it sees the selected character's matchin
 | Continue a quest chain | A new confirmed live hand-in can advance to its documented successor when that quest is already in the matching live log and the stop is in the current zone. Pins stay first. |
 | Return to a character | A short local recap explains newly ready quests, confirmed turn-ins and a meaningful next-stop change. It is dismissible and scoped to the character. |
 | Prepare for a run | A plan scheduled for today or tomorrow surfaces its first evidenced preparation action alongside the route. Another character’s plan stays out of the cue. |
+| Make time for the guild | A recent server-confirmed sign-up can put an imminent event ahead of an optional errand. Open Guild to review the latest meeting point. The character’s pinned quest stays in place. |
 | Hear fewer interruptions | Opt-in spoken guidance waits through combat, death or AFK and reads a current step once play resumes. |
 
 The group, profession, reputation, travel, and reference workflows below include features already available in BF and further milestones. Broader exact entrances, two-client shared plans, live stock, and travel-time coverage still depend on qualified evidence and hands-on acceptance.

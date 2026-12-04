@@ -107,3 +107,20 @@ test("only offers a short finish in the current map with a still-ready, verified
   context.liveStatus.frame.turnedIn = [301];
   assert.equal(buildAutomaticOpportunities(advice, context).shortFinish, null);
 });
+
+test("an imminent accepted guild commitment replaces the extra errand and preserves the main stop", () => {
+  const { advice, context } = fixture();
+  context.now = Date.parse("2026-12-04T01:00:00Z");
+  context.commitment = { at: "2026-12-04T01:08:00Z", title: "Guild dungeon", role: "healer" };
+  const options = buildAutomaticOpportunities(advice, context);
+  assert.equal(options.trip, null);
+  assert.equal(options.preparation.page, "guild");
+  assert.match(options.preparation.detail, /healer/);
+  assert.equal(advice.nextAction.key, "hand-in:300");
+  context.commitment.at = "2026-12-04T01:20:00Z";
+  assert.equal(buildAutomaticOpportunities(advice, context).trip.step.key, "hand-in:301");
+  context.commitment.at = "2026-12-04T01:08:00Z";
+  advice.log = { live: true, inLog: 0, active: [], ready: [] };
+  context.liveStatus.frame.questLog = [];
+  assert.equal(buildAutomaticOpportunities(advice, context).preparation.page, "guild");
+});

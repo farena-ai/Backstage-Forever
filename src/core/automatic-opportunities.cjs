@@ -43,7 +43,7 @@ function shortFinishOption(advice, log, here) {
     step: structuredClone(nearest) };
 }
 
-function buildAutomaticOpportunities(advice, { detour, profile, liveStatus, dungeon, dismissed = [] } = {}) {
+function buildAutomaticOpportunities(advice, { detour, profile, liveStatus, dungeon, commitment, now = Date.now(), dismissed = [] } = {}) {
   const none = { trip: null, shortFinish: null, preparation: null };
   if (advice?.status !== "ok" || !profile?.id || advice.profileId !== profile.id || !advice.character?.live ||
       advice.character.dead || advice.automaticPlan?.status === "held") return none;
@@ -54,9 +54,13 @@ function buildAutomaticOpportunities(advice, { detour, profile, liveStatus, dung
   if (!log) return none;
   const run = [dungeon?.next, ...(dungeon?.upcoming || [])].find(row => row?.profileId === profile.id &&
     row.daysRemaining >= 0 && row.daysRemaining <= 1 && row.kind !== "checks-complete" && PREPARATION_PAGES.has(row.page));
-  const preparation = run ? { name: run.name, title: run.title, detail: run.detail, page: run.page, evidence: run.evidence } : null;
+  const start = Date.parse(commitment?.at), imminent = start > now && start - now <= 15 * 60_000;
+  const preparation = imminent ? { name: commitment.title, title: "Your guild event starts soon",
+    detail: `You signed up as ${commitment.role}. Open Guild to review the meeting point before adding another stop.`,
+    page: "guild", evidence: "Recently synced guild sign-up" }
+    : run ? { name: run.name, title: run.title, detail: run.detail, page: run.page, evidence: run.evidence } : null;
   return {
-    trip: advice.expedition?.wrapUp ? null : tripCompanion(advice.nextAction, detour, log, dismissed),
+    trip: advice.expedition?.wrapUp || imminent ? null : tripCompanion(advice.nextAction, detour, log, dismissed),
     shortFinish: shortFinishOption(advice, log, frame.position),
     preparation: advice.expedition?.wrapUp ? null : preparation,
   };

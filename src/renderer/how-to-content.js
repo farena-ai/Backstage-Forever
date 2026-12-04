@@ -71,7 +71,8 @@
     ["When Now or World Map offers a useful stop near your main destination, choose Preview stops on map. Your original plan stays in place.",
      "Use Not now on Now to skip that extra suggestion. Check any listed vendor stock or trainer skills in WoW.",
      "Open Only have a few minutes? for a verified nearby hand-in when available. Walking time can be unknown.",
-     "If an upcoming dungeon belongs to this character, Now can show a preparation check. Open it to review the dated evidence and the rest of your checklist."]);
+     "If an upcoming dungeon belongs to this character, Now can show a preparation check. Open it to review the dated evidence and the rest of your checklist.",
+     "If your guild sign-up was recently confirmed and the event starts soon, open Guild from its reminder to check the meeting point."]);
   topic("play", "live-opportunity", "now", "Catch a nearby hand-in while you play", "live opportunity catch nearby ready quest turn-in hand-in map companion keep route get unstuck",
     ["Play with Live Link connected. When BF confirms a newly actionable hand-in nearby, the same opportunity appears on Now, World Map, and Companion.",
      "Choose Show on map to see the receiver, or dismiss the opportunity and keep your current route.",
