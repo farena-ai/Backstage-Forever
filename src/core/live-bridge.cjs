@@ -962,7 +962,7 @@ class LiveBridge {
     if (!this.frame || this.now() - this.frame.receivedAt > FRESH_MS) return false;
     // An unchanged strip stays live while its heartbeat moves; a compact strip whose heartbeat
     // froze (hung game UI) is a picture, not a live game.
-    const paintsHeartbeat = this.frame.version === V4.version || this.frame.version === HAIRLINE.version || (this.frame.version === VERSION && this.frame.heartbeat);
+    const paintsHeartbeat = this.frame.version === V4.version || this.frame.version === HAIRLINE.version;
     if (paintsHeartbeat && this.frame.changedAt && this.now() - this.frame.changedAt > HEARTBEAT_STALE_MS) return false;
     return true;
   }

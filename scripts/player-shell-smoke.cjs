@@ -393,7 +393,7 @@ const { defaultState } = require("../src/core/validation.cjs");
       assert.equal(await button.getAttribute("aria-current"), "page");
     }
     for (const [section, tabs] of [
-      ["Adventure", ["Next step", "Professions", "Practice Lab"]],
+      ["Adventure", ["Journal", "Professions", "Practice Lab"]],
       ["Settings", ["Game connection", "AI connection", "Updates"]],
       ["Help", ["Field guide", "How-To"]],
     ]) {

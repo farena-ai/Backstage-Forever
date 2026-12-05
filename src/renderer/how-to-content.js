@@ -79,7 +79,7 @@
      "Choose Show on map to see the receiver, or dismiss the opportunity and keep your current route.",
      "If you’re blocked, ask Companion “Get me unstuck.” It checks your current step and looks for a verified hand-in nearby when character sharing is enabled."]);
   topic("play", "adventure", "adventure", "Choose a goal and plan a session", "adventure director discovery mode hints what if goal pin",
-    ["Open Adventure → Next step and choose what you want to work on.",
+    ["Open Adventure → Journal and choose what you want to work on.",
      "Review the suggested steps and pin a quest, profession, or reputation goal when offered.",
      "Use Discovery Mode if you prefer to reveal details yourself."]);
   topic("play", "map", "world-map", "Find and follow a point on World Map", "map pin waypoint focus on my plan directions coordinates filter living atlas",

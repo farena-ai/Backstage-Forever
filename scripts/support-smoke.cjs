@@ -111,7 +111,7 @@ const { defaultState } = require("../src/core/validation.cjs"), { testWindow } =
       await app.evaluate(() => { supportFixture.hold = true; supportFixture.release = null; }); await prepare().click(); await mainWait("release");
       await page.getByText("Preparing a local report…", { exact: true }).waitFor(); assert.equal(await copy().isDisabled(), true); assert.equal(await save().isDisabled(), true); assert.equal(await page.locator("[data-support-preview]").textContent(), "");
       await navigate(page,"adventure"); await app.evaluate(() => { supportFixture.hold = false; supportFixture.release(); });
-      await page.waitForFunction(() => page === "adventure" && document.querySelector("#page-heading")?.textContent === "Adventure / Next step"); assert.equal(await page.locator("[data-support]").count(), 0);
+      await page.waitForFunction(() => page === "adventure" && document.querySelector("#page-heading")?.textContent === "Adventure / Journal"); assert.equal(await page.locator("[data-support]").count(), 0);
       await navigate(page, "guide"); assert.equal(await copy().isDisabled(), true); assert.equal(await page.locator("[data-support-preview]").innerText(), "");
     });
     await check("preparation error is fixed text and retry works", async () => {

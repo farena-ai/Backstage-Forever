@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { beginRendererAction, finishRendererAction } = require("./renderer-action-fixture.cjs");
 const routes = {
   now: ["Now"],
-  adventure: ["Adventure", "Next step"],
+  adventure: ["Adventure", "Journal"],
   "quest-guide": ["Quests"],
   "world-map": ["World Map"],
   dungeons: ["Adventure", "Dungeons & raids"],
