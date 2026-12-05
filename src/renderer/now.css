@@ -3,7 +3,8 @@
 .now-page { container-type: inline-size; }
 .now-page > .page-hero.compact { align-items: center; margin-bottom: 0; }
 .now-page .ph-copy { align-items: center; }
-.now-page .ph-aside { z-index: 1; }
+.now-page .ph-aside { z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.now-page .ph-aside button { min-height: 32px; }
 .now-page .now-badge-case { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 4px 10px; border: 1px solid #e0b86a; border-radius: 6px; background: #4c2912; color: #fff1ce; font: 700 14px Georgia, serif; white-space: nowrap; }
 .now-page .now-badge-case::before, .now-page .now-badge-case::after { display: none; }
 .now-page .now-badge-case:hover { background: #6b3e1b; }

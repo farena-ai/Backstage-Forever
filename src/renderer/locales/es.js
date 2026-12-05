@@ -982,6 +982,7 @@ window.BF_LOCALE_ES = {
  "Go on foot from": "Ve a pie desde",
  "Go through any race's route step by step: ✓ keeps a step, ✗ leaves it out, ↑ ↓ move it. Your review shows here at once;": "Recorre la ruta de cualquier raza paso a paso: ✓ conserva un paso, ✗ lo deja fuera, ↑ ↓ lo mueven. Tu revisión se muestra aquí al momento;",
  "Goal reached.": "Meta alcanzada.",
+ "Goals and notes, every zone, a travel planner, dungeons with run history and keys, and professions with a recipe book.": "Objetivos y notas, cada zona, un planificador de viajes, mazmorras con historial de runs y llaves, y profesiones con un recetario.",
  "Gold": "Oro",
  "Gold & prices": "Oro y precios",
  "Gold and prices": "Oro y precios",

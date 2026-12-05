@@ -649,7 +649,7 @@ local HELP_TOPICS={
     }},
     {key='group',index='4 group - dungeons, parties, guild and raid',head='Dungeons and groups (/bf help group):',lines={
         '/bf atlas - the Instance Atlas: every dungeon and raid with bosses, loot and a tip',
-        '/bf run - the dungeon run panel: bosses left, your quests here, wishes still possible, time in the run',
+        '/bf run - the dungeon run panel: boss status, your quests here, wishes still possible, time in the run',
         '/bf boss - the tip for the boss you target (on or off for the pop-ups)',
         '/bf group - elite, group, dungeon and raid quests in your log, each with a looking-for-group line for your chat box',
         '/bf lfg - the group finder board: looking-for-group lines from the channels you joined; click a row to whisper, /bf lfg post DUNGEON writes your own line',

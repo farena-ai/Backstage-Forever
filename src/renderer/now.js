@@ -152,10 +152,10 @@ window.NowView = (() => {
     const back = e?.next?.choice === "accepted-detour" ? '<button type="button" data-now-expedition="skip-detour">Return to previous route</button>' : "";
     const controls = e ? `<p data-expedition-status role="status">${e.restored ? "Resumed expedition · " : ""}${e.fromOutline ? "From a route outline · " : ""}${esc(status[e.status] || (a.character.live ? "Following your live character" : "Following your last save"))} · ${e.completed.length} completed</p>
       ${e.stops.length && ["active"].includes(e.status) ? `<ol class="now-expedition-trail">${e.stops.map((stop, index) => `<li${index === 0 ? ' aria-current="step"' : ""}><strong>${esc(stop.title)}</strong><small>${esc(stop.where.mapName || `Map ${stop.where.mapId}`)} · ${stop.source === "live" ? "Live" : stop.source === "saved" ? "Last saved" : "Reference"}</small></li>`).join("")}</ol>` : ""}
-      <div class="now-actions">${e.next ? '<button type="button" class="primary" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}${back}${resume}${e.reusable ? '<button type="button" data-now-expedition="copy-outline">Copy route outline</button>' : ""}<button type="button" data-now-expedition="end">End expedition</button></div>`
+      <div class="now-actions">${e.next ? '<button type="button" data-now-expedition="map">Show next stop</button>' : ""}${e.next?.manual ? '<button type="button" data-now-expedition="mark">Mark visit done</button>' : ""}${back}${resume}${e.reusable ? '<button type="button" data-now-expedition="copy-outline">Copy route outline</button>' : ""}<button type="button" data-now-expedition="end">End expedition</button></div>`
       : `<div class="now-expedition-controls"><label>Session length<select aria-label="Expedition session length" data-expedition-field="minutes">${[15,30,60].map(minutes => `<option value="${minutes}"${minutes === expeditionDraft.minutes ? " selected" : ""}>${minutes} minutes</option>`).join("")}</select></label>
         <label class="check-label"><input type="checkbox" data-expedition-field="repairs"${expeditionDraft.repairs ? " checked" : ""}> Include repairs</label>
-        <button type="button" class="primary" data-now-expedition="start">Start expedition</button></div>${outlineControls()}`;
+        <button type="button" data-now-expedition="start">Start expedition</button></div>${outlineControls()}`;
     if (!e && a.automaticPlan) return `<details class="now-expedition now-timed" data-now-expedition-card data-now-timed><summary data-expedition-heading>Plan a timed expedition</summary>${controls}</details>`;
     return `<article class="now-expedition" data-now-expedition-card><header><img src="art/icons/adventure-compass.png" alt="" width="50" height="50"><div><h2 tabindex="-1" data-expedition-heading>Live expedition</h2><p>${e ? e.status === "parked" ? "Ready to resume" : e.wrapUp ? "Wrapping up" : `${e.minutes} minute session` : "Group nearby quests and useful stops."}</p></div></header>${controls}</article>`;
   }
@@ -169,7 +169,7 @@ window.NowView = (() => {
       <p data-now-outline-message role="status">${esc(outlineMessage)}</p>
       ${outline ? `<div data-now-outline-preview><p>${heading}</p>${stops ? `<ol>${stops}</ol>` : "<p>No verified stops in this character’s current zone.</p>"}
         ${outline.unavailable.length ? `<p>${outline.unavailable.length} unavailable for this character here.</p>` : ""}
-        ${stops ? '<button type="button" class="primary" data-now-expedition="start-outline">Start this outline</button>' : ""}</div>` : ""}
+        ${stops ? '<button type="button" data-now-expedition="start-outline">Start this outline</button>' : ""}</div>` : ""}
     </details>`;
   }
   function automaticPlanControls(plan) {

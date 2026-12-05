@@ -63,7 +63,7 @@ Human checks, not claimed by this branch: a real Forever login, two WoW windows 
 
 ## Built on `fix/player-clarity`
 
-Implemented on `fix/player-clarity`: defects 1–17, the shorter page banner, one next action with the rest of the plan underneath, map focus from that action, 11px pin counts, and Adventure as a journal that points back to Now.
+Implemented on `fix/player-clarity`: defects 1–17, the shorter everyday pages, one gold next action, map focus from that action, 11px pin counts, an unknown-position map that does not pretend a zone is selected, and Adventure as a journal that points back to Now.
 
 A configured Forever folder now captures only that `Wow.exe`. If that process is not running, the reader does not fall back to another game window. A real login with two WoW windows is still a human check.
 

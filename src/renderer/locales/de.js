@@ -977,6 +977,7 @@ window.BF_LOCALE_DE = {
  "Go on foot from": "Geh zu Fuß von",
  "Go through any race's route step by step: ✓ keeps a step, ✗ leaves it out, ↑ ↓ move it. Your review shows here at once;": "Geh die Route jedes Volks Schritt für Schritt durch: ✓ behält einen Schritt, ✗ lässt ihn weg, ↑ ↓ verschieben ihn. Deine Prüfung erscheint hier sofort;",
  "Goal reached.": "Ziel erreicht.",
+ "Goals and notes, every zone, a travel planner, dungeons with run history and keys, and professions with a recipe book.": "Ziele und Notizen, jedes Gebiet, ein Reiseplaner, Dungeons mit Lauf-Verlauf und Schlüsseln und Berufe mit Rezeptbuch.",
  "Gold & prices": "Gold & Preise",
  "Gold and prices": "Gold und Preise",
  "Gold baron": "Goldbaron",

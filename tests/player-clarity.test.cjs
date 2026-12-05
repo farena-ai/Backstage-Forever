@@ -114,3 +114,15 @@ test("a moved game folder is not still connected or addon-current", async () => 
   assert.equal(status.addonCurrent, false);
   assert.equal(status.addonInstalled, false);
 });
+
+test("an unknown map does not invent a zone, and dungeon help does not call unrecorded bosses left", async () => {
+  const map = await fs.readFile(path.join(__dirname, "../src/renderer/world-map.js"), "utf8");
+  const help = await fs.readFile(path.join(__dirname, "../addon/BackstageForever/BackstageForeverAssist.lua"), "utf8");
+  const now = await fs.readFile(path.join(__dirname, "../src/renderer/now.js"), "utf8");
+  assert.match(map, /Your position is unknown/);
+  assert.match(map, /Position unknown/);
+  assert.match(map, /model\.mapId == null \? `<option value="" selected>Position unknown<\/option>`/);
+  assert.match(help, /boss status, your quests here/);
+  assert.doesNotMatch(help, /bosses left/);
+  assert.doesNotMatch(now, /class="primary" data-now-expedition/);
+});

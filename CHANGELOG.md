@@ -10,6 +10,7 @@
 - Presets change what you see, not what you share. Faster looting and auto-dismount stay off in every preset and say what they do.
 - The route scroll hides in combat, while dead, and while AFK, and does not rank stops from the middle of the map when your position is unknown.
 - If two game windows are open, the live reader follows the Forever folder you configured and does not read the other one.
+- An unknown map says the position is unknown instead of selecting a blank zone. Section descriptions no longer sit above the page. The next step keeps the gold button.
 
 ## 1.29.10 - Follow WoW and clearer updates
 
