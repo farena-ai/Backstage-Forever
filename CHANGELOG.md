@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.32.1 - One true next step
+## 1.32.2 - Windows startup recovery
+
+- Restores Windows startup by including the missing ZIP dependency. If 1.32.1 will not open, run the 1.32.2 Windows installer over your existing installation to keep your local journal and settings.
+- The production release checks the exact staged installer before offering it to players.
+
+## 1.32.1 - One true next step (withdrawn)
 
 - A fresh install shows the first-save instructions instead of spinning on “Working out your next move…”.
 - An unknown position is not shown as Orgrimmar, and a last save says “Last saved here”.

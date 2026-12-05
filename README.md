@@ -11,7 +11,7 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
-**1.32.1:** one next step, an unknown place stays unknown, and setup does not turn the live link back on. See the [1.32.1 notes](docs/releases/1.32.1.md).
+**1.32.2:** restores Windows startup and includes the Now, map, and live-link improvements from 1.32.1. See the [1.32.2 notes](docs/releases/1.32.2.md).
 
 **1.7:** [The painted field journal](docs/releases/1.7.0.md) brings new art to the welcome tour, desktop pages, and in-game banners, with tailored illustrations for the Ledger and other previously plain surfaces.
 

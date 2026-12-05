@@ -72,7 +72,9 @@ Run `npm run build:whats-new` and commit `data/whats-new-catalog.json` with the 
 
 Keep the package, lockfile, addon TOC and capture versions aligned; set `releaseChannel` explicitly. Test and sign from a clean release-branch commit. Record the commit, tree, installer length and SHA-256, publisher, timestamp and packaged acceptance before opening the release PR. Require the hosted checks on that exact head and verify that the merged tree matches it before staging anything.
 
-The production workflow uses the verified Windows installer staged in a draft for the exact release commit. Only after verifying the staged bytes should the publisher push the corresponding `vMAJOR.MINOR.PATCH` tag. The workflow verifies the installer and signs the update manifest separately. Do not manually publish or upload competing builds; verify the public downloads and updater after the workflow finishes. Keep private keys out of command lines, logs and source.
+For signed acceptance, install 7-Zip in its default Windows location and run `npm run test:packaged -- "dist/signed/Backstage-Forever-<version>-Windows-x64-Setup.exe"`. This extracts the exact installer into a disposable folder and opens BF with a fresh test profile. It also verifies the packaged ZIP dependencies. The currently installed copy and its profile are left alone.
+
+The production workflow uses the verified Windows installer staged in a draft for the exact release commit. Only after verifying the staged bytes should the publisher push the corresponding `vMAJOR.MINOR.PATCH` tag. Before signing the update manifest, the workflow verifies the installer signature and repeats packaged acceptance on the staged installer's payload. Do not manually publish or upload competing builds; verify the public downloads and updater after the workflow finishes. Keep private keys out of command lines, logs and source.
 
 App checks run only while open. No watcher service, scheduled task, cron, chat automation or recurring polling job is created. Tag-triggered CI produces releases only when deliberately triggered.
 

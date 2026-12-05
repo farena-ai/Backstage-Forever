@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises"),
   os = require("node:os");
 const crypto = require("node:crypto");
+const { execFileSync } = require("node:child_process");
 const { testWindow, launch: launchElectron } = require("./test-window.cjs");
 const { checkedPackagedRoot, closePackagedApp, cleanupPackagedRun } = require("./packaged-cleanup.cjs");
 function isInside(parent, target) {
@@ -68,7 +69,18 @@ async function sourceFiles(folder, prefix = "src") {
     assert.ok(!isInside(repo, runRoot) && runRoot !== repo,
       "Packaged acceptance must run outside the development checkout");
     await checkedPackagedRoot(temp, runRoot);
-    await fs.cp(path.join(repo, "dist", "win-unpacked"), appDir, { recursive: true });
+    const installer = process.argv[2];
+    if (installer) {
+      // Inspect the actual NSIS payload without installing it over a player's copy.
+      const sevenZip = path.join(process.env.ProgramFiles || "C:/Program Files", "7-Zip", "7z.exe");
+      const payload = "app-64.7z";
+      const extract = (args) => execFileSync(sevenZip, args, { cwd: runRoot, windowsHide: true });
+      extract(["e", "-y", path.resolve(installer), "$PLUGINSDIR/" + payload]);
+      extract(["x", "-y", path.join(runRoot, payload), "-o" + appDir]);
+      console.log("Testing the staged Windows installer payload.");
+    } else {
+      await fs.cp(path.join(repo, "dist", "win-unpacked"), appDir, { recursive: true });
+    }
     await fs.mkdir(path.join(data, "updates"), { recursive: true });
     await fs.mkdir(path.join(data, "knowledge-v1"), { recursive: true });
     await fs.mkdir(path.join(data, "desk"), { recursive: true });
@@ -200,7 +212,7 @@ async function sourceFiles(folder, prefix = "src") {
       "Packaged source, reference data, notices and pinned update key must match reviewed source bytes",
     );
     const lock = require("../package-lock.json");
-    const criticalDependencies = ["cross-spawn", "yauzl"];
+    const criticalDependencies = ["cross-spawn", "yauzl", "pend"];
     const packagedDependencies = await app.evaluate(({ app }, names) => {
       const fs = process.getBuiltinModule("node:fs");
       const path = process.getBuiltinModule("node:path");

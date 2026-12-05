@@ -40,13 +40,14 @@ test("validation and tag publication require acquisition, Compass, Professions a
   assert.match(release, /secrets\.BF_UPDATE_SIGNING_KEY/);
 });
 
-test("stable update manifests are signed only after checking the staged Authenticode installer", () => {
+test("stable update manifests are signed only after verifying and launching the staged installer", () => {
   const release = read(".github/workflows/release.yml");
   const start = release.indexOf("- name: Verify staged Windows publisher signature");
   const end = release.indexOf("- name: Sign application update manifest");
   assert.ok(start >= 0 && start < end);
   const gate = release.slice(start, end);
   for (const proof of ["Get-AuthenticodeSignature", "TimeStamperCertificate", "Frank Arena", "ProductVersion", "targetCommitish", "GITHUB_SHA"]) assert.ok(gate.includes(proof), proof);
+  assert.match(gate.replace(/\r\n/g, "\n"), /- name: Test the staged Windows installer payload\n        if: env\.RELEASE_CHANNEL == 'stable'\n        shell: pwsh\n        timeout-minutes: 10\n        run: npm run test:packaged -- "dist\/Backstage-Forever-\$env:RELEASE_VERSION-Windows-x64-Setup\.exe"/);
   assert.match(release, /if \(\$env:RELEASE_CHANNEL -cne 'stable'\).*\$files \+=/);
 });
 
