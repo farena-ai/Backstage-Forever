@@ -193,7 +193,7 @@ window.WorldMapView = (() => {
   function page() {
     return `<section class="world-map-page" data-world-map>
       <header class="wm-head">
-        <div class="wm-banner"><span class="wm-banner-eyebrow">World map</span><h1 data-wm-title>${esc(model?.mapName || "Your world")}</h1><span class="wm-live" data-wm-live></span></div>
+        <div class="wm-banner"><span class="wm-banner-eyebrow">World map</span><h1 data-wm-title>${esc(model?.mapName || (model?.mapId == null ? "Your position is unknown" : "Your world"))}</h1><span class="wm-live" data-wm-live></span></div>
         <form class="wm-search" data-wm-search><input type="search" name="q" maxlength="80" placeholder="NPC, trainer, herb…" aria-label="Find on the map"><button type="submit">Find</button></form>
         <label class="wm-zone">Zone <select data-wm-zone aria-label="Choose zone"></select></label>
       </header>
@@ -208,9 +208,9 @@ window.WorldMapView = (() => {
               <button type="button" data-wm-act="reset" title="Whole zone">Whole zone</button>
             </div>
             <div class="wm-tool-group" role="group" aria-label="Radar and journey">
-              <button type="button" data-wm-act="radar" title="Pop out radar">Radar</button>
-              <button type="button" data-wm-act="replay" title="Replay my path this session">Replay path</button>
-              <button type="button" data-wm-act="share" title="Save a picture of my path this session">Save path image</button>
+              <button type="button" class="wm-quiet" data-wm-act="radar" title="Pop out radar">Radar</button>
+              <button type="button" class="wm-quiet" data-wm-act="replay" title="Replay my path this session">Replay path</button>
+              <button type="button" class="wm-quiet" data-wm-act="share" title="Save a picture of my path this session">Save path image</button>
             </div>
           </div>
           <div class="wm-map-surface">
@@ -546,7 +546,7 @@ window.WorldMapView = (() => {
       drawPin(c.pins[0], c.sx, c.sy, false);
       ctx.save(); if (focused && !c.pins.includes(focused.pin)) ctx.globalAlpha = 0.28;
       ctx.beginPath(); ctx.arc(c.sx + 10, c.sy - 10, 8, 0, 7); ctx.fillStyle = "#7a1f14"; ctx.fill(); ctx.strokeStyle = "#f6dc9a"; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = "#fff3cf"; ctx.font = "700 10px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx + 10, c.sy - 9.5);
+      ctx.fillStyle = "#fff3cf"; ctx.font = "700 11px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx + 10, c.sy - 9.5);
       ctx.restore();
     }
     // The gathering loop reads above the pins it runs through.
@@ -666,7 +666,7 @@ window.WorldMapView = (() => {
     const g = ctx.createRadialGradient(c.sx, c.sy - r * 0.4, 1, c.sx, c.sy, r); g.addColorStop(0, "#5fc3d4"); g.addColorStop(1, "#1f6f80");
     ctx.beginPath(); ctx.arc(c.sx, c.sy, r, 0, 7); ctx.fillStyle = g; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.setLineDash([3, 2.5]); ctx.strokeStyle = "#e9fbff"; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#ffffff"; ctx.font = `700 ${c.pins.length > 99 ? 10 : 11}px 'Source Sans 3', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx, c.sy + 0.5);
+    ctx.fillStyle = "#ffffff"; ctx.font = "700 11px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx, c.sy + 0.5);
     ctx.restore();
   }
   // Dialed-in target: a glowing route from you, a double ring on the target and how far it is.
@@ -1136,12 +1136,14 @@ window.WorldMapView = (() => {
   function liveLine() {
     const n = document.querySelector("[data-wm-live]"); if (!n) return;
     const pl = model?.player;
-    n.textContent = pl?.live ? `● Live · ${pct(pl.live.x)}, ${pct(pl.live.y)}${pl.live.mounted ? " · mounted" : ""}` : pl?.liveElsewhere ? `● Live in ${pl.liveElsewhere.mapName}` : pl?.liveIssue === "unsaved-character" ? "WoW is on a new character · /reload once in game so the app can link it" : pl?.liveIssue === "other-character" ? `${pl?.saved ? "Last saved position · " : ""}WoW is on another character (switch above)` : `${pl?.saved ? "Last saved position · " : ""}${notLive()}`;
+    n.textContent = model?.mapId == null && model?.positionKnown === false && !pl?.live && !pl?.saved && !pl?.liveElsewhere ? "Choose a zone to browse. Nearby places stay hidden until a position is known." : pl?.live ? `● Live · ${pct(pl.live.x)}, ${pct(pl.live.y)}${pl.live.mounted ? " · mounted" : ""}` : pl?.liveElsewhere ? `● Live in ${pl.liveElsewhere.mapName}` : pl?.liveIssue === "unsaved-character" ? "WoW is on a new character · /reload once in game so the app can link it" : pl?.liveIssue === "other-character" ? `${pl?.saved ? "Last saved position · " : ""}WoW is on another character (switch above)` : `${pl?.saved ? "Last saved position · " : ""}${notLive()}`;
     n.classList.toggle("on", Boolean(pl?.live));
   }
   function zoneSelect() {
     const sel = document.querySelector("[data-wm-zone]"); if (!sel || !model) return;
-    sel.innerHTML = model.maps.map((m) => `<option value="${m.mapId}" ${m.mapId === model.mapId ? "selected" : ""}>${esc(m.name)}</option>`).join("") + (model.maps.some((m) => m.mapId === model.mapId) ? "" : `<option value="${model.mapId}" selected>${esc(model.mapName)}</option>`);
+    // Zone ids are our own integers. Names pass through esc() before they enter the markup.
+    const known = model.maps.some((m) => m.mapId === model.mapId);
+    sel.innerHTML = (model.mapId == null ? `<option value="" selected>Position unknown</option>` : "") + model.maps.map((m) => `<option value="${m.mapId}" ${m.mapId === model.mapId ? "selected" : ""}>${esc(m.name)}</option>`).join("") + (model.mapId != null && !known ? `<option value="${model.mapId}" selected>${esc(model.mapName)}</option>` : "");
   }
   function resultsList() {
     const box = document.querySelector("[data-wm-results]"); if (!box) return;
@@ -1173,7 +1175,7 @@ window.WorldMapView = (() => {
       control.querySelector("button").setAttribute("aria-pressed", String(!questDetailsHidden()));
     }
   }
-  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName; attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); resourceAtlas(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); paintDetour(); draw(); }
+  function paintAll() { const t = document.querySelector("[data-wm-title]"); if (t && model) t.textContent = model.mapName || (model.mapId == null ? "Your position is unknown" : "Your world"); attrib(); loadArt(model?.mapId); paintQuestVisibility(); legend(); communityCard(); resourceAtlas(); fillCard(); card(); paintQuestLoop(); liveLine(); zoneSelect(); resultsList(); nearList(); campsList(); heatList(); window.WorldFinders?.paint(model, finderHooks, layers.rare !== false); paintAtlas(); paintDetour(); draw(); }
   // What the gathering loop and rare panels (world-finders.js) may ask of this page.
   const finderHooks = {
     mapId: () => model?.mapId ?? null, redraw: () => draw(),
@@ -1730,6 +1732,7 @@ window.WorldMapView = (() => {
   }
   function focusNextAction(step, profileId) {
     if (!step?.where || !profileId || characterSelectionPending() || profile()?.id !== profileId) return false;
+    onlyPlan = true;
     clearAdvisorPin();
     return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId, questTitle: step.questTitle,
       kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,

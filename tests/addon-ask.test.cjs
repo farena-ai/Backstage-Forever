@@ -126,27 +126,33 @@ print('ok')`);
   assert.equal(again, "ok");
 });
 
-test("the owl opens the app's panel: one open signal, never in combat, and a clear note when the link is off", () => {
+test("the owl requests the app's panel, waits out combat, and explains what Ask needs", () => {
   const out = lua(HARNESS + String.raw`
 assert(BackstageForeverAskOpenSignal==OPEN and #OPEN==5)
 assert(BackstageForeverAskClean(OPEN)=='open','no typed question can be the open signal')
-assert(BackstageForeverAskOpen()=='sent' and sent[1]==OPEN)
-assert(BackstageForeverAskCommand('ask')=='open:sent' and sent[2]==OPEN,'/bf ask opens the panel too')
+-- The real strip accepts the request even with no desktop reader in this fixture.
+button.scripts.OnClick(button)
+assert(sent[1]==OPEN and lastChat():find('Ask needs the desktop app and the live link',1,true))
+assert(not lastChat():lower():find('sent',1,true),'putting a signal on the strip cannot confirm delivery')
+assert(BackstageForeverAskToggle() and sent[2]==OPEN,'old macros still ask for the panel')
 assert(#BackstageForeverAskSettings.recent==0,'opening is not a question')
 -- In combat: it waits and opens when combat ends; /bf ask cancel drops it.
 COMBAT=true
-assert(BackstageForeverAskOpen()=='queued' and #sent==2 and lastChat():find('opens when combat ends',1,true))
+assert(BackstageForeverAskOpen()=='queued' and #sent==2 and lastChat():find('waits until combat ends',1,true))
 COMBAT=false fire('PLAYER_REGEN_ENABLED')
-assert(#sent==3 and sent[3]==OPEN,'opened as soon as combat ends')
+assert(#sent==3 and sent[3]==OPEN and lastChat():find('Ask needs the desktop app and the live link',1,true),'requested as soon as combat ends')
 COMBAT=true BackstageForeverAskOpen() BackstageForeverAskCommand('ask cancel')
 COMBAT=false fire('PLAYER_REGEN_ENABLED') assert(#sent==3,'cancelled')
 -- Live link off: nothing is sent and chat says how to fix it.
 BackstageForeverLiveCommand('live off')
 local waiting=BackstageForeverLiveQuestionStatus().waiting
-assert(BackstageForeverAskOpen()=='off' and BackstageForeverLiveQuestionStatus().waiting==waiting and lastChat():find('/bf live on',1,true))
+assert(BackstageForeverAskOpen()=='off' and BackstageForeverLiveQuestionStatus().waiting==waiting and lastChat():find('/bf live on',1,true) and lastChat():find('Ask needs the desktop app and the live link',1,true))
 BackstageForeverLiveCommand('live on')
--- Old macros calling the toggle still open the panel.
-BackstageForeverAskToggle() assert(sent[#sent]==OPEN,'old macros still ask for the panel')
+assert(BackstageForeverAskOpen()=='busy' and lastChat():find('Ask needs the desktop app and the live link',1,true))
+assert(BackstageForeverLiveQuestionStatus().waiting==waiting and not lastChat():lower():find('sent',1,true))
+BackstageForeverLiveQuestion=nil
+button.scripts.OnClick(button)
+assert(lastChat():find('Ask needs the desktop app and the live link',1,true),'unavailable link explains the requirements')
 print('ok')`);
   assert.equal(out, "ok");
   // The app reads the open signal off the strip as an open, never as a question.
@@ -182,7 +188,7 @@ assert(BackstageForeverAskCommand('ask How do I get to Thunder Bluff?')=='sent')
 assert(sent[1]=='How do I get to Thunder Bluff?')
 assert(chat[#chat-1]=='Backstage Forever: asking the desktop app: "How do I get to Thunder Bluff?"',chat[#chat-1])
 assert(lastChat():find('panel over your game',1,true))
-assert(BackstageForeverAskCommand('ask')=='open:sent' and sent[2]=='\1open')
+assert(BackstageForeverAskCommand('ask')=='open:requested' and sent[2]=='\1open')
 assert(BackstageForeverAskCommand('askhow')~='sent','the word must be ask')
 BackstageForeverLiveCommand('live off')
 assert(BackstageForeverAskCommand('ask anyone there?')=='off')

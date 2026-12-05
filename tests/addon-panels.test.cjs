@@ -142,7 +142,7 @@ assert(R(40)=='under a minute' and R(23*60+59)=='23 min' and R(3600+5*60)=='1 h 
     assert.equal(out, want, "BackstageForeverRunInstances and src/core/dungeon-atlas.cjs name the same instances");
 });
 
-test("the run: bosses left from recorded wins, your quests, and wishes still possible", () => lua(FILE + String.raw`
+test("the run: unknown bosses without recorded wins, your quests, and potential drops", () => lua(FILE + String.raw`
 local rows={{'dm','The Deadmines','d',17,26,'A',1436,.42,.72,
   {{"Rhahk'Zor",'872~40|5187~40'},{'Sneed','5194~60|5195~30'},{'Gilnid','1156~50|5199~50'},{'Edwin VanCleef','5193~33|5202~30|5191~40'}},
   {{166,'The Defias Brotherhood',22,'A','Gryan',1436,.5,.5},{214,'Red Silk Bandanas',17,'A','Scout',1436,.5,.5}}}}
@@ -155,13 +155,13 @@ local wins={
   'junk',
 }
 local b=BackstageForeverRunBosses(rows,wins,36,1000)
-assert(b.total==4 and #b.left==2 and b.left[1].name=='Gilnid' and b.left[2].name=='Edwin VanCleef' and #b.killed==2)
+assert(b.total==4 and #b.unknown==2 and b.unknown[1].name=='Gilnid' and b.unknown[2].name=='Edwin VanCleef' and #b.killed==2)
 assert(#b.other==1 and b.other[1]=='Cookie','a win the list does not name is counted apart')
-b=BackstageForeverRunBosses(rows,nil,36,1000) assert(b.total==4 and #b.left==4 and #b.other==0)
-b=BackstageForeverRunBosses(rows,wins,36,nil) assert(#b.left==4,'no run start: nothing is assumed dead')
+b=BackstageForeverRunBosses(rows,nil,36,1000) assert(b.total==4 and #b.unknown==4 and #b.other==0)
+b=BackstageForeverRunBosses(rows,wins,36,nil) assert(#b.unknown==4,'no run start: nothing is assumed dead')
 -- Lower and Upper Blackrock Spire: both rows, a boss named twice counted once.
 b=BackstageForeverRunBosses({{'a','A','d',1,2,'B',0,0,0,{{'One',''},{'Two',''}},{}},{'b','B','d',1,2,'B',0,0,0,{{'Two',''},{'Three',''}},{}}},{},1,0)
-assert(b.total==3 and #b.left==3)
+assert(b.total==3 and #b.unknown==3)
 -- Quests: listed for the place, or filed under its name in your log.
 local log={
   {id=166,title='The Defias Brotherhood',complete=false,zone='Westfall',objectives={{text='Head: 0/1',done=false,fulfilled=0,required=1}}},
@@ -172,32 +172,32 @@ local log={
 local q=BackstageForeverRunQuests(rows,log,'Die Todesminen')
 assert(#q==3 and q[1].title=='Red Silk Bandanas' and q[1].ready==true and q[2].title=='Filed under the dungeon' and q[2].progress==nil and q[3].progress=='0/1')
 assert(#BackstageForeverRunQuests(rows,nil,'x')==0 and #BackstageForeverRunQuests(rows,log,nil)==2)
--- Items: only from bosses still standing; wishes first; one line per item with its best chance.
-local left=BackstageForeverRunBosses(rows,wins,36,1000).left
-local items=BackstageForeverRunItems(left,{[5193]=true,[872]=true,[5199]=true},{[1156]=true,[5199]=true,[5191]=true})
+-- Items: only from bosses with unknown status; wishes first; one line per item with its best chance.
+local unknown=BackstageForeverRunBosses(rows,wins,36,1000).unknown
+local items=BackstageForeverRunItems(unknown,{[5193]=true,[872]=true,[5199]=true},{[1156]=true,[5199]=true,[5191]=true})
 assert(#items==4,'872 is on a dead boss: '..#items)
 assert(items[1].id==5199 and items[1].wish and items[1].up and items[1].boss=='Gilnid' and items[1].chance==50)
 assert(items[2].id==5193 and items[2].wish and not items[2].up and items[3].id==1156 and items[4].id==5191)
-assert(#BackstageForeverRunItems(left,{},{})==0 and #BackstageForeverRunItems(nil,nil,nil)==0)
+assert(#BackstageForeverRunItems(unknown,{},{})==0 and #BackstageForeverRunItems(nil,nil,nil)==0)
 local dup=BackstageForeverRunItems({{name='A',loot='7~10'},{name='B',loot='7~60'}},{[7]=true},{})
 assert(#dup==1 and dup[1].boss=='B' and dup[1].chance==60)
 -- The lines of the panel.
 local lines=BackstageForeverRunLines({seconds=23*60,bosses=BackstageForeverRunBosses(rows,wins,36,1000),quests=q,items=items,handed=true},function(id) return 'Item '..id end)
 local function find(left) for i,l in ipairs(lines) do if l.left==left then return l,i end end end
 assert(lines[1].left=='Time in the run' and lines[1].right=='23 min')
-assert(find('Bosses left').right=='2 / 4' and find('  Gilnid') and find('  Edwin VanCleef') and not find("  Rhahk'Zor"))
+assert(find('Boss status unknown') and find('Boss status unknown').right=='2 / 4' and find('  Gilnid') and find('  Edwin VanCleef') and not find("  Rhahk'Zor"))
 assert(find('  1 win not matched to this list').kind=='note')
 assert(find('Your quests here').right=='3' and find('  Red Silk Bandanas').right=='|cff40ff40Ready|r' and find('  The Defias Brotherhood').right=='0/1' and find('  Filed under the dungeon').right=='open')
-assert(find('Still possible').right=='4' and find('  |cffffd100Wish|r Item 5199').right=='50%' and find('  |cff40ff40Upgrade|r Item 1156').item.boss=='Gilnid')
+assert(find('Potential drops').right=='4' and find('  |cffffd100Wish|r Item 5199').right=='50%' and find('  |cff40ff40Upgrade|r Item 1156').item.boss=='Gilnid')
 assert(#lines<=25,'fits the panel: '..#lines)
 -- Nothing to show is said plainly, and the two empty reasons differ.
-local empty=BackstageForeverRunLines({seconds=5,bosses={total=2,left={},killed={'a','b'},other={}},quests={},items={},handed=false})
+local empty=BackstageForeverRunLines({seconds=5,bosses={total=2,unknown={},killed={'a','b'},other={}},quests={},items={},handed=false})
 local text={} for _,l in ipairs(empty) do text[#text+1]=l.left end text=table.concat(text,'|')
 assert(text:find('Every listed boss is down.',1,true) and text:find('None in your log.',1,true) and text:find('No wishes or upgrades from the desktop app.',1,true),text)
-empty=BackstageForeverRunLines({seconds=5,bosses={total=2,left={},killed={},other={}},quests={},items={},handed=true})
-assert(empty[#empty].left=='  No wish or upgrade left here.')
+empty=BackstageForeverRunLines({seconds=5,bosses={total=2,unknown={},killed={},other={}},quests={},items={},handed=true})
+assert(empty[#empty].left=='  No matching wish or upgrade listed here.')
 -- The fullest panel is exactly the 25 lines the frame has.
-local many={total=20,left={},killed={},other={'x','y'}} for i=1,20 do many.left[i]={name='Boss '..i,loot=''} end
+local many={total=20,unknown={},killed={},other={'x','y'}} for i=1,20 do many.unknown[i]={name='Boss '..i,loot=''} end
 local mq,mi={},{} for i=1,9 do mq[i]={questId=i,title='Q'..i} mi[i]={id=i,boss='B',chance=5,wish=true} end
 local full=BackstageForeverRunLines({seconds=5,bosses=many,quests=mq,items=mi,handed=true})
 assert(#full==25,'1 + 1+8+1+1 + 1+4+1 + 1+5+1 lines: '..#full)
@@ -317,7 +317,7 @@ assert(f.points[1][1]=='TOPLEFT' and f.points[1][4]==24 and f.points[1][5]==-150
 assert(BackstageForeverPanelSettings.visit.map==36 and BackstageForeverPanelSettings.visit.startedAt==10000)
 local function text() local out={} for _,l in ipairs(lines(f)) do out[#out+1]=(l.left.text or '')..'>'..(l.right.text or '') end return table.concat(out,'\n') end
 local bosses=#BackstageForeverAtlasData[3][10]
-assert(BackstageForeverAtlasData[3][1]=='dm' and text():find('Bosses left|r>|cffffd100'..bosses..' / '..bosses,1,true),text())
+assert(BackstageForeverAtlasData[3][1]=='dm' and text():find('Boss status unknown|r>|cffffd100'..bosses..' / '..bosses,1,true),text())
 assert(text():find('Time in the run>under a minute',1,true) and text():find('  The Defias Brotherhood>0/1',1,true))
 assert(text():find('No wishes or upgrades from the desktop app.',1,true))
 for _,l in ipairs(f.lines) do if l.shown and l.right.text~='' then assert(l.left.width+l.right.width<=l.width) end end
@@ -325,7 +325,7 @@ for _,l in ipairs(f.lines) do if l.shown and l.right.text~='' then assert(l.left
 BackstageForeverJournalDB={encounters={{encounterId=1,name=BackstageForeverAtlasData[3][10][1][1],instanceMap=36,instanceType='party',difficultyId=1,at=10300}}}
 clockNow=10000+12*60 BackstageForeverPanelsTick()
 assert(text():find((bosses-1)..' / '..bosses,1,true) and text():find('Time in the run>12 min',1,true) and not text():find('  '..BackstageForeverAtlasData[3][10][1][1]..'>',1,true))
--- A wish on a boss still standing shows up with its chance.
+-- A wish on a boss with unknown status shows up with its chance.
 local wishBoss=BackstageForeverAtlasData[3][10][bosses]
 local wishId,chance=wishBoss[2]:match('(%d+)~(%d+)')
 BackstageForeverDesktopData={schema=1,characters={['Tester-Realm']={wish={tonumber(wishId)}}}}
@@ -383,6 +383,6 @@ test("the panels are wired in: files, saved settings, commands, switches, the ca
   assert.ok(!/C_Map\.SetUserWaypoint|SetSuperTracked/.test(source), "a waypoint only through the shared click-or-command path");
   assert.equal((source.match(/BackstageForeverWay,/g) || []).length, 1, "one waypoint call, in the click handler");
   const de = JSON.parse(read("data/i18n/de.json")).addon.plain;
-  for (const text of ["Quests by distance", "Ready", "Bosses left", "Your quests here", "Still possible", "Time in the run", "Quest list by distance", "Dungeon run panel", "Run panel stays in combat", "Panels",
+  for (const text of ["Quests by distance", "Ready", "Your quests here", "Time in the run", "Quest list by distance", "Dungeon run panel", "Run panel stays in combat", "Panels",
     "Quest list by distance: off.", "Dungeon run panel: off.", "No quests in your log.", "elsewhere", "not known"]) assert.ok(de[text], `German for: ${text}`);
 });

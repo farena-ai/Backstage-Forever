@@ -108,11 +108,12 @@ local function mark(text,from,to)
     for _,r in ipairs(settings.recent) do if r.text==text and r.status==from then r.status=to return end end
 end
 local pending -- the question waiting for combat to end
+local ASK_REQUIREMENTS='Ask needs the desktop app and the live link.'
 local MESSAGES={
     sent='Sent. The answer appears in the Backstage Forever panel over your game.',
     queued='You are in combat: your question goes to the app as soon as combat ends. Cancel drops it.',
     empty='Type a question first (up to 200 characters).',
-    off='The live link is off, so the desktop app cannot read your question. Type /bf live on, then ask again.',
+    off=ASK_REQUIREMENTS..' Open the app and type /bf live on, then try again.',
     busy='Still sending your earlier questions; ask again in a few seconds.',
     invalid='That question cannot be sent; shorten it and try again.',
 }
@@ -210,23 +211,24 @@ local OPEN_SIGNAL='\1open'
 BackstageForeverAskOpenSignal=OPEN_SIGNAL
 local pendingOpen=false
 local OPEN_MESSAGES={
-    queued='You are in combat: the companion panel opens when combat ends.',
+    queued='The Ask request waits until combat ends.',
     off=MESSAGES.off,
-    busy=MESSAGES.busy,
-    invalid='The companion panel could not be opened; try again in a moment.',
+    busy=ASK_REQUIREMENTS..' The live link queue is full. Try again in a few seconds.',
+    invalid=ASK_REQUIREMENTS..' Check both and try again.',
+    requested=ASK_REQUIREMENTS..' If the panel stays closed, open the app and try again.',
 }
--- Opens the companion panel over the game (owl click, /bf ask). Returns 'sent', 'queued', 'off',
--- 'busy' or 'invalid'. Nothing but the open signal is sent.
+-- Requests the companion panel (owl click, /bf ask). The strip cannot confirm receipt by the app.
 function BackstageForeverAskOpen()
     if not settings then loadSettings() end
     if type(BackstageForeverLiveQuestion)~='function' then say(OPEN_MESSAGES.off) return 'off' end
     if combat() then pendingOpen=true say(OPEN_MESSAGES.queued) return 'queued' end
     local id,why=BackstageForeverLiveQuestion(OPEN_SIGNAL)
     if not id then local status=(why=='off' or why=='busy') and why or 'invalid' say(OPEN_MESSAGES[status]) return status end
-    return 'sent'
+    say(OPEN_MESSAGES.requested)
+    return 'requested'
 end
 -- Kept for older keybindings and macros: the owl box is now the panel over the game.
-function BackstageForeverAskToggle() return BackstageForeverAskOpen()=='sent' end
+function BackstageForeverAskToggle() return BackstageForeverAskOpen()=='requested' end
 -- Sends the question waiting for the end of combat (called when combat ends).
 local function flush()
     if combat() then return end

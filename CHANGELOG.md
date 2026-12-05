@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.32.1 - One true next step
+
+- A fresh install shows the first-save instructions instead of spinning on “Working out your next move…”.
+- An unknown position is not shown as Orgrimmar, and a last save says “Last saved here”.
+- Setup and repair do not turn a chosen-off live link back on. The welcome tour names **Start my adventure**.
+- A finished quest objective does not keep a map pin. A frozen safe-mode strip is not called Live. Mini Now does not draw the previous level’s XP.
+- A moved game folder is not still marked connected. **Manage in Guild** opens that character’s guild page.
+- Presets change what you see, not what you share. Faster looting and auto-dismount stay off in every preset and say what they do.
+- The route scroll hides in combat, while dead, and while AFK, and does not rank stops from the middle of the map when your position is unknown.
+- If two game windows are open, the live reader follows the Forever folder you configured and does not read the other one.
+- An unknown map says the position is unknown instead of selecting a blank zone. Section descriptions no longer sit above the page. The next step keeps the gold button.
+
 ## 1.29.10 - Follow WoW and clearer updates
 
 - Now, World Map and Companion follow your recognized live character together. Pin an alt from the character picker and resume following from the header.

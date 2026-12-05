@@ -1,6 +1,6 @@
 /* The shared page banner (PageHero) and the "Now look" every page shares: a maroon/brass banner
    over painted art, parchment cards and Cinzel headings. */
-.page-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; min-height: 210px; margin: 0 0 14px; padding: 16px 20px; border-radius: 6px; border: 1px solid #c79a4a; color: #fff1d6; background: #3a0f09; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.page-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; min-height: 148px; margin: 0 0 14px; padding: 16px 20px; border-radius: 6px; border: 1px solid #c79a4a; color: #fff1d6; background: #3a0f09; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
 .page-hero.compact { min-height: 132px; }
 /* Pages that lay out as a flex column already space their children. */
 :is(.bf-page, .travel-page, .now-page, .journey-page, .badges-page, .atlas-page, .workshop, .company-page, .party-expedition, .talents-page, .coverage-page, .commands-page) > .page-hero { margin-bottom: 0; }

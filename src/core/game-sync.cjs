@@ -388,7 +388,7 @@ function addonLoaded(state) {
 }
 const HANDOFF_FILE = require("./desktop-handoff.cjs").FILE;
 class GameSync {
-  constructor({ dataDir, addonDir, onSnapshot = () => {}, onRootChange = () => {}, runtime = new GameRuntime(), handoff = null, startupRetryMs = 800 }) {
+  constructor({ dataDir, addonDir, onSnapshot = () => {}, onRootChange = () => {}, onRuntime = () => {}, runtime = new GameRuntime(), handoff = null, startupRetryMs = 800 }) {
     // Desktop -> game hand-off (desktop-handoff.cjs): supplies the bytes of its one data file.
     this.handoff = handoff;
     this.startupRetryMs = startupRetryMs;
@@ -396,6 +396,7 @@ class GameSync {
     this.addonDir = addonDir;
     this.onSnapshot = onSnapshot;
     this.onRootChange = onRootChange;
+    this.onRuntime = onRuntime;
     this.runtime = runtime;
     this.refreshEpoch = 0;
     this.accountSnapshots = new Map();
@@ -650,7 +651,7 @@ class GameSync {
       if (!stale()) {
         if (persist) this.state.setupIssue = validated ? "install-failed" : "wrong-client";
         if (!this.root) this.state = {
-          ...this.state, phase: "folder-unavailable",
+          ...this.state, connected: false, addonInstalled: false, addonCurrent: false, phase: "folder-unavailable",
           message: validated ? INSTALL_FAILURE : "Choose a valid World of Warcraft: Forever client folder.",
         };
       }
@@ -806,6 +807,9 @@ class GameSync {
           this._sourceUnavailable();
           this.state = {
             ...this.state,
+            connected: false,
+            addonInstalled: false,
+            addonCurrent: false,
             phase: "folder-unavailable",
             message:
               "The game folder is unavailable. Reconnect it; previous characters are preserved.",
@@ -816,6 +820,7 @@ class GameSync {
       const runtime = await this.runtime.probe(root);
       if (cancelled()) return this.status();
       this.state.runtime = runtime;
+      this.onRuntime?.(runtime);
       const account = path.join(root, "WTF", "Account");
       try {
         await safe(account, "dir");
