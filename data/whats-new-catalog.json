@@ -9331,8 +9331,76 @@
       "version": "1.32.1",
       "channel": "stable",
       "source": "docs/releases/1.32.1.md",
-      "title": "Backstage Forever 1.32.1 — One true next step",
+      "title": "Backstage Forever 1.32.1 — Withdrawn",
       "changes": [
+        {
+          "id": "one-next-step",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "One next step. Now leads with that action. The rest of the plan sits underneath it. Adventure is the journal and points back to the same step."
+        },
+        {
+          "id": "unknown-position",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "An unknown place stays unknown. The map does not open as if you were in Orgrimmar. A last save is labeled last saved, and nearby places stay hidden until a position is known."
+        },
+        {
+          "id": "live-link-choice",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Setup keeps the live link you chose. Repair and one-step setup do not turn it back on. The welcome tour names Start my adventure."
+        },
+        {
+          "id": "configured-window",
+          "kind": "fixed",
+          "platforms": [
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "The reader follows your Forever folder. If two game windows are open, it reads the one you configured and does not fall back to the other."
+        },
+        {
+          "id": "quieter-addon",
+          "kind": "fixed",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "The addon stays quieter. The route scroll hides in combat, while dead, and while AFK. Presets change what you see, not what you share. An unrecorded boss is unknown, not still left."
+        }
+      ]
+    },
+    {
+      "version": "1.32.2",
+      "channel": "stable",
+      "source": "docs/releases/1.32.2.md",
+      "title": "Backstage Forever 1.32.2 — Windows startup recovery",
+      "changes": [
+        {
+          "id": "windows-startup-recovery",
+          "kind": "fixed",
+          "platforms": [
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Backstage Forever opens on Windows again. This update includes the ZIP-library dependency that prevented 1.32.1 from opening. If BF will not start, run the 1.32.2 Windows installer over your existing copy. Your local journal and settings stay in place."
+        },
         {
           "id": "one-next-step",
           "kind": "fixed",
