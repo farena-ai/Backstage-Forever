@@ -78,6 +78,8 @@ waypoint=nil;BackstageForeverRouteRefresh();assert(waypoint==nil,'refresh alone 
 BackstageForeverRouteCommand('route back');assert(waypoint and math.abs(waypoint.x-.51)<1e-9,'browsing back points the arrow')
 C_Map.GetPlayerMapPosition=function() return nil end
 waypoint=nil
+BackstageForeverRouteCommand('route next')
+assert(waypoint==nil and said[#said]:find('position is unknown',1,true),'browsing cannot use a cached start')
 BackstageForeverRouteCommand('route zone')
 assert(said[#said]:find('position is unknown',1,true),said[#said])
 assert(waypoint==nil,'missing position leaves the waypoint alone')

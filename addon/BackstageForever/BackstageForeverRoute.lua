@@ -465,6 +465,13 @@ function BackstageForeverRouteCommand(message)
         refreshCompass(true,previous~=nil and (arg=='next' or arg=='skip' or arg=='zone'))
         resumeCursor=nil
     end
+    if settings.shown and settings.mode=='zone' and not compassPaused and (arg=='next' or arg=='back' or arg=='arrow') then
+        local mapId,x=where()
+        if not x or mapId~=mapNow or positionUnknown then
+            BackstageForeverRouteRefresh()
+            if positionUnknown then say(POSITION_UNKNOWN) end
+        end
+    end
     if arg=='next' then index=min(#steps,index+1)
     elseif arg=='back' then index=max(1,index-1)
     elseif arg=='arrow' then settings.arrow=not settings.arrow;lastArrow=nil;say('Route arrow '..(settings.arrow and 'on: it follows your current step.' or 'off.'))

@@ -95,11 +95,10 @@ dofile('addon/BackstageForever/BackstageForeverHelpers.lua')
 dofile('addon/BackstageForever/BackstageForeverOptions.lua')
 local quiet=BackstageForeverOptionsPresets[1]
 assert(quiet.title=='Quiet')
--- Fresh character: Quiet turns off the fourteen interruptions that start on; everything else it names
--- already stands as it wants (the safety warnings on, the extras and the unchecked panels off).
-assert(BackstageForeverOptionsApplyPreset(quiet)==14,'fourteen switches differ from the defaults')
+-- On a fresh character, these are the switches that differ from Quiet.
 local expected={['toasts off']=true,['moments off']=true,['wish off']=true,['boss off']=true,['rares off']=true,['enemy off']=true,['supplies off']=true,['talents levelup off']=true,['comfort weapons off']=true,['notes off']=true,['helpers questDetours off']=true,['helpers beforeLeaving off']=true,['comfort flights off']=true,['comfort rested off']=true}
-assert(#ran==14) for _,m in ipairs(ran) do assert(expected[m],m) end
+assert(BackstageForeverOptionsApplyPreset(quiet)==14 and #ran==14)
+for _,m in ipairs(ran) do assert(expected[m],m);expected[m]=nil end
 for _,preset in ipairs(BackstageForeverOptionsPresets) do
   for _,list in ipairs({preset.on or {},preset.off or {}}) do
     for _,label in ipairs(list) do
@@ -126,8 +125,11 @@ dofile('addon/BackstageForever/BackstageForeverOptions.lua')
 local keep={} for _,label in ipairs(BackstageForeverOptionsPresetKeep) do keep[label]=true end
 -- Accessibility, the live link, the owl and the other-addon switch are personal: no starting point touches them.
 for _,label in ipairs({'Marks without colour','Larger window text','Large buttons','Owl button on the minimap','Live link to the desktop app','Step aside for other addons'}) do assert(keep[label],label) end
-for _,label in ipairs({'Party sync','Live party updates','Answer readiness checks','Guild sharing','Raid comms','Scout mode','Screenshots at big moments','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready','Guild and party to the app'}) do
+for _,label in ipairs({'Party sync','Live party updates','Answer readiness checks','Guild sharing','Raid comms','Scout mode','Screenshots at big moments','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready','Guild and party to the app','Explain on Alt-click'}) do
   assert(keep[label],label..' is a player choice')
+end
+for _,label in ipairs({'Price memory','Group finder board','Copy and links in chat','Gold seller filter'}) do
+  assert(keep[label],label..' controls a recorded history')
 end
 local labels,defaults={},{}
 for _,page in ipairs(BackstageForeverOptionsPages) do for _,row in ipairs(page.rows) do labels[#labels+1]=row.label;defaults[row.label]=row.get() end end
@@ -140,7 +142,7 @@ for _,preset in ipairs(BackstageForeverOptionsPresets) do
     if keep[label] then assert(state[label]==nil,preset.title..' leaves '..label..' alone')
     else assert(state[label]~=nil,preset.title..' does not say what '..label..' should be') end
   end
-  for _,label in ipairs({'Faster looting','Dismount at flight masters','Bag marks','Dungeon run panel','Run panel stays in combat','Quest list by distance','Enemy alert sound','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter'}) do
+  for _,label in ipairs({'Faster looting','Dismount at flight masters','Bag marks','Dungeon run panel','Run panel stays in combat','Quest list by distance','Enemy alert sound','One-window bags','Chat timestamps','Class colours in chat'}) do
     assert(state[label]==false,preset.title..' keeps '..label..' off')
   end
   -- Safety and courtesy stay on everywhere.
@@ -155,7 +157,7 @@ for _,preset in ipairs(BackstageForeverOptionsPresets) do
 end
 local quiet,veteran=BackstageForeverOptionsPresets[1],BackstageForeverOptionsPresets[3]
 local function has(list,label) for _,l in ipairs(list) do if l==label then return true end end return false end
-assert(has(quiet.on,'Danger warnings') and has(quiet.off,'Pop-up tips') and has(quiet.off,'Rare enemy alerts') and has(quiet.off,'Wish list banner'))
+assert(has(quiet.on,'Danger warnings') and has(quiet.off,'Pop-up tips') and has(quiet.off,'Rare enemy alerts') and has(quiet.off,'Enemy player alerts') and has(quiet.off,'Wish list banner'))
 assert(has(veteran.on,'Coordinates') and has(veteran.on,'Instant quest text') and has(veteran.off,'Danger warnings') and has(veteran.off,'Pop-up tips'))
 `));
 
