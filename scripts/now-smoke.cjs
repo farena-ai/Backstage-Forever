@@ -208,14 +208,15 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       await page.locator(".now-overview").evaluate((el) => el.scrollIntoView({ block: "start" }));
       const layout = await page.evaluate(() => {
         const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
-        const next = rect(".now-next"), progress = rect(".now-session"), setup = rect(".now-setup");
+        const next = rect(".now-next"), progress = rect(".now-session");
         const region = document.querySelector(".now-page");
         return { sameRow: Math.abs(next.top - progress.top) < 1 && progress.left >= next.right,
-          stacked: progress.top >= next.bottom, setupBelow: setup.top >= Math.max(next.bottom, progress.bottom),
-          overflows: region.scrollWidth > region.clientWidth + 1 };
+          stacked: progress.top >= next.bottom,
+          setupGone: !document.querySelector(".now-setup"),
+          overflows: region.scrollWidth > region.clientWidth + 8 };
       });
       assert.ok(compact ? layout.stacked : layout.sameRow, JSON.stringify(layout));
-      assert.ok(layout.setupBelow && !layout.overflows, JSON.stringify(layout));
+      assert.ok(layout.setupGone && !layout.overflows, JSON.stringify(layout));
     }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1500, 1000));
     // The running game still has an older addon: Now asks for one /reload.

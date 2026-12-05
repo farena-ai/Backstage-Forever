@@ -377,14 +377,15 @@ window.NowView = (() => {
     const done = log.justDone?.length ? `<h3 class="now-sub">Just completed</h3><ul class="now-log now-done">${log.justDone.map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip done">✓ Completed</span>${esc(q.title)}</button></li>`).join("")}</ul>` : "";
     const top = a.next?.quests?.length ? `<ul class="now-log">${a.next.quests.slice(0, 6).map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip new">lvl ${q.level}</span>${esc(q.title)} <small>from ${esc(q.giver)}</small></button></li>`).join("")}</ul>` : "";
     // Keep alternative steps with the primary task, before supporting progress on the keyboard and at compact widths.
+    const more = [automaticPlanControls(a.automaticPlan), recoveryNote(a.recovery), automaticOptions(a)].filter(Boolean).join("");
     return `<div class="now-grid now-overview">
       <div class="now-task-stack">
       ${priorityPin && (a.automaticPlan || a.recovery) ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}</article>` : ""}
       ${priorityPin || `<article class="now-card now-next">${nextHeading}
         ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
       </article>`}
-      ${priorityPin ? "" : `<details class="now-card now-plan-more"><summary>More about this plan</summary>${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}${expeditionCard(a)}${loopAction(a)}</details>`}
-      ${priorityPin ? `${expeditionCard(a)}${loopAction(a)}` : ""}
+      ${priorityPin ? "" : more}
+      ${expeditionCard(a)}${loopAction(a)}
       ${showPinAlongsideNext ? objective : ""}
       ${alternatives.length ? `<details class="now-card now-followups"><summary>More suggestions</summary><ol class="now-steps">${alternatives.map(s => stepRow(s)).join("")}</ol></details>` : ""}
       </div>

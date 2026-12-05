@@ -1732,7 +1732,6 @@ window.WorldMapView = (() => {
   }
   function focusNextAction(step, profileId) {
     if (!step?.where || !profileId || characterSelectionPending() || profile()?.id !== profileId) return false;
-    onlyPlan = true;
     clearAdvisorPin();
     return focus({ ...step.where, label: step.destination || step.title, sub: step.detail, npcId: step.npcId, questTitle: step.questTitle,
       kind: step.kind === "turnin" ? "quest-turnin" : step.kind === "objective" ? "quest-objective" : undefined,
