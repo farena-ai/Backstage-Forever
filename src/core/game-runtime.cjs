@@ -8,8 +8,8 @@ const SCRIPT = [
   "$ErrorActionPreference='Stop'",
   "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)",
   "$procs=Get-Process -Name Wow -ErrorAction SilentlyContinue | Select-Object -First 65",
-  "$paths=@(foreach($p in $procs){ try { [string]$p.Path } catch { '' } })",
-  "ConvertTo-Json -InputObject $paths -Compress",
+  "$rows=@(foreach($p in $procs){ try { @{ path = [string]$p.Path; id = [int]$p.Id } } catch { @{ path = ''; id = 0 } } })",
+  "ConvertTo-Json -InputObject $rows -Compress",
 ].join("; ");
 async function safe(target, kind) {
   if (typeof target !== "string" || !path.isAbsolute(target) || target.length > 1000 || /[\x00-\x1f]/.test(target)) throw Error("Invalid path");
@@ -62,14 +62,17 @@ class GameRuntime {
         (error, output) => error ? reject(error) : resolve(output),
       ));
       if (typeof stdout !== "string" || Buffer.byteLength(stdout) > 16384) return answer;
-      const paths = JSON.parse(stdout);
-      if (!Array.isArray(paths) || paths.length > 64) return answer;
+      const parsed = JSON.parse(stdout);
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      if (rows.length > 64) return answer;
       let unknown = false;
-      for (const candidate of paths) {
+      for (const row of rows) {
+        const candidate = typeof row === "string" ? row : row?.path;
+        const id = Number.isInteger(row?.id) && row.id > 0 ? row.id : null;
         if (typeof candidate !== "string" || candidate.length > 1000 || !path.isAbsolute(candidate) || path.basename(candidate).toLowerCase() !== "wow.exe") { unknown = true; continue; }
         try {
           const canonical = await fs.realpath(candidate);
-          if (canonical.toLowerCase() === target.toLowerCase()) return { ...answer, state: "running" };
+          if (canonical.toLowerCase() === target.toLowerCase()) return { ...answer, state: "running", ...(id ? { processId: id } : {}) };
         } catch { unknown = true; }
       }
       return { ...answer, state: unknown ? "unknown" : "not-running" };

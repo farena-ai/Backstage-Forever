@@ -546,7 +546,7 @@ window.WorldMapView = (() => {
       drawPin(c.pins[0], c.sx, c.sy, false);
       ctx.save(); if (focused && !c.pins.includes(focused.pin)) ctx.globalAlpha = 0.28;
       ctx.beginPath(); ctx.arc(c.sx + 10, c.sy - 10, 8, 0, 7); ctx.fillStyle = "#7a1f14"; ctx.fill(); ctx.strokeStyle = "#f6dc9a"; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = "#fff3cf"; ctx.font = "700 10px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx + 10, c.sy - 9.5);
+      ctx.fillStyle = "#fff3cf"; ctx.font = "700 11px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx + 10, c.sy - 9.5);
       ctx.restore();
     }
     // The gathering loop reads above the pins it runs through.
@@ -666,7 +666,7 @@ window.WorldMapView = (() => {
     const g = ctx.createRadialGradient(c.sx, c.sy - r * 0.4, 1, c.sx, c.sy, r); g.addColorStop(0, "#5fc3d4"); g.addColorStop(1, "#1f6f80");
     ctx.beginPath(); ctx.arc(c.sx, c.sy, r, 0, 7); ctx.fillStyle = g; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.setLineDash([3, 2.5]); ctx.strokeStyle = "#e9fbff"; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#ffffff"; ctx.font = `700 ${c.pins.length > 99 ? 10 : 11}px 'Source Sans 3', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx, c.sy + 0.5);
+    ctx.fillStyle = "#ffffff"; ctx.font = "700 11px 'Source Sans 3', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(c.pins.length), c.sx, c.sy + 0.5);
     ctx.restore();
   }
   // Dialed-in target: a glowing route from you, a double ring on the target and how far it is.

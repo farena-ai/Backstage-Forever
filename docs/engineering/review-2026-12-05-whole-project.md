@@ -63,9 +63,9 @@ Human checks, not claimed by this branch: a real Forever login, two WoW windows 
 
 ## Built on `fix/player-clarity`
 
-Implemented and covered by `tests/player-clarity.test.cjs` plus the addon ask, options, route, panels, and compass tests: defects 1–6 and 8–17, the shorter page banner, map focus from the next action, and the shared Companion step.
+Implemented on `fix/player-clarity`: defects 1–17, the shorter page banner, one next action with the rest of the plan underneath, map focus from that action, 11px pin counts, and Adventure as a journal that points back to Now.
 
-Not in this branch: choosing the configured `Wow.exe` when two game windows are open. The capture worker can still read the first windowed `Wow.exe`. That needs a process id from the configured folder, then a worker restart. It is not safe to guess in the same change as the freshness fix.
+A configured Forever folder now captures only that `Wow.exe`. If that process is not running, the reader does not fall back to another game window. A real login with two WoW windows is still a human check.
 
 ## Reviewer notes
 

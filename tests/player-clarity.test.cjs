@@ -69,6 +69,37 @@ test("a frozen safe-mode strip is not treated as live", () => {
   assert.equal(bridge.hasFreshFrame(), true);
 });
 
+test("two Wow windows: the configured Forever process is the one captured", async (t) => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "forever-runtime-")));
+  const other = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "forever-runtime-")));
+  t.after(() => Promise.all([fs.rm(root, { recursive: true, force: true }), fs.rm(other, { recursive: true, force: true })]));
+  await fs.mkdir(path.join(root, "WTF"));
+  await fs.writeFile(path.join(root, ".flavor.info"), "wowf");
+  await fs.writeFile(path.join(root, "Wow.exe"), "synthetic");
+  const { GameRuntime } = require("../src/core/game-runtime.cjs");
+  const rows = [{ path: path.join(other, "Wow.exe"), id: 11 }, { path: path.join(root, "Wow.exe"), id: 4242 }];
+  const runtime = new GameRuntime({ platform: "win32", execFile: (_e, _a, _o, cb) => cb(null, JSON.stringify(rows)) });
+  const status = await runtime.probe(root);
+  assert.equal(status.state, "running");
+  assert.equal(status.processId, 4242);
+});
+
+test("a configured game does not fall back to the first Wow window", () => {
+  const calls = [];
+  const fake = (_exe, _args, opts) => {
+    calls.push(opts);
+    return { stdout: { setEncoding() {}, on() {} }, stderr: { on() {} }, stdin: { on() {} }, on() {}, kill() { calls.push("killed"); } };
+  };
+  const bridge = new LiveBridge({ spawn: fake, platform: "win32" });
+  bridge.setEnabled(true);
+  bridge.setCaptureTarget({ processId: 4242, strict: true });
+  assert.equal(calls.at(-1).env.BF_LIVE_PID, "4242");
+  assert.equal(calls.at(-1).env.BF_LIVE_STRICT, "1");
+  bridge.setCaptureTarget({ processId: null, strict: true });
+  assert.equal(calls.at(-1).env.BF_LIVE_PID, undefined);
+  assert.equal(calls.at(-1).env.BF_LIVE_STRICT, "1");
+});
+
 test("a moved game folder is not still connected or addon-current", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bf-clarity-"));
   const sync = new GameSync({ dataDir: path.join(dir, "data"), addonDir: path.join(__dirname, "../addon/BackstageForever") });

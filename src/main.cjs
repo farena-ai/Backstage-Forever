@@ -278,7 +278,8 @@ app.whenReady().then(async () => {
       dataDir: app.getPath("userData"),
       // Desktop -> game hand-off: the wish list of each saved character, read by the game at login or /reload.
       handoff: () => { const profiles = store?.state?.profiles || []; return require("./core/desktop-handoff.cjs").compile({ profiles, reports: desk?.unread() || 0, wishlist: (id) => [...(gearPins?.ids(id) || []), ...(wishlist?.get(id) || [])], upgrades: (id) => handoffUpgrades(profiles.find((p) => p.id === id)), talents: (id) => talentBuilds?.handoff(id, profiles.find((p) => p.id === id)?.className) || null, loops: (id) => gatheringLoops?.get(id) || null, answers: (id) => recentGameAnswers(id), routes: (id) => routeEditor?.handoff(id) || null, ships: () => shipRides?.() || null, sentProfiles: (key) => profileSends?.get(key) || null, live: require("./core/game-guild-feed.cjs").handoff() }); },
-      onRootChange: () => { companionContext.invalidate("source-root"); characterGuidance?.clear(); },
+      onRootChange: () => { companionContext.invalidate("source-root"); characterGuidance?.clear(); liveBridge?.setCaptureTarget({ processId: null, strict: Boolean(game?.root) }); },
+      onRuntime: (runtime) => liveBridge?.setCaptureTarget({ processId: runtime?.processId, strict: Boolean(game?.root) }),
       addonDir: app.isPackaged
         ? path.join(process.resourcesPath, "addon", "BackstageForever")
         : path.join(__dirname, "..", "addon", "BackstageForever"),

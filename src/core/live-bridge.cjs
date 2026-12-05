@@ -692,7 +692,7 @@ while ($true) {
   $now = [DateTime]::UtcNow
   if ($handle -eq [IntPtr]::Zero -or ($now - $looked).TotalSeconds -ge 5) {
     $looked = $now
-    $proc = if ($env:BF_LIVE_PID) { Get-Process -Id ([int]$env:BF_LIVE_PID) -ErrorAction SilentlyContinue } else { Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+    $proc = if ($env:BF_LIVE_PID) { Get-Process -Id ([int]$env:BF_LIVE_PID) -ErrorAction SilentlyContinue } elseif ($env:BF_LIVE_STRICT -eq '1') { $null } else { Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
     if ($proc -and $proc.MainWindowHandle -eq 0) { $proc = $null }
     $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
   }
@@ -716,7 +716,7 @@ class LiveBridge {
     this.enabled = platform === "win32" && this.readPreference();
     this.buffer = "";
     // Capture only the corner where the strip was last seen; walk the others only when it is lost.
-    this.corner = "topleft"; this.region = TOPLEFT_REGION; this.misses = 0; this.strip = null; this.beat = null;
+    this.corner = "topleft"; this.region = TOPLEFT_REGION; this.misses = 0; this.strip = null; this.beat = null; this.strictCapture = false;
     // BF_LIVE_DUMP=<dir>: save the raw top rows of a hairline that is there but does not decode.
     this.dumpDir = dumpDir === undefined ? process.env.BF_LIVE_DUMP || null : dumpDir; this.dumps = 0; this.dumpedAt = 0;
   }
@@ -733,6 +733,23 @@ class LiveBridge {
     this.emit();
     return this.status();
   }
+  /** Follow the configured Forever process. Strict mode does not fall back to another Wow.exe. */
+  setCaptureTarget({ processId = null, strict = false } = {}) {
+    const id = Number.isInteger(processId) && processId > 0 ? processId : null;
+    const nextStrict = strict === true;
+    if (id === (this.processId ?? null) && nextStrict === this.strictCapture) return this.status();
+    this.processId = id;
+    this.strictCapture = nextStrict;
+    if (!this.enabled || this.platform !== "win32") return this.status();
+    const child = this.child;
+    this.child = null;
+    try { child?.kill(); } catch {}
+    this.frame = null;
+    this.beat = null;
+    this.buffer = "";
+    this.start();
+    return this.status();
+  }
   start() {
     if (this.platform !== "win32" || this.child || !this.enabled) return;
     const exe = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -740,7 +757,7 @@ class LiveBridge {
     this.signal = "starting";
     const child = this.spawn(exe, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], {
       shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
-      env: { SystemRoot: process.env.SystemRoot, windir: process.env.windir, PATH: process.env.PATH, TEMP: process.env.TEMP, TMP: process.env.TMP, BF_LIVE_PROCESS: this.processName, BF_LIVE_CORNER: this.corner, BF_LIVE_W: String(this.region.width), BF_LIVE_H: String(this.region.height), BF_LIVE_MS: String(this.intervalMs), BF_LIVE_CAPTURE: this.capture === "screen" ? "screen" : "auto", ...(Number.isInteger(this.processId) ? { BF_LIVE_PID: String(this.processId) } : {}) },
+      env: { SystemRoot: process.env.SystemRoot, windir: process.env.windir, PATH: process.env.PATH, TEMP: process.env.TEMP, TMP: process.env.TMP, BF_LIVE_PROCESS: this.processName, BF_LIVE_CORNER: this.corner, BF_LIVE_W: String(this.region.width), BF_LIVE_H: String(this.region.height), BF_LIVE_MS: String(this.intervalMs), BF_LIVE_CAPTURE: this.capture === "screen" ? "screen" : "auto", ...(this.strictCapture ? { BF_LIVE_STRICT: "1" } : {}), ...(Number.isInteger(this.processId) ? { BF_LIVE_PID: String(this.processId) } : {}) },
     });
     this.child = child;
     child.stdin?.on?.("error", () => {});

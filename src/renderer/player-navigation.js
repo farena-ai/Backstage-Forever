@@ -11,7 +11,7 @@ window.PlayerNavigation = (() => {
     ["company", "♜", "Plans"],
   ]);
   const groups = {
-    adventure: {label:"Adventure",routes:[["adventure","Next step"],["guided-route","Guided route"],["zones","Zones"],["travel","Travel"],["dungeons","Dungeons & raids"],["preparation","Professions"],["practice-lab","Practice Lab"]],description:"Your next step, every zone, a travel planner, dungeons with run history and keys, and professions with a recipe book."},
+    adventure: {label:"Adventure",routes:[["adventure","Journal"],["guided-route","Guided route"],["zones","Zones"],["travel","Travel"],["dungeons","Dungeons & raids"],["preparation","Professions"],["practice-lab","Practice Lab"]],description:"Goals and notes, every zone, a travel planner, dungeons with run history and keys, and professions with a recipe book."},
     company: {
       label: "Plans",
       routes: [

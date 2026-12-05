@@ -8,7 +8,7 @@
 - A finished quest objective does not keep a map pin. A frozen safe-mode strip is not called Live. Mini Now does not draw the previous level’s XP.
 - A moved game folder is not still marked connected. **Manage in Guild** opens that character’s guild page.
 - Presets change what you see, not what you share. Faster looting and auto-dismount stay off in every preset and say what they do.
-- The route scroll hides in combat, while dead, and while AFK, and does not rank stops from the middle of the map when your position is unknown.
+- If two game windows are open, the live reader follows the Forever folder you configured and does not read the other one.
 
 ## 1.29.10 - Follow WoW and clearer updates
 
