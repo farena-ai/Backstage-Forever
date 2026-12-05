@@ -59,8 +59,9 @@ window.Company = (() => {
     generation++;read++;loading=false;pending.clear();model=null;signature="";error="";errorKind="";retry=null;focus=null;
     if(clear){drafts.clear();creating=false;creatingDungeon=false;}
   }
-  async function refresh() {
-    if(!active()||loading)return;
+  async function refresh(options) {
+    // A failed open stays on screen until Retry. A background poll must not replace that button.
+    if(!active()||loading||(errorKind==="read"&&!options?.force))return;
     const request=++read,token=generation,epoch=host.epoch();loading=true;
     try {
       const result=await host.api.companyBrief();
@@ -72,7 +73,7 @@ window.Company = (() => {
     } catch {
       if(!active()||token!==generation||request!==read)return;
       if(errorKind!=="mutation") {
-        error="Your company could not be opened. Your plans are still saved locally.";errorKind="read";retry=()=>refresh();paint();
+        error="Your company could not be opened. Your plans are still saved locally.";errorKind="read";retry=()=>refresh({force:true});paint();
       }
     } finally {
       if(request===read&&token===generation){loading=false;if(!model&&!error&&active())refresh();}

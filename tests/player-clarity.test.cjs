@@ -63,8 +63,10 @@ test("a frozen safe-mode strip is not treated as live", () => {
   const bridge = new LiveBridge({ now: () => now, platform: "win32" });
   bridge.enabled = true;
   bridge.signal = "live";
+  bridge.heartbeatSeen = true;
   bridge.frame = { version: 3, heartbeat: 4, receivedAt: now, changedAt: now - HEARTBEAT_STALE_MS - 1 };
   assert.equal(bridge.hasFreshFrame(), false);
+  bridge.heartbeatSeen = false;
   bridge.frame = { version: 3, receivedAt: now, changedAt: now - 1000 };
   assert.equal(bridge.hasFreshFrame(), true);
 });
@@ -100,7 +102,7 @@ test("a configured game does not fall back to the first Wow window", () => {
   assert.equal(calls.at(-1).env.BF_LIVE_STRICT, "1");
 });
 
-test("a moved game folder is not still connected or addon-current", async () => {
+test("a moved game folder stays connected and says the folder is unavailable", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bf-clarity-"));
   const sync = new GameSync({ dataDir: path.join(dir, "data"), addonDir: path.join(__dirname, "../addon/BackstageForever") });
   await sync.ready;
@@ -110,9 +112,9 @@ test("a moved game folder is not still connected or addon-current", async () => 
   sync.state.addonInstalled = true;
   const status = await sync.refresh();
   assert.equal(status.phase, "folder-unavailable");
-  assert.equal(status.connected, false);
-  assert.equal(status.addonCurrent, false);
-  assert.equal(status.addonInstalled, false);
+  assert.equal(status.connected, true);
+  assert.equal(status.addonCurrent, true);
+  assert.equal(status.addonInstalled, true);
 });
 
 test("an unknown map does not invent a zone, and dungeon help does not call unrecorded bosses left", async () => {

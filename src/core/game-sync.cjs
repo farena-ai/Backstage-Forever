@@ -805,11 +805,10 @@ class GameSync {
       } catch {
         if (!cancelled()) {
           this._sourceUnavailable();
+          // A folder that disappears is not a disconnect. Keep the saved connection so
+          // reconnecting the same folder does not look like a new setup.
           this.state = {
             ...this.state,
-            connected: false,
-            addonInstalled: false,
-            addonCurrent: false,
             phase: "folder-unavailable",
             message:
               "The game folder is unavailable. Reconnect it; previous characters are preserved.",

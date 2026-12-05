@@ -816,6 +816,10 @@ class LiveBridge {
         const at = this.now(), frame = parsePayload(decoded.bytes);
         // Heartbeat: a frame whose sequence or heartbeat moved is proof the addon is still painting.
         // The sequence moves only when the game state changed (sameSince feeds the idle flag).
+        // Older version-3 strips leave the heartbeat byte still. Only a heartbeat that has
+        // actually moved can later prove the picture froze.
+        if (frame.heartbeat && this.beat && this.beat.heartbeat !== frame.heartbeat) this.heartbeatSeen = true;
+        if (!frame.heartbeat) this.heartbeatSeen = false;
         if (!this.beat || this.beat.seq !== frame.seq || this.beat.heartbeat !== frame.heartbeat) this.beat = { seq: frame.seq, heartbeat: frame.heartbeat, at, sameSince: this.beat?.seq === frame.seq ? this.beat.sameSince : at };
         this.frame = { ...frame, receivedAt: at, changedAt: this.beat.at, sameSince: this.beat.sameSince };
         this.signal = "live"; this.misses = 0;
@@ -962,7 +966,7 @@ class LiveBridge {
     if (!this.frame || this.now() - this.frame.receivedAt > FRESH_MS) return false;
     // An unchanged strip stays live while its heartbeat moves; a compact strip whose heartbeat
     // froze (hung game UI) is a picture, not a live game.
-    const paintsHeartbeat = this.frame.version === V4.version || this.frame.version === HAIRLINE.version;
+    const paintsHeartbeat = this.frame.version === V4.version || this.frame.version === HAIRLINE.version || (this.heartbeatSeen && this.frame.heartbeat);
     if (paintsHeartbeat && this.frame.changedAt && this.now() - this.frame.changedAt > HEARTBEAT_STALE_MS) return false;
     return true;
   }

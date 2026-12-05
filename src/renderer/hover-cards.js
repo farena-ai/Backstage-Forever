@@ -124,7 +124,8 @@ window.HoverCards = (() => {
     current = el;
     load(kind, id).then((d) => {
       if (current !== el) return;
-      const now = under(el, x, y);
+      // A redraw can replace the node under the pointer. The same card target still counts.
+      const now = under(el, x, y) || [...document.querySelectorAll(SEL)].find((node) => node.isConnected && same(node, el));
       if (!now) return;
       current = el = now;
       const fallback = (el.querySelector?.("strong, .loot-name")?.textContent || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120);
