@@ -228,8 +228,8 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - run: npm run test:packaged
-        if: env.RELEASE_CHANNEL == 'preview'
         timeout-minutes: 10
+        if: env.RELEASE_CHANNEL == 'preview'
       - name: Verify staged Windows publisher signature
         shell: pwsh
         env:
