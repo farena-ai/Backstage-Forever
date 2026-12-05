@@ -650,7 +650,7 @@ class GameSync {
       if (!stale()) {
         if (persist) this.state.setupIssue = validated ? "install-failed" : "wrong-client";
         if (!this.root) this.state = {
-          ...this.state, phase: "folder-unavailable",
+          ...this.state, connected: false, addonInstalled: false, addonCurrent: false, phase: "folder-unavailable",
           message: validated ? INSTALL_FAILURE : "Choose a valid World of Warcraft: Forever client folder.",
         };
       }
@@ -806,6 +806,9 @@ class GameSync {
           this._sourceUnavailable();
           this.state = {
             ...this.state,
+            connected: false,
+            addonInstalled: false,
+            addonCurrent: false,
             phase: "folder-unavailable",
             message:
               "The game folder is unavailable. Reconnect it; previous characters are preserved.",

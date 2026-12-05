@@ -121,7 +121,10 @@ function questPins(profile, index, mapId) {
         for (const p of n?.positions || []) if (p.mapId === mapId) out.push({ id: `qt:${q.id}:${t.id}`, kind: "quest-turnin", label: n.name, sub: `Turn in: ${q.title}`, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
       }
     } else if (r.status === "active") {
-      for (const o of d.objectiveLocations) for (const p of (o.positions || []).slice(0, 3)) if (p.mapId === mapId) out.push({ id: `qo:${q.id}:${o.index}:${Math.round(p.x * 1000)}`, kind: "quest-objective", label: q.objectives?.[o.index - 1]?.text || `Objective ${o.index}`, sub: q.title, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
+      for (const o of d.objectiveLocations) {
+        if (q.objectives?.[o.index - 1]?.done) continue;
+        for (const p of (o.positions || []).slice(0, 3)) if (p.mapId === mapId) out.push({ id: `qo:${q.id}:${o.index}:${Math.round(p.x * 1000)}`, kind: "quest-objective", label: q.objectives?.[o.index - 1]?.text || `Objective ${o.index}`, sub: q.title, questId: q.id, questTitle: q.title, mapId, x: p.x, y: p.y, source: "Your quest log + reference" });
+      }
       for (const o of d.record.objectives || []) {
         if (!["talkTo", "monster"].includes(o.type) || !o.objectId) continue;
         const done = q.objectives?.[o.index - 1]?.done;
@@ -466,7 +469,16 @@ class WorldMap {
     const live = this.liveFrame(profile);
     const saved = pt(profile?.location) ? profile.location : null;
     const requested = Number.isSafeInteger(input.mapId) && input.mapId > 0 ? input.mapId : null;
-    const mapId = requested || live?.position.mapId || saved?.mapId || 1454;
+    const mapId = requested || live?.position.mapId || saved?.mapId || null;
+    if (!mapId) {
+      return {
+        mapId: null, positionKnown: false, mapName: null, maps: this.maps(), profileId: profile?.id ?? null,
+        player: { live: null, saved: null, name: profile?.name || null, faction: profile?.faction || null, level: profile?.level || null, liveIssue: this.liveIssue(live), liveKey: profile?.source?.kind === "wow-addon" ? require("./live-bridge.cjs").liveKeyFor(profile.source.id) ?? -1 : null },
+        pins: [], counts: {}, areas: [], camps: [], heat: { points: [] },
+        resourceContext: { skills: this.gatherSkills(profile), build: profile?.clientBuild || null },
+        rares: null, attribution: "", community: null, fill: null,
+      };
+    }
     const index = this.knowledge?.index?.(profile || {}) || this.knowledge?.bundled || null;
     const community = this.community();
     const skills = this.gatherSkills(profile);

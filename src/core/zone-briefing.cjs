@@ -53,6 +53,7 @@ function zoneBriefing({ build, profile, band = null, packs = {} }) {
     mapId, name: build.mapName || MAP_NAMES[mapId] || `Map ${mapId}`,
     band: band ? { min: band.min, max: band.max } : null,
     fit: band && profile?.level ? (profile.level < band.min ? "low" : profile.level > band.max ? "high" : "right") : null,
+    presence: build.player?.live ? "live" : build.player?.saved ? "saved" : "unknown",
     questsForYou: quests.length,
     objectiveAreas: (build.areas || []).length,
     hub: quests.length ? (() => { const h = require("./leveling.cjs").hubOf(quests); return h && { x: +h.x.toFixed(4), y: +h.y.toFixed(4), quests: h.count }; })() : null,

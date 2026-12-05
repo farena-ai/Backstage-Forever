@@ -76,9 +76,9 @@ local PAGES={
     }},
     {title='Comfort',rows={
         switch('Sell junk button','A button at vendors that sells grey items when you click it. Quest items are never sold.',on('BackstageForeverAssistSettings','junk'),'junk'),
-        switch('Faster looting','Loot windows empty at once when auto-loot is on.',off('BackstageForeverQoLSettings','loot'),'qol loot'),
+        switch('Faster looting','When enabled, loots every slot at once when the game is auto-looting.',off('BackstageForeverQoLSettings','loot'),'qol loot'),
         switch('Instant quest text','Quest text appears at once instead of scrolling in.',off('BackstageForeverQoLSettings','questtext'),'qol questtext'),
-        switch('Dismount at flight masters','Gets you off your mount when you open the flight map.',off('BackstageForeverQoLSettings','dismount'),'qol dismount'),
+        switch('Dismount at flight masters','When enabled, dismounts you at flight masters outside combat.',off('BackstageForeverQoLSettings','dismount'),'qol dismount'),
         switch('Coordinates','Your map coordinates under the minimap.',off('BackstageForeverQoLSettings','coords'),'qol coords'),
         switch('Flight time at take-off','Says how long a flight takes when you timed the same trip before.',on('BackstageForeverComfortSettings','flights'),'comfort flights'),
         switch('Log-off rested nudge','One chat line when you start logging out outside an inn or city.',on('BackstageForeverComfortSettings','rested'),'comfort rested'),
@@ -96,7 +96,7 @@ local PAGES={
     }},
     {title='Panels',rows={
         switch('Quest list by distance','A small list of your quests, nearest first. Click one for a waypoint. The game tracker is left alone.',off('BackstageForeverPanelSettings','tracker'),'tracker'),
-        switch('Dungeon run panel','Inside a dungeon: bosses left, your quests there, wishes still possible and time in the run.',off('BackstageForeverPanelSettings','run'),'run'),
+        switch('Dungeon run panel','Inside a dungeon, shows boss status, your quests, potential drops and time in the run.',off('BackstageForeverPanelSettings','run'),'run'),
         switch('Run panel stays in combat','Keeps the dungeon run panel on screen in combat. It only updates outside combat.',off('BackstageForeverPanelSettings','runCombat'),'run combat'),
         switch('Bag marks','Small signs on bag items: + upgrade, * wish, ! quest item. Off until you switch it on.',off('BackstageForeverPanelSettings','bags'),'bags marks'),
         switch('One-window bags','Every bag in one window with search and categories, opened by /bf bag. Your game bags stay as they are.',off('BackstageForeverBagSettings','enabled'),'bag'),
@@ -127,23 +127,26 @@ local PAGES={
 }
 BackstageForeverOptionsPages=PAGES
 
--- Starting points. Each one names every switch except the ones in PRESET_KEEP, so the result does not
--- depend on what was set before. Switches that are not checked in the real game yet, or that share
--- beyond your party (screenshots, the quest list, the run panel, bag marks, guild sharing, raid comms,
--- scout mode, the one-window bags, the chat tools, profiles to the desktop app, guild events and their loot notes,
--- chat lines said in your name), are off in all three: a player turns those on one by one.
-local PRESET_KEEP={'Marks without colour','Larger window text','Large buttons','Owl button on the minimap','Live link to the desktop app','Step aside for other addons','Use my other addon’s arrow','Guild and party to the app'}
+-- Starting points preserve the player's sharing, capture, accessibility and integration choices.
+local PRESET_KEEP={
+    'Marks without colour','Larger window text','Large buttons','Owl button on the minimap',
+    'Step aside for other addons','Use my other addon’s arrow',
+    'Live link to the desktop app','Guild and party to the app',
+    'Party sync','Live party updates','Answer readiness checks','Guild sharing','Raid comms','Scout mode',
+    'Screenshots at big moments','Profiles to the desktop app','Guild events','Guild-run loot notes',
+    'Say finished quests','Say finished objectives','Say when you are ready',
+}
 BackstageForeverOptionsPresetKeep=PRESET_KEEP
 local PRESETS={
     {title='Quiet',about='Fewer interruptions: banners, enemy and rare alerts and detour offers off. Safety warnings stay on.',
-        on={'Quest tracker','Objective hints','Quest reward reasons','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Danger warnings','Gathering marks','Low durability warning','Ready check at dungeons','Mail expiry warning','Sell junk button','Price memory','Party sync','Map search box','Group finder board','Answer readiness checks','Auction shopping list','Live party updates'},
-        off={'Enemy alert sound','Coordinates','Faster looting','Dismount at flight masters','Instant quest text','Explain on Alt-click','Pop-up tips','Moment banners','Wish list banner','Boss tips','Rare enemy alerts','Enemy player alerts','Supply reminders','Talent plan line','Weapon skill warning','Player note reminders','Quest detours','Before leaving reminders','Flight time at take-off','Log-off rested nudge','Screenshots at big moments','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','Guild sharing','Raid comms','Scout mode','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready'}},
+        on={'Quest tracker','Objective hints','Quest reward reasons','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Danger warnings','Gathering marks','Low durability warning','Ready check at dungeons','Mail expiry warning','Sell junk button','Price memory','Map search box','Group finder board','Auction shopping list'},
+        off={'Enemy alert sound','Coordinates','Faster looting','Dismount at flight masters','Instant quest text','Explain on Alt-click','Pop-up tips','Moment banners','Wish list banner','Boss tips','Rare enemy alerts','Enemy player alerts','Supply reminders','Talent plan line','Weapon skill warning','Player note reminders','Quest detours','Before leaving reminders','Flight time at take-off','Log-off rested nudge','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter'}},
     {title='Leveling',about='The way Backstage Forever starts: guides and reminders on, comfort extras and the newer panels off.',
-        on={'Quest tracker','Objective hints','Quest detours','Before leaving reminders','Quest reward reasons','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Pop-up tips','Moment banners','Danger warnings','Boss tips','Enemy player alerts','Rare enemy alerts','Supply reminders','Talent plan line','Gathering marks','Weapon skill warning','Low durability warning','Ready check at dungeons','Mail expiry warning','Player note reminders','Sell junk button','Price memory','Party sync','Flight time at take-off','Log-off rested nudge','Map search box','Wish list banner','Group finder board','Answer readiness checks','Auction shopping list','Live party updates'},
-        off={'Enemy alert sound','Coordinates','Faster looting','Dismount at flight masters','Instant quest text','Explain on Alt-click','Screenshots at big moments','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','Guild sharing','Raid comms','Scout mode','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready'}},
-    {title='Veteran',about='For players who know the way: beginner banners off, coordinates and fast looting on.',
-        on={'Quest tracker','Objective hints','Quest detours','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Moment banners','Boss tips','Enemy player alerts','Rare enemy alerts','Supply reminders','Talent plan line','Gathering marks','Low durability warning','Ready check at dungeons','Mail expiry warning','Player note reminders','Sell junk button','Coordinates','Faster looting','Instant quest text','Price memory','Party sync','Flight time at take-off','Map search box','Wish list banner','Group finder board','Answer readiness checks','Auction shopping list','Live party updates'},
-        off={'Enemy alert sound','Dismount at flight masters','Explain on Alt-click','Pop-up tips','Danger warnings','Before leaving reminders','Quest reward reasons','Weapon skill warning','Log-off rested nudge','Screenshots at big moments','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','Guild sharing','Raid comms','Scout mode','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready'}},
+        on={'Quest tracker','Objective hints','Quest detours','Before leaving reminders','Quest reward reasons','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Pop-up tips','Moment banners','Danger warnings','Boss tips','Enemy player alerts','Rare enemy alerts','Supply reminders','Talent plan line','Gathering marks','Weapon skill warning','Low durability warning','Ready check at dungeons','Mail expiry warning','Player note reminders','Sell junk button','Price memory','Flight time at take-off','Log-off rested nudge','Map search box','Wish list banner','Group finder board','Auction shopping list'},
+        off={'Enemy alert sound','Coordinates','Faster looting','Dismount at flight masters','Instant quest text','Explain on Alt-click','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter'}},
+    {title='Veteran',about='For players who know the way: beginner banners off and coordinates on.',
+        on={'Quest tracker','Objective hints','Quest detours','Quest blockers','Shared objectives','Keep quest items','Quest item cue','Quest icons over enemies','Minimap pins','Gear hints','Chain steps in tooltips','Spell rank reminder','Moment banners','Boss tips','Enemy player alerts','Rare enemy alerts','Supply reminders','Talent plan line','Gathering marks','Low durability warning','Ready check at dungeons','Mail expiry warning','Player note reminders','Sell junk button','Coordinates','Instant quest text','Price memory','Flight time at take-off','Map search box','Wish list banner','Group finder board','Auction shopping list'},
+        off={'Enemy alert sound','Faster looting','Dismount at flight masters','Explain on Alt-click','Pop-up tips','Danger warnings','Before leaving reminders','Quest reward reasons','Weapon skill warning','Log-off rested nudge','Quest list by distance','Dungeon run panel','Run panel stays in combat','Bag marks','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter'}},
 }
 BackstageForeverOptionsPresets=PRESETS
 

@@ -406,7 +406,7 @@ update=function()
     safe(waypointButton.Disable,waypointButton)
     safe(waypointButton.SetScript,waypointButton,'OnClick',nil)
     if not visible then questHelp.details=nil;endDetour(true) end
-    if combat() or not visible or not active then safe(panel.Hide,panel);return end
+    if combat() or safe(BackstageForeverNavigationPlayerUnavailable) or not visible or not active then safe(panel.Hide,panel);return end
     local lines={'Getting ready. If this stays, type /reload once.'}
     local showProfessionDetails=professionDetails
     local selected,command,stepIndex,onMyWay
@@ -873,12 +873,14 @@ local function initialize()
 end
 if type(CreateFrame)=='function' then
     local events=CreateFrame('Frame')
-    for _,event in ipairs({'PLAYER_LOGIN','PLAYER_LOGOUT','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','QUEST_WATCH_LIST_CHANGED'})do safe(events.RegisterEvent,events,event)end
+    for _,event in ipairs({'PLAYER_LOGIN','PLAYER_LOGOUT','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED',
+        'PLAYER_DEAD','PLAYER_ALIVE','PLAYER_UNGHOST','PLAYER_FLAGS_CHANGED','QUEST_WATCH_LIST_CHANGED'})do safe(events.RegisterEvent,events,event)end
     local questEvents={QUEST_ACCEPTED=true,QUEST_LOG_UPDATE=true,UNIT_QUEST_LOG_CHANGED=true,QUEST_TURNED_IN=true,
         PLAYER_ENTERING_WORLD=true,ZONE_CHANGED=true,ZONE_CHANGED_INDOORS=true,ZONE_CHANGED_NEW_AREA=true}
     for event in pairs(questEvents) do safe(events.RegisterEvent,events,event) end
     if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'HUD',events) end
     events:SetScript('OnEvent',function(_,event,id)
+        if event=='PLAYER_FLAGS_CHANGED' and safe(function() return id end)~='player' then return end
         if questEvents[event] then
             id=safe(function() return id end)
             if event=='UNIT_QUEST_LOG_CHANGED' and id~='player' then return end
@@ -1047,6 +1049,7 @@ if type(SlashCmdList)=='table' then
                 return
             end
             if word=='train' or word=='repair' or word=='flights' or word=='xp' or word=='hearth' or word=='help' or word=='toasts' or word=='danger' or word=='junk' then
+                if word=='help' and message:lower():match('^help%s*$') then say('Type /bf next.') end
                 if type(BackstageForeverAssistCommand)=='function' then pcall(BackstageForeverAssistCommand,message)end
                 return
             end

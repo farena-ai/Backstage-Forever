@@ -44,6 +44,13 @@ test("mini Now view: step, XP with rested, pace; a plain message without a chara
   assert.equal(miniNowView(advice(), { active: false }).pace, null);
 });
 
+test("mini Now does not draw the previous level's saved XP under the new level", () => {
+  const v = miniNowView(advice({ character: { level: 16, live: true, xpPercent: undefined, xp: { current: 900, max: 1000, rested: 0, savedLevel: 15 } } }));
+  assert.equal(v.xpPercent, null);
+  const same = miniNowView(advice({ character: { level: 15, live: false, xpPercent: undefined, xp: { current: 300, max: 1000, rested: 0, savedLevel: 15 } } }));
+  assert.equal(same.xpPercent, 30);
+});
+
 test("mini Now uses the shared choice and labels the quest evidence independently of live location", () => {
   const selected = { kind: "objective", key: "quest:9", title: "Vile Familiars", where: { mapName: "Durotar" }, reason: "Your closest quest" };
   const saved = miniNowView(advice({ log: { live: false, known: true } }), null, selected);

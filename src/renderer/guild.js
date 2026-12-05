@@ -200,5 +200,14 @@ window.GuildView = (() => {
     const line = document.querySelector("[data-guild-honest-live]");
     if (line) { const text = window.LiveGuild?.eventsFor(d.profileId) ? "Because you joined your guild in the app, your character's name and your answers also go to the Backstage service for your guild's members." : "Nothing is sent to any server unless you join your guild's live link below."; if (line.dataset.shown !== text) { line.dataset.shown = text; line.textContent = text; } }
   }
-  return { page, mounted, liveChanged, _state: () => state };
+  function openFor(profileId) {
+    if (!profileId) return;
+    state.profileId = profileId;
+    state.loadedAt = 0;
+    state.query = "";
+    state.msg = "";
+    state.pastShown = 6;
+    load();
+  }
+  return { page, mounted, liveChanged, openFor, _state: () => state };
 })();

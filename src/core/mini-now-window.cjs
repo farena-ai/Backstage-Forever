@@ -10,9 +10,10 @@ const { nextStep } = require("./next-step.cjs");
 function miniNowView(advice, session, step = nextStep(advice)) {
   if (!advice || (advice.status && advice.status !== "ok")) return { ready: false, message: advice?.status === "no-character" ? "Log in with the addon to see your next step." : "Log in on this character and type /reload once." };
   const c = advice.character || {};
-  const xp = c.xp ? Math.floor((c.xp.current / c.xp.max) * 100) : null;
+  const savedXp = c.xp && (!Number.isInteger(c.xp.savedLevel) || c.xp.savedLevel === c.level) ? c.xp : null;
+  const xp = savedXp ? Math.floor((savedXp.current / savedXp.max) * 100) : null;
   const pct = Number.isFinite(c.xpPercent) ? Math.floor(c.xpPercent) : xp;
-  const rested = c.xp && c.xp.rested > 0 ? Math.round((c.xp.rested / c.xp.max) * 100) : 0;
+  const rested = savedXp && savedXp.rested > 0 ? Math.round((savedXp.rested / savedXp.max) * 100) : 0;
   const pace = session?.active ? { levelsPerHour: session.levelsPerHour ?? null, minutesToLevel: session.minutesToLevel ?? null, minutes: session.activeMinutes ?? 0, deaths: session.deaths ?? 0 } : null;
   const questStep = step?.kind === "turnin" || step?.kind === "objective";
   const evidence = ["live", "saved", "reference"].includes(step?.source)

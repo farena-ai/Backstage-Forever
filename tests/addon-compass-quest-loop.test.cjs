@@ -58,6 +58,43 @@ function replay(fragment) {
  const run=spawnSync(process.execPath,[require.resolve('./lua-stdin.cjs')],{cwd:root,input:boot+fragment,encoding:'utf8',timeout:20000});
  assert.equal(run.status,0,run.stderr);assert.equal(run.stderr,'');
 }
+test('the guided scroll and Compass hide for combat, death, ghost and AFK and return when clear',()=>replay(String.raw`
+local dead,afk=false,false
+UnitIsDeadOrGhost=function()return dead end
+UnitIsAFK=function(unit)return unit=='player' and afk end
+event('PLAYER_LOGIN');slash('route guide')
+local scroll,compass=frames.BackstageForeverRouteFrame,frames.BackstageForeverCompass
+assert(scroll.visible and compass.visible)
+combat=true;event('PLAYER_REGEN_DISABLED')
+assert(not scroll.visible and not compass.visible,'combat hides both immediately')
+slash('route next');flush()
+assert(not scroll.visible and not compass.visible,'commands and deferred refreshes honor combat')
+combat=false;event('PLAYER_REGEN_ENABLED');flush()
+assert(scroll.visible and compass.visible)
+dead=true;event('PLAYER_DEAD')
+assert(not scroll.visible and not compass.visible,'death hides both')
+event('PLAYER_ALIVE');flush()
+assert(not scroll.visible and not compass.visible,'release as a ghost stays hidden')
+afk=true;dead=false;event('PLAYER_UNGHOST')
+assert(not scroll.visible and not compass.visible,'resurrection while AFK stays hidden')
+afk=false;event('PLAYER_FLAGS_CHANGED','player')
+assert(scroll.visible and compass.visible)
+afk=true;event('PLAYER_FLAGS_CHANGED','player')
+assert(not scroll.visible and not compass.visible,'AFK hides both')
+slash('route');afk=false;event('PLAYER_FLAGS_CHANGED','player');flush()
+assert(not scroll.visible and compass.visible,'clearing AFK respects the closed scroll')
+`));
+
+test('bare /bf help starts with one next action and topic help still opens its page',()=>replay(String.raw`
+slash('help')
+assert(chat[1]=='Backstage Forever: Type /bf next.',chat[1])
+assert(chat[2]:find('Commands by topic',1,true),chat[2])
+chat={};slash('HeLp   ')
+assert(chat[1]=='Backstage Forever: Type /bf next.',chat[1])
+chat={};slash('help gold')
+assert(chat[1]:find('Gold, bags and professions',1,true),chat[1])
+`));
+
 test("QuestieDB can name a sole ready receiver without replacing the game's waypoint",()=>replay(String.raw`
 LibQuestieDB={RequireContract=function(version)return version==1 end}
 QuestDB={finishedBy=function(id)if id==2 then return {{160}} end end}

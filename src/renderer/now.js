@@ -121,7 +121,7 @@ window.NowView = (() => {
       const report = quest && step.evidence === "missing-location" ? `<button type="button" data-now-report-quest="${step.questId}">Report missing location</button>` : "";
       const title = step.kind === "turnin" ? "Hand in “" + step.title.slice(8) + "”" : step.kind === "objective" ? "Continue “" + step.title + "”" : step.kind === "dead" ? "You died · " + step.title : step.title;
       const place = step.where && (step.kind === "turnin" ? esc(step.where.mapName || `Map ${step.where.mapId}`) : at(step.where));
-      const guild = step.kind === "rally" ? '<button type="button" data-nav="guild">Manage in Guild</button>' : "";
+      const guild = step.kind === "rally" ? `<button type="button" data-nav="guild" data-for-profile="${esc(activeId() || "")}">Manage in Guild</button>` : "";
       return { ...step, kind, title: esc(title), detail: [esc(step.detail), place, esc(step.turnIn)].filter(Boolean).join(" · "), actions: map + quest + report + guild };
     });
   }
@@ -267,6 +267,7 @@ window.NowView = (() => {
   }
   // First-run checklist: ticks itself off as each piece starts working.
   function setupCard(a) {
+    if (a?.character?.savedAt) return "";
     const game = setup?.game, live = setup?.live;
     const hasCharacter = a && a.status !== "no-character";
     const items = [
@@ -312,7 +313,8 @@ window.NowView = (() => {
     const fit = z.fit === "right" ? "Your level" : z.fit === "low" ? "A bit high for you" : z.fit === "high" ? "You've outgrown it" : "";
     const hub = z.hub ? `<li class="now-zr"><span class="now-zr-ico now-zr-quest" aria-hidden="true"></span><div><strong>${z.questsForYou} quests for your level</strong><span class="now-zr-item">Most start around ${pct(z.hub.x)}, ${pct(z.hub.y)} ${mapBtn(w(z.hub), `${z.name} quest hub`, null, null, { title: `Quest hub in ${z.name}`, steps: [`${z.hub.quests} quests start around here.`, "Pick up everything for your level, then do them in one loop."] })}</span></div></li>` : "";
     const art = BIOME[z.mapId] ? ` biome-${BIOME[z.mapId]}` : "";
-    return `<article class="now-card now-zonecard"><div class="now-zc-head${art}"${zoneArt(z.mapId)}><span class="now-eyebrow">You are here</span><h2>${esc(z.name)}</h2><p>${z.band ? `Levels ${z.band.min}–${z.band.max}` : ""}${fit ? ` · <span class="now-zc-fit now-zc-${esc(z.fit)}">${fit}</span>` : ""}${z.live ? ' · <span class="now-fresh live">● Live</span>' : ""}</p></div>
+    const here = z.presence === "saved" ? "Last saved here" : "You are here";
+    return `<article class="now-card now-zonecard"><div class="now-zc-head${art}"${zoneArt(z.mapId)}><span class="now-eyebrow">${here}</span><h2>${esc(z.name)}</h2><p>${z.band ? `Levels ${z.band.min}–${z.band.max}` : ""}${fit ? ` · <span class="now-zc-fit now-zc-${esc(z.fit)}">${fit}</span>` : ""}${z.live ? ' · <span class="now-fresh live">● Live</span>' : ""}</p></div>
       <ul class="now-zr-list">${hub}
       ${row("inn", "Inn", z.inns, (p) => ({ title: p.label, steps: ["Talk to the innkeeper to make this your home: your Hearthstone brings you back here.", "Logging out in an inn earns rested experience."] }))}
       ${row("flight", "Flight master", z.flights, (p) => ({ title: p.label, steps: ["Talk to them once to learn this flight path.", "Then you can fly here from any flight master you know."] }))}
@@ -370,7 +372,7 @@ window.NowView = (() => {
          <div class="now-actions">${mapBtn(t.trainer, t.trainer.name, t.trainer.title, t.trainer.npcId, { title: `Your ${t.className} trainer`, steps: [`${t.trainer.name}, ${t.trainer.title}.`, t.newNow.length ? `Ready to learn: ${t.newNow.map((s) => s.name).join(", ")}.` : `Nothing new until level ${t.nextAt || c.level + 1}.`] })}</div>`;
     const log = a.log;
     const logLabel = log.known === false ? "" : `<small>${log.inLog}</small> <span class="now-fresh${log.live ? " live" : ""}">${log.live ? "● Live" : c.savedAt ? "from your last save" : "save time unknown"}</span>`;
-    const questLog = log.inLog ? `<ul class="now-log">${log.ready.map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip ready">Hand in</span>${esc(q.title)}</button></li>`).join("")}${log.active.slice(0, 8).map((q) => { const grey = q.level && q.level <= greyAt(c.level); return `<li><button type="button" data-quest-open="${q.id}"${grey ? ' title="This quest no longer gives experience at your level. Finish it only if you want the reward or the story; otherwise it\'s safe to abandon to free up your log."' : ""}><span class="now-chip">${q.total ? `${q.done}/${q.total}` : "…"}</span>${esc(q.title)}${q.level ? ` <small>lvl ${q.level}</small>` : ""}${grey ? ` <span class="now-chip grey">No XP · safe to drop</span>` : ""}</button></li>`; }).join("")}</ul>` : `<p>Your quest log is empty. ${a.next ? `Pick up quests in ${esc(a.next.name)}.` : ""}</p>`;
+    const questLog = log.inLog ? `<ul class="now-log">${log.ready.map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip ready">Hand in</span>${esc(q.title)}</button></li>`).join("")}${log.active.slice(0, 8).map((q) => { const grey = q.level && q.level <= greyAt(c.level); return `<li><button type="button" data-quest-open="${q.id}"${grey ? ' title="This quest no longer gives experience at your level. Finish it if you want the reward or the story."' : ""}><span class="now-chip">${q.total ? `${q.done}/${q.total}` : "…"}</span>${esc(q.title)}${q.level ? ` <small>lvl ${q.level}</small>` : ""}${grey ? ` <span class="now-chip grey">No XP at your level</span>` : ""}</button></li>`; }).join("")}</ul>` : `<p>Your quest log is empty. ${a.next ? `Pick up quests in ${esc(a.next.name)}.` : ""}</p>`;
     // Quests handed in since the last save (live): shown done, so nothing old reads as still to do.
     const done = log.justDone?.length ? `<h3 class="now-sub">Just completed</h3><ul class="now-log now-done">${log.justDone.map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip done">✓ Completed</span>${esc(q.title)}</button></li>`).join("")}</ul>` : "";
     const top = a.next?.quests?.length ? `<ul class="now-log">${a.next.quests.slice(0, 6).map((q) => `<li><button type="button" data-quest-open="${q.id}"><span class="now-chip new">lvl ${q.level}</span>${esc(q.title)} <small>from ${esc(q.giver)}</small></button></li>`).join("")}</ul>` : "";
@@ -563,9 +565,7 @@ window.NowView = (() => {
         document.querySelector('[data-nav="game"]')?.click();
       }
       else {
-        const live = await api.liveLinkStatus?.().catch(() => null);
-        if (live && live.signal !== "unsupported" && live.enabled === false) await api.setLiveLink(true);
-        setting = "Done. Log in to WoW (or type /reload if it's running) and your character appears here.";
+        setting = "Done. Log in to WoW (or type /reload if it's running) and your character appears here. The live link stays as you set it.";
       }
     } catch (e) { setting = e?.message || "Setup couldn't finish. Try the Game connection page in Settings."; }
     await load();

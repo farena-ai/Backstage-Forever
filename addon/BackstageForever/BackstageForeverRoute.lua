@@ -32,6 +32,10 @@ local function say(m)
     if type(chat)=='table' and type(chat.AddMessage)=='function' then pcall(chat.AddMessage,chat,'Backstage Forever: '..(BackstageForeverTr or tostring)(m)) end
 end
 local function combat() return call(InCombatLockdown)==true end
+local function playerUnavailable()
+    return call(UnitIsDeadOrGhost,'player') or call(UnitIsAFK,'player')
+end
+BackstageForeverNavigationPlayerUnavailable=playerUnavailable
 local MAX_STEPS,MERGE=15,0.012
 
 local settings
@@ -92,10 +96,16 @@ function BackstageForeverDesktopRouteRead(data,name,realm)
 end
 
 -- Pure: candidate stops -> an ordered route from the player's spot.
+local function routeStart(x,y)
+    x,y=unit(x),unit(y)
+    if x and y and (x~=0 or y~=0) then return x,y end
+end
 -- stops: {kind='turnin'|'objective'|'pickup', x, y, title, detail, questId}
 -- Pick-ups at the same spot merge into one step; the order is a nearest-next walk where
 -- finishing what you carry (turn-ins, objectives) breaks ties before new pick-ups.
 function BackstageForeverRouteSteps(px,py,stops)
+    local cx,cy=routeStart(px,py)
+    if not cx then return {} end
     local pool={}
     for _,s in ipairs(type(stops)=='table' and stops or {}) do
         if type(s)=='table' and unit(s.x) and unit(s.y) and (s.kind=='turnin' or s.kind=='objective' or s.kind=='pickup') then
@@ -111,7 +121,6 @@ function BackstageForeverRouteSteps(px,py,stops)
         end
     end
     local out={}
-    local cx,cy=unit(px) or .5,unit(py) or .5
     while #pool>0 and #out<MAX_STEPS do
         local best,bestCost
         for i,p in ipairs(pool) do
@@ -154,7 +163,7 @@ local function where()
     local mapId=int(call(field(mapApi,'GetBestMapForUnit'),'player'),1,2147483647)
     local pos=mapId and call(field(mapApi,'GetPlayerMapPosition'),mapId,'player')
     local x,y;if pos then x,y=method(pos,'GetXY') end
-    return mapId,unit(x),unit(y)
+    return mapId,routeStart(x,y)
 end
 local function me()
     local f=str(call(UnitFactionGroup,'player'),20)
@@ -256,8 +265,13 @@ local function arrivalLine()
 end
 local shownArrival=''
 local guide=nil -- {index,total,note,top} while the guided route is shown
+local positionUnknown=false
+local POSITION_UNKNOWN='Your position is unknown. The zone guide needs it to order stops.'
 local compassPaused=false
 local resumeCursor
+local function canShow()
+    return settings and settings.shown and not compassPaused and not combat() and not playerUnavailable()
+end
 -- The Compass shows the current guided step (0.54). Read-only; nil unless the guided route is on.
 function BackstageForeverRouteNow()
     local s=settings and settings.shown and settings.mode=='guide' and guide and steps[index]
@@ -273,14 +287,14 @@ function BackstageForeverRouteCompassPause(paused,restore)
     elseif not restore then
         resumeCursor=nil
     end
-    if frame then method(frame,not compassPaused and settings.shown and 'Show' or 'Hide') end
+    if frame then method(frame,canShow() and 'Show' or 'Hide') end
 end
 local function refreshCompass(explicit,reviewStop)
     call(BackstageForeverHUDRouteChanged,explicit,reviewStop)
 end
 local function setArrow(step)
     local stepMap=step and step.mapId or mapNow
-    if not step or not stepMap or not step.x or combat() or not settings.arrow then return end
+    if not step or not stepMap or not step.x or not canShow() or not settings.arrow then return end
     if call(BackstageForeverOtherWaypoint,stepMap,step.x,step.y,step.text,true)~=nil then
         lastArrow=nil
         return
@@ -301,7 +315,8 @@ local function paint()
     local s=steps[index]
     if not s then
         method(lines.title,'SetText','BF Route')
-        method(lines.body,'SetText','Nothing recorded for your level here. The desktop app\'s Now page suggests where to go next.')
+        method(lines.body,'SetText',positionUnknown and (BackstageForeverTr or tostring)(POSITION_UNKNOWN)
+            or 'Nothing recorded for your level here. The desktop app\'s Now page suggests where to go next.')
         method(lines.next,'SetText','')
         return
     end
@@ -371,13 +386,17 @@ local function build()
     end)
     return frame
 end
+local function showRoute()
+    if canShow() then
+        if build() then paint();method(frame,'Show') end
+    elseif frame then method(frame,'Hide') end
+end
 function BackstageForeverRouteRefresh()
     pending=false
     if compassPaused then return end
     if not settings then loadSettings() end
     local wasGuided=guide~=nil
     local mapId,x,y=where()
-    if not mapId then return end
     mapNow=mapId
     local cursor=resumeCursor;resumeCursor=nil
     guide=nil
@@ -414,7 +433,8 @@ function BackstageForeverRouteRefresh()
                 if cursor and cursor.anchor==pos.index then
                     for i,s in ipairs(steps)do if s.id==cursor.id then index=i;break end end
                 end
-                if settings.shown and build() then if not compassPaused then method(frame,'Show') end;paint() end
+                positionUnknown=false
+                showRoute()
                 if settings.shown then refreshCompass() end
                 return steps
             end
@@ -423,8 +443,9 @@ function BackstageForeverRouteRefresh()
             say('There is no guided route for your race yet. The zone guide takes over.')
         end
     end
-    steps=BackstageForeverRouteSteps(x,y,stopsFor(mapId));index=1
-    if settings.shown and build() then method(frame,'Show');paint() end
+    positionUnknown=x==nil
+    steps=positionUnknown and {} or BackstageForeverRouteSteps(x,y,stopsFor(mapId));index=1
+    showRoute()
     if wasGuided then refreshCompass() end
     return steps
 end
@@ -448,7 +469,9 @@ function BackstageForeverRouteCommand(message)
     elseif arg=='back' then index=max(1,index-1)
     elseif arg=='arrow' then settings.arrow=not settings.arrow;lastArrow=nil;say('Route arrow '..(settings.arrow and 'on: it follows your current step.' or 'off.'))
     elseif arg=='guide' then settings.mode='guide';settings.shown=true;BackstageForeverRouteRefresh();if guide then say(('Guided route: step %d of %d. It moves on as you pick up and hand in quests; /bf route skip skips a step, /bf route zone goes back to this zone\'s steps.'):format(guide.index,guide.total)) end
-    elseif arg=='zone' then settings.mode='zone';settings.shown=true;BackstageForeverRouteRefresh();say('Zone guide: the quests around you, in the order that walks least.')
+    elseif arg=='zone' then
+        settings.mode='zone';settings.shown=true;BackstageForeverRouteRefresh()
+        say(positionUnknown and POSITION_UNKNOWN or 'Zone guide: the quests around you, in the order that walks least.')
     elseif arg=='skip' then
         local s=steps[index]
         if not guide or not s or not s.id then return say('Skip works on the guided route: /bf route guide.') end
@@ -456,8 +479,11 @@ function BackstageForeverRouteCommand(message)
     elseif arg=='' then settings.shown=not settings.shown
     else return say('Use /bf route, /bf route guide, /bf route zone, /bf route next, /bf route back, /bf route skip or /bf route arrow.') end
     if settings.shown then
-        if arg=='' then BackstageForeverRouteRefresh();say('Route on: one step at a time. The arrow points at the step you show; < and > move it. /bf route guide follows the full guided route for your race; /bf route hides it.') end
-        if build() then if not compassPaused then method(frame,'Show') end;paint() end
+        if arg=='' then
+            BackstageForeverRouteRefresh()
+            say(positionUnknown and POSITION_UNKNOWN or 'Route on: one step at a time. The arrow points at the step you show; < and > move it. /bf route guide follows the full guided route for your race; /bf route hides it.')
+        end
+        showRoute()
         -- The player typed or clicked this, so the game allows the waypoint arrow now.
         if not compassPaused and (arg~='arrow' or settings.arrow) then setArrow(steps[index]) end
     elseif frame then method(frame,'Hide');if arg=='' then say('Route hidden. /bf route shows it again.') end end
@@ -709,10 +735,19 @@ end
 if type(CreateFrame)=='function' then
     local events=CreateFrame('Frame')
     if events then
-        for _,e in ipairs({'PLAYER_LOGIN','QUEST_ACCEPTED','QUEST_TURNED_IN','QUEST_LOG_UPDATE','ZONE_CHANGED_NEW_AREA','PLAYER_REGEN_ENABLED','PLAYER_LEVEL_UP'}) do pcall(events.RegisterEvent,events,e) end
+        for _,e in ipairs({'PLAYER_LOGIN','QUEST_ACCEPTED','QUEST_TURNED_IN','QUEST_LOG_UPDATE','ZONE_CHANGED_NEW_AREA',
+            'PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_DEAD','PLAYER_ALIVE','PLAYER_UNGHOST','PLAYER_FLAGS_CHANGED','PLAYER_LEVEL_UP'}) do pcall(events.RegisterEvent,events,e) end
         if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'Route2',events) end
-        pcall(events.SetScript,events,'OnEvent',function(_,event)
+        pcall(events.SetScript,events,'OnEvent',function(_,event,unitId)
             if not settings then loadSettings() end
+            if event=='PLAYER_REGEN_DISABLED' then
+                if frame then method(frame,'Hide') end
+                return
+            end
+            if event=='PLAYER_DEAD' or event=='PLAYER_ALIVE' or event=='PLAYER_UNGHOST' or event=='PLAYER_FLAGS_CHANGED' then
+                if event~='PLAYER_FLAGS_CHANGED' or plain(unitId)=='player' then showRoute() end
+                return
+            end
             if event=='PLAYER_LOGIN' then
                 local tip=plain(GameTooltip)
                 if tip and type(field(tip,'HookScript'))=='function' then pcall(tip.HookScript,tip,'OnTooltipSetUnit',onUnitTooltip) end

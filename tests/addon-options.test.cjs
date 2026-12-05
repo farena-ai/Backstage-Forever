@@ -120,12 +120,15 @@ assert(BackstageForeverBuildBadge()=='Game build 71037 · quest data from build 
 BackstageForeverOptionsOpen();assert(BackstageForeverOptions.badge.text=='Game build 71037 · quest data from build 70888, same patch')
 `));
 
-test("every starting point names every switch once, and keeps the unchecked and wider-sharing ones off", () => lua(STUBS + String.raw`
+test("every starting point names each managed switch once and preserves sharing and capture choices", () => lua(STUBS + String.raw`
 dofile('addon/BackstageForever/BackstageForeverHelpers.lua')
 dofile('addon/BackstageForever/BackstageForeverOptions.lua')
 local keep={} for _,label in ipairs(BackstageForeverOptionsPresetKeep) do keep[label]=true end
 -- Accessibility, the live link, the owl and the other-addon switch are personal: no starting point touches them.
 for _,label in ipairs({'Marks without colour','Larger window text','Large buttons','Owl button on the minimap','Live link to the desktop app','Step aside for other addons'}) do assert(keep[label],label) end
+for _,label in ipairs({'Party sync','Live party updates','Answer readiness checks','Guild sharing','Raid comms','Scout mode','Screenshots at big moments','Profiles to the desktop app','Guild events','Guild-run loot notes','Say finished quests','Say finished objectives','Say when you are ready','Guild and party to the app'}) do
+  assert(keep[label],label..' is a player choice')
+end
 local labels,defaults={},{}
 for _,page in ipairs(BackstageForeverOptionsPages) do for _,row in ipairs(page.rows) do labels[#labels+1]=row.label;defaults[row.label]=row.get() end end
 assert(#BackstageForeverOptionsPresets==3)
@@ -137,12 +140,11 @@ for _,preset in ipairs(BackstageForeverOptionsPresets) do
     if keep[label] then assert(state[label]==nil,preset.title..' leaves '..label..' alone')
     else assert(state[label]~=nil,preset.title..' does not say what '..label..' should be') end
   end
-  -- Not checked in the real game yet, or shared beyond the party: a player turns these on one by one.
-  for _,label in ipairs({'Bag marks','Dungeon run panel','Run panel stays in combat','Quest list by distance','Raid comms','Guild sharing','Scout mode','Guild events','Guild-run loot notes','Screenshots at big moments','Enemy alert sound','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter','Profiles to the desktop app'}) do
+  for _,label in ipairs({'Faster looting','Dismount at flight masters','Bag marks','Dungeon run panel','Run panel stays in combat','Quest list by distance','Enemy alert sound','One-window bags','Chat timestamps','Class colours in chat','Copy and links in chat','Gold seller filter'}) do
     assert(state[label]==false,preset.title..' keeps '..label..' off')
   end
   -- Safety and courtesy stay on everywhere.
-  for _,label in ipairs({'Low durability warning','Ready check at dungeons','Mail expiry warning','Sell junk button','Party sync','Answer readiness checks','Quest tracker','Minimap pins'}) do
+  for _,label in ipairs({'Low durability warning','Ready check at dungeons','Mail expiry warning','Sell junk button','Quest tracker','Minimap pins'}) do
     assert(state[label]==true,preset.title..' keeps '..label..' on')
   end
   assert(#preset.about<=110,preset.title)
@@ -154,7 +156,37 @@ end
 local quiet,veteran=BackstageForeverOptionsPresets[1],BackstageForeverOptionsPresets[3]
 local function has(list,label) for _,l in ipairs(list) do if l==label then return true end end return false end
 assert(has(quiet.on,'Danger warnings') and has(quiet.off,'Pop-up tips') and has(quiet.off,'Rare enemy alerts') and has(quiet.off,'Wish list banner'))
-assert(has(veteran.on,'Coordinates') and has(veteran.on,'Faster looting') and has(veteran.on,'Instant quest text') and has(veteran.off,'Danger warnings') and has(veteran.off,'Pop-up tips'))
+assert(has(veteran.on,'Coordinates') and has(veteran.on,'Instant quest text') and has(veteran.off,'Danger warnings') and has(veteran.off,'Pop-up tips'))
+`));
+
+test("applying each preset keeps party sync off and turns opted-in looting and dismount back off", () => lua(STUBS + String.raw`
+dofile('addon/BackstageForever/BackstageForeverHelpers.lua')
+dofile('addon/BackstageForever/BackstageForeverHUD.lua')
+dofile('addon/BackstageForever/BackstageForeverParty.lua')
+dofile('addon/BackstageForever/BackstageForeverQoL.lua')
+dofile('addon/BackstageForever/BackstageForeverOptions.lua')
+local slash=SlashCmdList.BACKSTAGEFOREVER
+for _,preset in ipairs(BackstageForeverOptionsPresets) do
+  slash('party on')
+  slash('party off')
+  slash('qol loot on')
+  slash('qol dismount on')
+  assert(BackstageForeverPartySettings.enabled==false)
+  assert(BackstageForeverQoLSettings.loot and BackstageForeverQoLSettings.dismount)
+  BackstageForeverOptionsApplyPreset(preset)
+  assert(BackstageForeverPartySettings.enabled==false,preset.title..' re-enabled party sync')
+  assert(not BackstageForeverQoLSettings.loot and not BackstageForeverQoLSettings.dismount,preset.title..' left a gameplay helper on')
+end
+`));
+
+test("looting and dismount options describe their opt-in actions", () => lua(STUBS + String.raw`
+dofile('addon/BackstageForever/BackstageForeverOptions.lua')
+local rows={}
+for _,page in ipairs(BackstageForeverOptionsPages) do
+  for _,row in ipairs(page.rows) do rows[row.label]=row end
+end
+assert(rows['Faster looting'].about:match('When enabled, loots') and rows['Faster looting'].about:find('auto%-loot'))
+assert(rows['Dismount at flight masters'].about:match('When enabled, dismounts'))
 `));
 
 test("the five pages read as one product: what each holds, in order", () => lua(STUBS + String.raw`

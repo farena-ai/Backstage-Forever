@@ -1,8 +1,8 @@
 -- In-game panels (1.24): two small painted lists you can drag anywhere.
 --   /bf tracker   your quest log, nearest first, grouped by zone; click a quest for the waypoint.
 --                 It is the addon's own list and never touches the game's quest tracker.
---   /bf run       inside a dungeon or raid the Instance Atlas knows: bosses left, your quests here,
---                 wishes and upgrades still possible, time in the run.
+--   /bf run       inside a dungeon or raid the Instance Atlas knows: boss status, your quests here,
+--                 potential wish and upgrade drops, and time in the run.
 -- Reading only. The one action is a waypoint, and only from your click. Both stay quiet in combat.
 local floor,sqrt=math.floor,math.sqrt
 local unpackAll=unpack or table.unpack
@@ -206,10 +206,9 @@ function BackstageForeverRunVisit(saved,instanceMap,now)
     return {map=instanceMap,startedAt=now},true
 end
 local function norm(name) return type(name)=='string' and name:lower():gsub('%s+',' '):gsub('^ ',''):gsub(' $','') or nil end
--- Pure: which listed bosses are still up. encounters: the Journal's recorded wins. A win whose
--- name matches no listed boss (another language, a boss the list lacks) is counted in other, so the
--- panel can say so instead of pretending.
--- -> {total=,left={{name=,loot=}},killed={name,...},other={name,...}}
+-- Pure: boss status from the Journal's recorded wins. Listed bosses with no matching win are
+-- unknown. Unmatched wins are counted separately, including wins recorded under a translated name.
+-- -> {total=,unknown={{name=,loot=}},killed={name,...},other={name,...}}
 function BackstageForeverRunBosses(rows,encounters,instanceMap,since)
     local won,seen={},{}
     for _,e in ipairs(type(encounters)=='table' and encounters or {}) do
@@ -217,13 +216,13 @@ function BackstageForeverRunBosses(rows,encounters,instanceMap,since)
             won[norm(e.name)]=e.name
         end
     end
-    local out={total=0,left={},killed={},other={}}
+    local out={total=0,unknown={},killed={},other={}}
     for _,row in ipairs(type(rows)=='table' and rows or {}) do
         for _,boss in ipairs(type(row)=='table' and type(row[10])=='table' and row[10] or {}) do
             local key=norm(boss[1])
             if key and not seen[key] then
                 seen[key]=true;out.total=out.total+1
-                if won[key] then out.killed[#out.killed+1]=boss[1] else out.left[#out.left+1]={name=boss[1],loot=boss[2]} end
+                if won[key] then out.killed[#out.killed+1]=boss[1] else out.unknown[#out.unknown+1]={name=boss[1],loot=boss[2]} end
             end
         end
     end
@@ -258,12 +257,12 @@ function BackstageForeverRunQuests(rows,logQuests,instanceName)
     table.sort(out,function(a,b) if a.ready~=b.ready then return a.ready end return a.title<b.title end)
     return out
 end
--- Pure: wished items and upgrades the bosses still standing were seen to drop. Wishes first, then
+-- Pure: wished items and upgrades bosses with unknown status were seen to drop. Wishes first, then
 -- the better chance. An item two bosses drop is listed once, with its best chance.
-function BackstageForeverRunItems(left,wished,better)
+function BackstageForeverRunItems(unknown,wished,better)
     local out,at={},{}
     wished=type(wished)=='table' and wished or {};better=type(better)=='table' and better or {}
-    for _,boss in ipairs(type(left)=='table' and left or {}) do
+    for _,boss in ipairs(type(unknown)=='table' and unknown or {}) do
         for id,chance in (type(boss.loot)=='string' and boss.loot or ''):gmatch('(%d+)~(%d+)') do
             id,chance=tonumber(id),tonumber(chance)
             if wished[id] or better[id] then
@@ -296,11 +295,11 @@ function BackstageForeverRunLines(state,itemName)
     if type(state)~='table' then return lines end
     local function add(kind,left,right,extra) local l=extra or {};l.kind=kind;l.left=left;l.right=right;lines[#lines+1]=l end
     add('row',T('Time in the run'),BackstageForeverRunTime(state.seconds) or '')
-    local bosses=type(state.bosses)=='table' and state.bosses or {total=0,left={},killed={},other={}}
-    add('head',T('Bosses left'),#bosses.left..' / '..bosses.total)
-    for i=1,math.min(#bosses.left,RUN_BOSSES) do add('row','  '..bosses.left[i].name) end
-    if #bosses.left>RUN_BOSSES then add('note',('  +%d %s'):format(#bosses.left-RUN_BOSSES,T('more'))) end
-    if bosses.total>0 and #bosses.left==0 then add('note','  '..T('Every listed boss is down.')) end
+    local bosses=type(state.bosses)=='table' and state.bosses or {total=0,unknown={},killed={},other={}}
+    add('head',T('Boss status unknown'),#bosses.unknown..' / '..bosses.total)
+    for i=1,math.min(#bosses.unknown,RUN_BOSSES) do add('row','  '..bosses.unknown[i].name) end
+    if #bosses.unknown>RUN_BOSSES then add('note',('  +%d %s'):format(#bosses.unknown-RUN_BOSSES,T('more'))) end
+    if bosses.total>0 and #bosses.unknown==0 then add('note','  '..T('Every listed boss is down.')) end
     if #bosses.other>0 then add('note',('  %d %s'):format(#bosses.other,T(#bosses.other==1 and 'win not matched to this list' or 'wins not matched to this list'))) end
     local quests=type(state.quests)=='table' and state.quests or {}
     add('head',T('Your quests here'),tostring(#quests))
@@ -311,7 +310,7 @@ function BackstageForeverRunLines(state,itemName)
     if #quests>RUN_QUESTS then add('note',('  +%d %s'):format(#quests-RUN_QUESTS,T('more'))) end
     if #quests==0 then add('note','  '..T('None in your log.')) end
     local items=type(state.items)=='table' and state.items or {}
-    add('head',T('Still possible'),tostring(#items))
+    add('head',T('Potential drops'),tostring(#items))
     for i=1,math.min(#items,RUN_ITEMS) do
         local item=items[i]
         local word=item.wish and ('|cffffd100'..T('Wish')..'|r ') or ('|cff40ff40'..T('Upgrade')..'|r ')
@@ -319,7 +318,7 @@ function BackstageForeverRunLines(state,itemName)
     end
     if #items>RUN_ITEMS then add('note',('  +%d %s'):format(#items-RUN_ITEMS,T('more'))) end
     if #items==0 then
-        add('note','  '..T(state.handed and 'No wish or upgrade left here.' or 'No wishes or upgrades from the desktop app.'))
+        add('note','  '..T(state.handed and 'No matching wish or upgrade listed here.' or 'No wishes or upgrades from the desktop app.'))
     end
     return lines
 end
@@ -578,7 +577,7 @@ local function paintRun()
     local better=type(BackstageForeverUpgradeSet)=='function' and BackstageForeverUpgradeSet(name,realm) or {}
     local state={seconds=at-runNow.visit.startedAt,bosses=bosses,
         quests=BackstageForeverRunQuests(runNow.rows,latest and latest.quests or nil,runNow.name),
-        items=BackstageForeverRunItems(bosses.left,wished,better),handed=next(wished)~=nil or next(better)~=nil}
+        items=BackstageForeverRunItems(bosses.unknown,wished,better),handed=next(wished)~=nil or next(better)~=nil}
     runPanel.title:SetText(runNow.name)
     paintList(runPanel,BackstageForeverRunLines(state,itemName),nil,runEnter)
 end
@@ -610,7 +609,7 @@ function BackstageForeverRunCommand(message)
         if not instanceMap or not at or #BackstageForeverRunRows(BackstageForeverAtlasData,instanceMap)==0 then return say('You are not in a dungeon or raid the Instance Atlas knows.') end
         settings().visit={map=instanceMap,startedAt=at}
         readRun();showRun()
-        return say('A new run starts now: the clock and the bosses left start over.')
+        return say('A new run starts now. The panel counts wins observed from here.')
     end
     local on=BackstageForeverPanelSet('run',arg)
     if not on then

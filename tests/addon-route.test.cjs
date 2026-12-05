@@ -23,6 +23,9 @@ assert(s[2].kind=='pickup' and s[2].text=='Pick up 2 quests from Gornek: A, B',s
 assert(s[3].kind=='objective' and s[3].text:find('Raptor Head',1,true))
 assert(s[4].questId==5)
 assert(#BackstageForeverRouteSteps(nil,nil,nil)==0)
+local located={{kind='objective',x=.6,y=.5,questId=1}}
+assert(#BackstageForeverRouteSteps(nil,.5,located)==0,'a missing coordinate cannot rank stops')
+assert(#BackstageForeverRouteSteps(0,0,located)==0,'an unavailable map position cannot rank stops')
 local many={} for i=1,40 do many[i]={kind='objective',x=i/50,y=.5,questId=i} end
 assert(#BackstageForeverRouteSteps(0,.5,many)==15,'bounded')
 `));
@@ -73,6 +76,16 @@ fighting=false
 -- A refresh from events (login, zone, quests) never sets a waypoint: the game forbids that outside a click or command.
 waypoint=nil;BackstageForeverRouteRefresh();assert(waypoint==nil,'refresh alone leaves the waypoint alone')
 BackstageForeverRouteCommand('route back');assert(waypoint and math.abs(waypoint.x-.51)<1e-9,'browsing back points the arrow')
+C_Map.GetPlayerMapPosition=function() return nil end
+waypoint=nil
+BackstageForeverRouteCommand('route zone')
+assert(said[#said]:find('position is unknown',1,true),said[#said])
+assert(waypoint==nil,'missing position leaves the waypoint alone')
+local unknown=false for _,t in pairs(texts) do if t:find('position is unknown',1,true) then unknown=true end end
+assert(unknown,'the scroll explains why it has no steps')
+C_Map.GetBestMapForUnit=function() return nil end
+BackstageForeverRouteCommand('route next')
+assert(waypoint==nil,'no map cannot restore a stale stop')
 BackstageForeverRouteCommand('route arrow');assert(BackstageForeverRouteSettings.arrow==false)
 BackstageForeverRouteCommand('route');assert(BackstageForeverRouteSettings.shown==false)
 BackstageForeverRouteCommand('route sideways');assert(said[#said]:find('/bf route next',1,true))
