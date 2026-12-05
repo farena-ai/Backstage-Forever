@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - Clearer next step
+## 1.32.1 - One true next step
 
 - A fresh install shows the first-save instructions instead of spinning on “Working out your next move…”.
 - An unknown position is not shown as Orgrimmar, and a last save says “Last saved here”.
