@@ -1852,16 +1852,23 @@ app.whenReady().then(async () => {
   let inGameShare = false;
   let inGameAsk = null;
   const { MAP_NAMES } = require("./core/map-names.cjs");
+  let playMode = "explorer";
   const askLiveSummary = () => {
     const st = liveBridge.status();
     const frame = st?.frame;
     const profile = store.state.profiles.find((p) => p.id === store.state.activeProfileId);
     const parts = [];
+    let chips = ["What should I do next?", "Nearest trainer", "Nearest flight path", "Zone quests"];
     if (frame && !frame.combat && frame.position) {
       const zone = MAP_NAMES[frame.position.mapId] || `Map ${frame.position.mapId}`;
       parts.push(`${zone} (${(frame.position.x * 100).toFixed(1)}, ${(frame.position.y * 100).toFixed(1)})`);
       if (frame.level) parts.push(`Lv ${frame.level}`);
-      if (frame.target?.npcId) parts.push(`Target #${frame.target.npcId}`);
+      if (frame.target?.npcId) {
+        parts.push(`Target #${frame.target.npcId}`);
+        chips = ["Who is my target?", "What should I do next?", "Nearest flight path", "Zone quests"];
+      } else if (frame.inInstance) {
+        chips = ["Boss tips here", "Best loot for me", "What should I do next?", "Nearest flight path"];
+      }
     } else if (frame?.combat) {
       parts.push("In combat");
     } else if (profile) {
@@ -1870,13 +1877,18 @@ app.whenReady().then(async () => {
     } else {
       parts.push("Live link waiting for WoW Forever");
     }
-    return { live: Boolean(frame && st.signal === "live"), label: parts.join(" · "), shareProfile: inGameShare };
+    return { live: Boolean(frame && st.signal === "live"), label: parts.join(" · "), shareProfile: inGameShare, playMode, chips };
   };
   const askPanel = require("./core/ask-panel.cjs").createAskPanel({
     BrowserWindow, ipcMain, screen: require("electron").screen, rendererDir: path.join(__dirname, "renderer"), dataDir: app.getPath("userData"),
     gameRect: () => liveBridge.gameWindow(),
     getLiveSummary: askLiveSummary,
     onToggleShare: () => { inGameShare = !inGameShare; },
+    onToggleMode: () => {
+      playMode = playMode === "veteran" ? "explorer" : "veteran";
+      companionService.setPlayMode?.(playMode);
+    },
+    onCopyText: (cmd) => { clipboard.writeText(cmd); },
     onOpenApp: () => {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
@@ -1932,6 +1944,12 @@ app.whenReady().then(async () => {
   handle("askInGameSettings", (...args) => { if (args.length) throw Error("Invalid panel settings."); return askPanel.settings(); });
   handle("setAskInGameSettings", (input) => askPanel.setSettings(input));
   handle("setInGameShare", (share) => { if (typeof share !== "boolean") throw Error("Invalid sharing choice."); inGameShare = share; return true; });
+  handle("diagnoseLiveLink", () => require("./core/live-doctor.cjs").diagnoseLiveLink({
+    liveStatus: liveBridge.status(),
+    gameConnected: Boolean(game?.status?.()?.connected),
+    profile: store.state.profiles.find((p) => p.id === store.state.activeProfileId) || null,
+    provider: store.state.provider,
+  }));
   handle("ask", (...args) => companionService.legacy(...args));
   handle("askCompanion", (...args) => companionService.ask(...args));
   handle("clearConversation", (...args) => companionService.clear(...args));

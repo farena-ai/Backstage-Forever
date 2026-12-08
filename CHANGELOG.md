@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 - Visual Command Dock, Proactive AI Co-Pilot, Explorer/Veteran Modes, and Death Recap
+
+- **Faction-themed visual skin & Command Dock (`/bf dock`).** Replaces memorizing 35+ slash commands with a painted Alliance/Horde-accented visual launcher for Compass, Route, Atlas, Talents, Bags, Trainers, Lockouts, Death Recap, Mode, and Settings.
+- **Proactive Ask Overlay 2.0.** Dynamic Smart Action Chips adapt to what you are doing live (questing, targeting an NPC, or inside an instance), AI answers containing `/bf way` or `/bf guide` automatically show one-click **Copy Waypoint** buttons, and an **Explorer / Veteran** pill adjusts AI verbosity right inside the overlay.
+- **Post-mortem Death Recap (`/bf recap`) & Zone Entry Briefings (`/bf brief`).** Shows the last 6 incoming lethal hits when you die and a clean painted zone briefing toast when entering a new zone in Explorer mode.
+- **1-click Live Link Diagnostic Doctor.** Inspects your WoW Forever connection, saved character freshness, live-link strip health, and AI readiness with actionable fixes.
+
 ## 1.40.0 - Live companion streaming, instant hotkey, and addon performance
 
 - **Live-streaming companion replies.** Answers in the in-game overlay now stream token by token as the AI writes instead of waiting for the full reply.

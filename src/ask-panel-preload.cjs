@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld("askPanel", Object.freeze({
   hold: (on) => ipcRenderer.invoke("askPanel:hold", on === true),
   ask: (question) => ipcRenderer.invoke("askPanel:ask", typeof question === "string" ? question : ""),
   toggleShare: () => ipcRenderer.invoke("askPanel:toggleShare"),
+  toggleMode: () => ipcRenderer.invoke("askPanel:toggleMode"),
+  copyWaypoint: (cmd) => ipcRenderer.invoke("askPanel:copyWaypoint", typeof cmd === "string" ? cmd : ""),
   onState: (listener) => {
     if (typeof listener !== "function") throw new Error("Invalid panel listener.");
     const handler = (_event, value) => listener(value);

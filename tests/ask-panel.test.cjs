@@ -241,7 +241,7 @@ test("main wires the strip's questions to the panel; the panel page keeps the re
   assert.match(read("src/renderer/ask-panel.js"), /CompanionReply\.render\(/, "answers are formatted and escaped like the companion chat");
   assert.match(html, /<script src="companion-reply\.js"><\/script>/);
   const preload = read("src/ask-panel-preload.cjs");
-  assert.deepEqual([...preload.matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1]), ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare"]);
+  assert.deepEqual([...preload.matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1]), ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare", "askPanel:toggleMode", "askPanel:copyWaypoint"]);
   assert.match(read("src/renderer/index.html"), /<script src="ask-in-game\.js"><\/script>/);
 });
 

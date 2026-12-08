@@ -84,7 +84,7 @@ function upsert(log, entry) {
   return out.slice(-LOG_MAX);
 }
 
-function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir = null, gameRect = () => null, onOpenApp = () => {}, onAsk = () => {}, getLiveSummary = () => null, onToggleShare = null, setTimer = setTimeout, clearTimer = clearTimeout }) {
+function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir = null, gameRect = () => null, onOpenApp = () => {}, onAsk = () => {}, getLiveSummary = () => null, onToggleShare = null, onToggleMode = null, onCopyText = null, setTimer = setTimeout, clearTimer = clearTimeout }) {
   const page = pathToFileURL(path.join(rendererDir, "ask-panel.html")).toString();
   const file = dataDir ? path.join(dataDir, "ask-panel.json") : null;
   let win = null, log = [], typing = 0, timer = null, hold = false, focused = false, prefs = DEFAULTS, placing = false, wantFocus = false;
@@ -122,6 +122,19 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     revision++;
     send();
     return view();
+  });
+  ipcMain.handle("askPanel:toggleMode", (event) => {
+    guard(event);
+    if (typeof onToggleMode === "function") onToggleMode();
+    revision++;
+    send();
+    return view();
+  });
+  ipcMain.handle("askPanel:copyWaypoint", (event, cmd) => {
+    guard(event);
+    if (typeof cmd !== "string" || !/^\/bf (?:way|guide) [^\r\n]{1,180}$/.test(cmd.trim())) throw Error("Invalid waypoint command.");
+    if (typeof onCopyText === "function") onCopyText(cmd.trim());
+    return true;
   });
 
   // Where the panel goes now: the player's dragged spot, else over the game, else the cursor's display.
@@ -243,7 +256,7 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     destroyWindow() { clearTimer(timer); timer = null; if (win && !win.isDestroyed()) win.destroy(); win = null; },
     state: () => view().log.at(-1) || null,
     log: () => view().log,
-    close() { clearTimer(timer); timer = null; for (const c of ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare"]) ipcMain.removeHandler(c); if (win && !win.isDestroyed()) win.destroy(); win = null; },
+    close() { clearTimer(timer); timer = null; for (const c of ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare", "askPanel:toggleMode", "askPanel:copyWaypoint"]) ipcMain.removeHandler(c); if (win && !win.isDestroyed()) win.destroy(); win = null; },
   };
 }
 module.exports = { createAskPanel, placePanel, panelState, cleanSettings, cleanQuestion, upsert, SIZE, EDGE, BELOW_MINIMAP, HIDE_CHOICES, LOG_MAX, QUESTION_MAX };

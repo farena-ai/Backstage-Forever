@@ -20,6 +20,21 @@
     else if (s.status === "error") a.append(el("p", "ap-error", s.message || ""));
     else a.append(el("p", "ap-thinking", "Thinking…"));
     item.append(a);
+    if (s.status === "answer" && typeof s.answer?.text === "string") {
+      const ways = [...s.answer.text.matchAll(/\/bf (?:way|guide) [^\r\n`"'<>]{3,160}/g)].map((m) => m[0].trim()).slice(0, 2);
+      if (ways.length) {
+        const row = el("div", "ap-way-row");
+        for (const cmd of ways) {
+          const b = el("button", "ap-way-btn", "Copy Waypoint");
+          b.type = "button";
+          b.dataset.ap = "way";
+          b.dataset.cmd = cmd;
+          b.title = cmd;
+          row.append(b);
+        }
+        item.append(row);
+      }
+    }
     if (s.note) item.append(el("p", "ap-note", s.note));
     if (s.status === "answer") {
       item.append(el("p", "ap-kind", SOURCE[s.answer?.kind] || SOURCE.ai));
@@ -36,7 +51,7 @@
     const liveBar = $("[data-ap-live]");
     if (liveBar && v.liveSummary) {
       liveBar.hidden = false;
-      const dot = $("[data-ap-dot]"), txt = $("[data-ap-live-text]"), btn = $("[data-ap-share]");
+      const dot = $("[data-ap-dot]"), txt = $("[data-ap-live-text]"), btn = $("[data-ap-share]"), modeBtn = $("[data-ap-mode]");
       if (dot) dot.dataset.state = v.liveSummary.live ? "live" : "saved";
       if (txt) txt.textContent = v.liveSummary.label || "";
       if (btn) {
@@ -44,6 +59,24 @@
         btn.dataset.on = on ? "true" : "false";
         btn.textContent = on ? "Context: On" : "Context: Off";
       }
+      if (modeBtn) {
+        const m = v.liveSummary.playMode === "veteran" ? "veteran" : "explorer";
+        modeBtn.dataset.mode = m;
+        modeBtn.textContent = m === "veteran" ? "Veteran" : "Explorer";
+      }
+    }
+    const chipsBox = $("[data-ap-chips]");
+    if (chipsBox) {
+      const chips = Array.isArray(v.liveSummary?.chips) && v.liveSummary.chips.length
+        ? v.liveSummary.chips
+        : ["What should I do next?", "Nearest trainer", "Nearest flight path", "Zone quests"];
+      chipsBox.replaceChildren(...chips.map((label) => {
+        const c = el("button", "ap-chip", label);
+        c.type = "button";
+        c.dataset.ap = "chip";
+        c.dataset.q = label;
+        return c;
+      }));
     }
     const last = v.log.at(-1), at = last && Number.isFinite(last.at) ? new Date(last.at) : null;
     $("[data-ap-when]").textContent = at ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
@@ -73,6 +106,14 @@
     if (b.dataset.ap === "close") api.close().catch(() => {});
     if (b.dataset.ap === "open") api.openApp().catch(() => {});
     if (b.dataset.ap === "share") api.toggleShare?.().then(paint).catch(() => {});
+    if (b.dataset.ap === "mode") api.toggleMode?.().then(paint).catch(() => {});
+    if (b.dataset.ap === "chip" && b.dataset.q && !sending) {
+      sending = true;
+      api.ask(b.dataset.q).catch(() => {}).finally(() => { sending = false; input.focus(); });
+    }
+    if (b.dataset.ap === "way" && b.dataset.cmd) {
+      api.copyWaypoint?.(b.dataset.cmd).then(() => { b.textContent = "Copied! Paste in WoW"; }).catch(() => {});
+    }
   };
   root.addEventListener("pointerdown", act);
   root.addEventListener("click", act);

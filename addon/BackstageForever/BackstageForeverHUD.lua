@@ -1117,6 +1117,22 @@ if type(SlashCmdList)=='table' then
                 if type(BackstageForeverAskCommand)=='function' then pcall(BackstageForeverAskCommand,message)end
                 return
             end
+            if word=='dock' then
+                if type(BackstageForeverDockCommand)=='function' then pcall(BackstageForeverDockCommand,message)end
+                return
+            end
+            if word=='mode' then
+                if type(BackstageForeverModeCommand)=='function' then pcall(BackstageForeverModeCommand,message)end
+                return
+            end
+            if word=='recap' then
+                if type(BackstageForeverRecapToggle)=='function' then pcall(BackstageForeverRecapToggle)end
+                return
+            end
+            if word=='brief' then
+                if type(BackstageForeverBriefCommand)=='function' then pcall(BackstageForeverBriefCommand,message)end
+                return
+            end
             if word=='moments' then
                 if type(BackstageForeverMomentsCommand)=='function' then pcall(BackstageForeverMomentsCommand,message)end
                 return

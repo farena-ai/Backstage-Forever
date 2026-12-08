@@ -9501,6 +9501,65 @@
           "text": "Smoother in-game performance. The addon caches serialized data for inactive characters and debounces movement-stop captures to cut Lua GC spikes, while the Windows live-link reader reuses its capture buffer across ticks."
         }
       ]
+    },
+    {
+      "version": "2.0.0",
+      "channel": "stable",
+      "source": "docs/releases/2.0.0.md",
+      "title": "Backstage Forever 2.0.0 — Visual Command Dock, Proactive AI Co-Pilot, and Dual Modes",
+      "changes": [
+        {
+          "id": "v2-visual-dock-and-skin",
+          "kind": "new",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Faction-themed Visual Command Dock. Type /bf dock to open a painted Alliance or Horde-accented visual launcher for every major helper without memorizing slash commands."
+        },
+        {
+          "id": "v2-proactive-ask-overlay",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Proactive Ask Overlay 2.0. Dynamic Smart Action Chips adapt to your live zone, target, or instance, and AI replies with coordinates automatically include one-click Copy Waypoint buttons."
+        },
+        {
+          "id": "v2-explorer-veteran-modes",
+          "kind": "new",
+          "platforms": [
+            "desktop",
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Explorer and Veteran modes. Switch between friendly step-by-step Explorer guidance and terse, numbers-first Veteran mode right inside the overlay or with /bf mode."
+        },
+        {
+          "id": "v2-death-recap-and-zone-brief",
+          "kind": "new",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Death Recap and Zone Briefings. See the last 6 incoming hits in a painted Death Recap card when you fall (/bf recap) and get a clean Zone Entry Briefing toast when entering a new zone (/bf brief)."
+        },
+        {
+          "id": "v2-live-diagnostic-doctor",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Live Link Diagnostic Doctor. Built-in health diagnostics check your Forever game folder, character link, strip readability, and AI readiness with clear next steps."
+        }
+      ]
     }
   ],
   "excluded": [

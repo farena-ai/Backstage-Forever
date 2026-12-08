@@ -1,7 +1,7 @@
 "use strict";
 const v=require('./validation.cjs');
 const {buildMemoryPrompt}=require('./memory.cjs');
-const {scopeResponse}=require('./wow-policy.cjs');
+const {scopeResponse,modeInstruction}=require('./wow-policy.cjs');
 const {ConversationSession}=require('./companion-conversation.cjs');
 const {resolveNpcLocation}=require('./npc-location.cjs');
 const {uuid}=require('./memory-data.cjs');
@@ -24,7 +24,7 @@ class CompanionService {
   constructor({store,context,requests,memory,ai,chatgpt,claude,knowledge,travel,npcReference,travelReference=null,vendorPack=null,acquisitionPack=null,dungeonEvidence={},lookups=true,live=null,advise=null,localAi=null,talents=null,planner=null,onReset=()=>{}}){
     // talents: { trees(className), build() } read from the player's own game client (never bundled).
     Object.assign(this,{store,context,requests,memory,ai,chatgpt,claude,knowledge,travel,npcReference,travelReference,vendorPack,acquisitionPack,dungeonEvidence,lookups,live,advise,localAi,talents,planner,onReset});
-    this.session=new ConversationSession();this.rootEpoch=0;
+    this.session=new ConversationSession();this.rootEpoch=0;this.playMode='explorer';
     context.subscribe(({reason})=>{
       if(SOFT_REASONS.has(reason))return;
       this.rootEpoch++;this.session.clear(reason);onReset(reason);
@@ -41,6 +41,10 @@ class CompanionService {
     if(typeof shareProfile!=='boolean'||typeof prompt!=='string'||prompt.length>12000||!Array.isArray(memoryIds)||memoryIds.length>5||new Set(memoryIds).size!==memoryIds.length)throw Error('Invalid location preview.');
     memoryIds.forEach(uuid);if(profileId!==this.store.state.activeProfileId)throw Error('Choose the current character.');
     return shareProfile?this.session.previewLocation({owner:this.owner(profileId),shareProfile,memoryIds,prompt}):null;
+  }
+  setPlayMode(mode) {
+    this.playMode = mode === 'veteran' ? 'veteran' : 'explorer';
+    return this.playMode;
   }
   async askStream(input, onDelta) {
     this._onDelta = typeof onDelta === "function" ? onDelta : null;
@@ -202,6 +206,8 @@ class CompanionService {
       let context=this.ai.profileContext(state,profileId,input.shareProfile,options);
       // The live link is a current game reading; it outranks the saved snapshot for position.
       if(liveFrame&&context)context+='\n\nLive game link (read from the game screen '+Math.round((liveFrame.ageMs||0)/1000)+'s ago; current, overrides savedLocation for position/level/target): '+JSON.stringify(require('./companion-tools.cjs').liveSummary(liveFrame));
+      const modeHint = modeInstruction(this.playMode);
+      if (modeHint && context) context = modeHint + '\n\n' + context;
       // Bounded talent facts for this class, within what every transport accepts. The Claude
       // subscription transport takes them separately (its context is the approved profile record).
       const talentText=talent?talentBlock(talent,{maxChars:Math.max(1500,Math.min(TALENT_MAX,CONTEXT_LIMIT-(context||'').length-2))}):'';

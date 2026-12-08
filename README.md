@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**2.0.0:** major visual and live co-pilot overhaul — faction-themed in-game frame skin, painted Visual Command Dock (`/bf dock`), post-mortem Death Recap card (`/bf recap`), Zone Entry Briefing toasts (`/bf brief`), Explorer vs. Veteran modes (`/bf mode`), context-aware Smart Action Chips and one-click Waypoint buttons inside the streaming Ask overlay, and the 1-click Live Link Diagnostic Doctor. See the [2.0.0 notes](docs/releases/2.0.0.md).
+
 **1.40.0:** live-streaming AI companion replies in the in-game overlay, an instant `Alt+Shift+A` hotkey, a live status ribbon with one-click character context toggle, faster local AI prompts, reusable screen-capture buffers, and cached multi-alt addon serialization. See the [1.40.0 notes](docs/releases/1.40.0.md).
 
 **1.32.2:** restores Windows startup and includes the Now, map, and live-link improvements from 1.32.1. See the [1.32.2 notes](docs/releases/1.32.2.md).

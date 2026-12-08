@@ -81,6 +81,9 @@ const MAX = 1024 * 1024,
     "BackstageForeverBag.lua",
     "BackstageForeverChat.lua",
     "BackstageForeverProfile.lua",
+    "BackstageForeverSkin.lua",
+    "BackstageForeverDock.lua",
+    "BackstageForeverRecap.lua",
   ];
 const { atomic } = require("./store.cjs");
 const fsSync = require("node:fs");
