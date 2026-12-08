@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.40.0 - Live companion streaming, instant hotkey, and addon performance
+
+- **Live-streaming companion replies.** Answers in the in-game overlay now stream token by token as the AI writes instead of waiting for the full reply.
+- **Instant overlay hotkey and live status ribbon.** Press `Alt+Shift+A` at any time to open or hide the companion overlay over WoW Forever, with a live zone/coordinates/target bar and a one-click Context toggle built right into the overlay.
+- **Faster built-in local AI.** The built-in local AI uses a tighter Forever system prompt for faster responses while keeping every grounding and fair-play rule intact.
+- **Smoother in-game performance.** The addon caches serialized JSON for inactive alts and debounces movement-stop captures, while the Windows live-link reader reuses its screen-capture bitmap buffer instead of allocating per tick.
+
 ## 1.32.2 - Windows startup recovery
 
 - Restores Windows startup by including the missing ZIP dependency. If 1.32.1 will not open, run the 1.32.2 Windows installer over your existing installation to keep your local journal and settings.

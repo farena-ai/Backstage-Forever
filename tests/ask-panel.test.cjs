@@ -241,7 +241,7 @@ test("main wires the strip's questions to the panel; the panel page keeps the re
   assert.match(read("src/renderer/ask-panel.js"), /CompanionReply\.render\(/, "answers are formatted and escaped like the companion chat");
   assert.match(html, /<script src="companion-reply\.js"><\/script>/);
   const preload = read("src/ask-panel-preload.cjs");
-  assert.deepEqual([...preload.matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1]), ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask"]);
+  assert.deepEqual([...preload.matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1]), ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare"]);
   assert.match(read("src/renderer/index.html"), /<script src="ask-in-game\.js"><\/script>/);
 });
 
@@ -332,4 +332,36 @@ test("the owl's open signal opens the panel; questions typed there are asked for
   await r.ask.handle({ id: 10, text: "From chat", characterHash: 4242 });
   assert.equal(r.asked[1].shareProfile, true);
   assert.deepEqual(r.shown.filter((x) => x.id).map((x) => x.id), [1, 1, 2, 2]);
+});
+
+test("1.40.0: streaming updates stay open until complete, live ribbon toggles sharing, and SSE streams tokens", async () => {
+  const e = fakeElectron(), dir = fs.mkdtempSync(path.join(os.tmpdir(), "bf-ask-stream-"));
+  let shared = false;
+  const panel = P.createAskPanel({
+    ...e, rendererDir: path.join(root, "src/renderer"), dataDir: dir,
+    getLiveSummary: () => ({ live: true, label: "Durotar (45.2, 12.8) · Lv 12", shareProfile: shared }),
+    onToggleShare: () => { shared = !shared; },
+  });
+  panel.show({ id: 1, status: "streaming", question: "Where next?", answer: { text: "Head north", kind: "ai" } });
+  const w = e.windows[0];
+  w.emit("ready-to-show");
+  assert.equal(e.timers.filter((t) => !t.cleared).length, 0, "no auto-hide while streaming");
+  const ev = { sender: w.webContents, senderFrame: w.webContents.mainFrame };
+  const toggled = e.handlers.get("askPanel:toggleShare")(ev);
+  assert.equal(shared, true);
+  assert.equal(toggled.liveSummary.shareProfile, true);
+  assert.equal(toggled.liveSummary.live, true);
+  panel.close();
+  // Verify SSE streaming in providers.cjs
+  const providers = require("../src/core/providers.cjs");
+  const deltas = [];
+  const sse = 'data: {"choices":[{"delta":{"content":"Head "}}]}\n\ndata: {"choices":[{"delta":{"content":"north."}}]}\n\ndata: [DONE]\n\n';
+  const fakeFetch = async () => ({
+    ok: true,
+    headers: { get: () => "text/event-stream" },
+    body: (async function* () { yield Buffer.from(sse); })(),
+  });
+  const reply = await providers.ask({ provider: "local", model: "qwen", prompt: "Where next?", onDelta: (t) => deltas.push(t) }, fakeFetch);
+  assert.equal(reply, "Head north.");
+  assert.deepEqual(deltas, ["Head ", "Head north."]);
 });

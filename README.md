@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**1.40.0:** live-streaming AI companion replies in the in-game overlay, an instant `Alt+Shift+A` hotkey, a live status ribbon with one-click character context toggle, faster local AI prompts, reusable screen-capture buffers, and cached multi-alt addon serialization. See the [1.40.0 notes](docs/releases/1.40.0.md).
+
 **1.32.2:** restores Windows startup and includes the Now, map, and live-link improvements from 1.32.1. See the [1.32.2 notes](docs/releases/1.32.2.md).
 
 **1.7:** [The painted field journal](docs/releases/1.7.0.md) brings new art to the welcome tour, desktop pages, and in-game banners, with tailored illustrations for the Ledger and other previously plain surfaces.

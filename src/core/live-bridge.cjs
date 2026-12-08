@@ -582,6 +582,7 @@ public static class BFLiveCapture {
   static string corner = "topleft"; static int rw = 640, rh = 28, delay = 500;
   static bool printing = true; static int printMiss = 0, printSkip = 0;
   static IntPtr memDC = IntPtr.Zero, dib = IntPtr.Zero, dibBits = IntPtr.Zero, dibOld = IntPtr.Zero; static int dibW = 0, dibH = 0;
+  static Bitmap scrBmp = null; static Graphics scrG = null; static int scrW = 0, scrH = 0; static byte[] scrRow = null, scrRgb = null;
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
   [StructLayout(LayoutKind.Sequential)] public struct BITMAPINFOHEADER { public int biSize, biWidth, biHeight; public short biPlanes, biBitCount; public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant; }
@@ -671,17 +672,22 @@ public static class BFLiveCapture {
     if (rgb != null) return "ok " + c + " " + w + " " + ht + " " + Convert.ToBase64String(rgb) + " pw";
     POINT p = new POINT(); p.X = rx; p.Y = ry;
     if (!ClientToScreen(h, ref p)) return "gone";
-    using (Bitmap bmp = new Bitmap(w, ht, PixelFormat.Format24bppRgb)) {
-      using (Graphics g = Graphics.FromImage(bmp)) { g.CopyFromScreen(p.X, p.Y, 0, 0, new Size(w, ht)); }
-      BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, ht), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-      byte[] row = new byte[d.Stride]; rgb = new byte[w * ht * 3];
-      for (int y = 0; y < ht; y++) {
-        Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), row, 0, d.Stride);
-        for (int x = 0; x < w; x++) { int s = x * 3, o = (y * w + x) * 3; rgb[o] = row[s + 2]; rgb[o + 1] = row[s + 1]; rgb[o + 2] = row[s]; }
-      }
-      bmp.UnlockBits(d);
-      return "ok " + c + " " + w + " " + ht + " " + Convert.ToBase64String(rgb) + " screen";
+    if (scrBmp == null || scrW != w || scrH != ht) {
+      if (scrG != null) { scrG.Dispose(); scrG = null; }
+      if (scrBmp != null) { scrBmp.Dispose(); scrBmp = null; }
+      scrBmp = new Bitmap(w, ht, PixelFormat.Format24bppRgb);
+      scrG = Graphics.FromImage(scrBmp);
+      scrW = w; scrH = ht; scrRgb = new byte[w * ht * 3];
     }
+    scrG.CopyFromScreen(p.X, p.Y, 0, 0, new Size(w, ht));
+    BitmapData d = scrBmp.LockBits(new Rectangle(0, 0, w, ht), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+    if (scrRow == null || scrRow.Length != d.Stride) scrRow = new byte[d.Stride];
+    for (int y = 0; y < ht; y++) {
+      Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), scrRow, 0, d.Stride);
+      for (int x = 0; x < w; x++) { int s = x * 3, o = (y * w + x) * 3; scrRgb[o] = scrRow[s + 2]; scrRgb[o + 1] = scrRow[s + 1]; scrRgb[o + 2] = scrRow[s]; }
+    }
+    scrBmp.UnlockBits(d);
+    return "ok " + c + " " + w + " " + ht + " " + Convert.ToBase64String(scrRgb) + " screen";
   }
 }
 "@

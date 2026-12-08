@@ -55,10 +55,10 @@ function cleanSettings(input, base = DEFAULTS) {
 const text = (v, max) => (typeof v === "string" ? v.replace(/\u0000/g, "").slice(0, max) : "");
 /** One exchange in the panel: { id, status, question, at, answer? | message?, note? }. */
 function panelState(input) {
-  const status = ["thinking", "answer", "error"].includes(input?.status) ? input.status : "error";
+  const status = ["thinking", "streaming", "answer", "error"].includes(input?.status) ? input.status : "error";
   const out = { status, question: text(input?.question, 400), at: Number.isFinite(input?.at) ? input.at : Date.now() };
   if (Number.isSafeInteger(input?.id) && input.id > 0) out.id = input.id;
-  if (status === "answer") {
+  if (status === "answer" || status === "streaming") {
     out.answer = { text: text(input?.answer?.text, 20000), kind: text(input?.answer?.kind, 20) || "ai" };
     const context = input?.answer?.characterContext;
     if (["live", "saved", "manual"].includes(context?.kind) && Number.isFinite(context.checkedAt) && (context.savedAt === null || Number.isFinite(context.savedAt))) {
@@ -84,7 +84,7 @@ function upsert(log, entry) {
   return out.slice(-LOG_MAX);
 }
 
-function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir = null, gameRect = () => null, onOpenApp = () => {}, onAsk = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
+function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir = null, gameRect = () => null, onOpenApp = () => {}, onAsk = () => {}, getLiveSummary = () => null, onToggleShare = null, setTimer = setTimeout, clearTimer = clearTimeout }) {
   const page = pathToFileURL(path.join(rendererDir, "ask-panel.html")).toString();
   const file = dataDir ? path.join(dataDir, "ask-panel.json") : null;
   let win = null, log = [], typing = 0, timer = null, hold = false, focused = false, prefs = DEFAULTS, placing = false, wantFocus = false;
@@ -95,7 +95,11 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
   // draft: text for the question box ("Explain this" from the game). It is offered to the page for a
   // short while only, so a panel window made later never fills in an old one.
   let draft = null;
-  const view = () => ({ log: [...log], typing, revision, ...(draft && Date.now() - draft.at <= DRAFT_MS ? { draft: { seq: draft.seq, text: draft.text } } : {}) });
+  const view = () => {
+    let liveSummary = null;
+    try { liveSummary = getLiveSummary?.() || null; } catch { liveSummary = null; }
+    return { log: [...log], typing, revision, ...(liveSummary ? { liveSummary } : {}), ...(draft && Date.now() - draft.at <= DRAFT_MS ? { draft: { seq: draft.seq, text: draft.text } } : {}) };
+  };
   const latest = () => log.at(-1) || null;
   // The panel window only ever shows our own page (navigation and new windows are blocked), so the
   // sender being its main frame is the check; comparing file URLs broke in the installed app.
@@ -111,6 +115,13 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     if (!q) throw Error("Type a question (up to 200 characters).");
     onAsk(q);
     return true;
+  });
+  ipcMain.handle("askPanel:toggleShare", (event) => {
+    guard(event);
+    if (typeof onToggleShare === "function") onToggleShare();
+    revision++;
+    send();
+    return view();
   });
 
   // Where the panel goes now: the player's dragged spot, else over the game, else the cursor's display.
@@ -182,7 +193,7 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     clearTimer(timer); timer = null;
     watchHold();
     const last = latest();
-    if (hold || focused || !last || last.status === "thinking" || !prefs.hideAfterS) return;
+    if (hold || focused || !last || last.status === "thinking" || last.status === "streaming" || !prefs.hideAfterS) return;
     timer = setTimer(() => { timer = null; if (!hold && !focused) hide(); }, prefs.hideAfterS * 1000);
     timer?.unref?.();
   }
@@ -209,8 +220,13 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     return true;
   }
   function hide() { clearTimer(timer); timer = null; hold = false; clearTimer(holdCheck); holdCheck = null; if (win && !win.isDestroyed()) win.hide(); }
+  function refreshLive() {
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    revision++;
+    send();
+  }
   return {
-    show, open, hide, where,
+    show, open, hide, where, refreshLive,
     settings: () => ({ enabled: prefs.enabled, hideAfterS: prefs.hideAfterS, moved: Boolean(prefs.position), choices: [...HIDE_CHOICES] }),
     setSettings(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid panel settings.");
@@ -227,7 +243,7 @@ function createAskPanel({ BrowserWindow, ipcMain, screen, rendererDir, dataDir =
     destroyWindow() { clearTimer(timer); timer = null; if (win && !win.isDestroyed()) win.destroy(); win = null; },
     state: () => view().log.at(-1) || null,
     log: () => view().log,
-    close() { clearTimer(timer); timer = null; for (const c of ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask"]) ipcMain.removeHandler(c); if (win && !win.isDestroyed()) win.destroy(); win = null; },
+    close() { clearTimer(timer); timer = null; for (const c of ["askPanel:state", "askPanel:close", "askPanel:openApp", "askPanel:hold", "askPanel:ask", "askPanel:toggleShare"]) ipcMain.removeHandler(c); if (win && !win.isDestroyed()) win.destroy(); win = null; },
   };
 }
 module.exports = { createAskPanel, placePanel, panelState, cleanSettings, cleanQuestion, upsert, SIZE, EDGE, BELOW_MINIMAP, HIDE_CHOICES, LOG_MAX, QUESTION_MAX };

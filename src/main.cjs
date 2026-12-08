@@ -11,6 +11,7 @@ const {
   clipboard,
   nativeImage,
   Notification,
+  globalShortcut,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -1850,9 +1851,32 @@ app.whenReady().then(async () => {
   // shown in a panel over the game. The Companion page reports its "Use my active character" choice.
   let inGameShare = false;
   let inGameAsk = null;
+  const { MAP_NAMES } = require("./core/map-names.cjs");
+  const askLiveSummary = () => {
+    const st = liveBridge.status();
+    const frame = st?.frame;
+    const profile = store.state.profiles.find((p) => p.id === store.state.activeProfileId);
+    const parts = [];
+    if (frame && !frame.combat && frame.position) {
+      const zone = MAP_NAMES[frame.position.mapId] || `Map ${frame.position.mapId}`;
+      parts.push(`${zone} (${(frame.position.x * 100).toFixed(1)}, ${(frame.position.y * 100).toFixed(1)})`);
+      if (frame.level) parts.push(`Lv ${frame.level}`);
+      if (frame.target?.npcId) parts.push(`Target #${frame.target.npcId}`);
+    } else if (frame?.combat) {
+      parts.push("In combat");
+    } else if (profile) {
+      const loc = profile.location?.zone || (profile.location?.mapId ? MAP_NAMES[profile.location.mapId] : null);
+      parts.push(loc ? `${profile.name} · ${loc} (saved)` : `${profile.name} (saved)`);
+    } else {
+      parts.push("Live link waiting for WoW Forever");
+    }
+    return { live: Boolean(frame && st.signal === "live"), label: parts.join(" · "), shareProfile: inGameShare };
+  };
   const askPanel = require("./core/ask-panel.cjs").createAskPanel({
     BrowserWindow, ipcMain, screen: require("electron").screen, rendererDir: path.join(__dirname, "renderer"), dataDir: app.getPath("userData"),
     gameRect: () => liveBridge.gameWindow(),
+    getLiveSummary: askLiveSummary,
+    onToggleShare: () => { inGameShare = !inGameShare; },
     onOpenApp: () => {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
@@ -1862,6 +1886,16 @@ app.whenReady().then(async () => {
     // Questions typed in the panel itself go the same way as the ones from the game.
     onAsk: (question) => { void inGameAsk?.askTyped(question); },
   });
+  const unsubLivePanel = liveBridge.subscribe(() => { askPanel.refreshLive(); });
+  try {
+    if (globalShortcut && typeof globalShortcut.register === "function") {
+      globalShortcut.register("Alt+Shift+A", () => {
+        const w = askPanel.window();
+        if (w && w.isVisible() && w.isFocused()) askPanel.hide();
+        else askPanel.open();
+      });
+    }
+  } catch {}
   dropAskPanelWindow = () => askPanel.destroyWindow();
   inGameAsk = new (require("./core/ask-in-game.cjs").InGameAsk)({
     companion: companionService, getState: () => store.state, liveKeyFor: require("./core/live-bridge.cjs").liveKeyFor,
@@ -1889,7 +1923,12 @@ app.whenReady().then(async () => {
   const stopAskContext = companionContext.subscribe(({ reason }) => {
     if (["source-root", "source-disconnect", "reset", "import", "restore"].includes(reason)) inGameAsk.rememberOrigin(null);
   });
-  closeAskPanel = () => { stopAskContext(); askPanel.close(); };
+  closeAskPanel = () => {
+    try { globalShortcut?.unregister?.("Alt+Shift+A"); } catch {}
+    unsubLivePanel?.();
+    stopAskContext();
+    askPanel.close();
+  };
   handle("askInGameSettings", (...args) => { if (args.length) throw Error("Invalid panel settings."); return askPanel.settings(); });
   handle("setAskInGameSettings", (input) => askPanel.setSettings(input));
   handle("setInGameShare", (share) => { if (typeof share !== "boolean") throw Error("Invalid sharing choice."); inGameShare = share; return true; });

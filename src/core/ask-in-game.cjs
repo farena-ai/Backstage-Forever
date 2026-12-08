@@ -122,7 +122,16 @@ class InGameAsk {
     const started = this.now();
     for (;;) {
       try {
-        const result = await this.companion.ask(request);
+        let lastPush = 0;
+        const onDelta = (partial) => {
+          const t = this.now();
+          if (t - lastPush < 60) return;
+          lastPush = t;
+          this.panel.show({ id, status: "streaming", question: prompt, answer: { text: partial, kind: "ai" }, note, at: t });
+        };
+        const result = typeof this.companion.askStream === "function"
+          ? await this.companion.askStream(request, onDelta)
+          : await this.companion.ask(request);
         this.handled++;
         // Kept for /bf answers only when the question came from the app's active character.
         if (!(expected && characterHash && expected !== characterHash)) this.remember(state.activeProfileId, prompt, result.text);

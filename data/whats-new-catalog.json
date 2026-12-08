@@ -9452,6 +9452,55 @@
           "text": "The addon stays quieter. The route scroll hides in combat, while dead, and while AFK. Presets change what you see, not what you share. An unrecorded boss is unknown, not still left."
         }
       ]
+    },
+    {
+      "version": "1.40.0",
+      "channel": "stable",
+      "source": "docs/releases/1.40.0.md",
+      "title": "Backstage Forever 1.40.0 — Live companion streaming, instant hotkey, and smoother play",
+      "changes": [
+        {
+          "id": "ask-panel-streaming",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Live-streaming companion replies. Answers in the in-game companion overlay stream live as they arrive instead of waiting on a spinner until the entire answer finishes."
+        },
+        {
+          "id": "ask-panel-hotkey-ribbon",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Instant hotkey and live status ribbon. Press Alt+Shift+A to open or close the companion overlay over WoW Forever at any time. A new live status bar inside the overlay shows your live zone, coordinates, level, and target, with a one-click Context toggle."
+        },
+        {
+          "id": "local-ai-prompt",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Faster built-in local AI. The free local AI uses a streamlined Forever system prompt so answers start quicker while keeping every Forever grounding rule intact."
+        },
+        {
+          "id": "addon-and-capture-perf",
+          "kind": "improved",
+          "platforms": [
+            "addon",
+            "windows"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Smoother in-game performance. The addon caches serialized data for inactive characters and debounces movement-stop captures to cut Lua GC spikes, while the Windows live-link reader reuses its capture buffer across ticks."
+        }
+      ]
     }
   ],
   "excluded": [

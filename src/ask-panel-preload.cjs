@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("askPanel", Object.freeze({
   openApp: () => ipcRenderer.invoke("askPanel:openApp"),
   hold: (on) => ipcRenderer.invoke("askPanel:hold", on === true),
   ask: (question) => ipcRenderer.invoke("askPanel:ask", typeof question === "string" ? question : ""),
+  toggleShare: () => ipcRenderer.invoke("askPanel:toggleShare"),
   onState: (listener) => {
     if (typeof listener !== "function") throw new Error("Invalid panel listener.");
     const handler = (_event, value) => listener(value);

@@ -16,6 +16,7 @@
     const q = el("p", "ap-question"); q.append(el("span", "ap-label", "You asked"), document.createTextNode(" " + (s.question || ""))); item.append(q);
     const a = el("div", "ap-answer companion-reply");
     if (s.status === "answer") a.innerHTML = window.CompanionReply.render(s.answer?.text || "");
+    else if (s.status === "streaming") { a.classList.add("ap-streaming"); a.innerHTML = window.CompanionReply.render(s.answer?.text || ""); }
     else if (s.status === "error") a.append(el("p", "ap-error", s.message || ""));
     else a.append(el("p", "ap-thinking", "Thinking…"));
     item.append(a);
@@ -32,6 +33,18 @@
     revision = v.revision;
     list.replaceChildren(...v.log.map(entry));
     $("[data-ap-empty]").hidden = v.log.length > 0;
+    const liveBar = $("[data-ap-live]");
+    if (liveBar && v.liveSummary) {
+      liveBar.hidden = false;
+      const dot = $("[data-ap-dot]"), txt = $("[data-ap-live-text]"), btn = $("[data-ap-share]");
+      if (dot) dot.dataset.state = v.liveSummary.live ? "live" : "saved";
+      if (txt) txt.textContent = v.liveSummary.label || "";
+      if (btn) {
+        const on = v.liveSummary.shareProfile === true;
+        btn.dataset.on = on ? "true" : "false";
+        btn.textContent = on ? "Context: On" : "Context: Off";
+      }
+    }
     const last = v.log.at(-1), at = last && Number.isFinite(last.at) ? new Date(last.at) : null;
     $("[data-ap-when]").textContent = at ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
     root.dataset.status = last ? last.status : "empty";
@@ -59,6 +72,7 @@
     if (event.type === "pointerdown") { if (event.button !== 0) return; acted = Date.now(); event.preventDefault(); }
     if (b.dataset.ap === "close") api.close().catch(() => {});
     if (b.dataset.ap === "open") api.openApp().catch(() => {});
+    if (b.dataset.ap === "share") api.toggleShare?.().then(paint).catch(() => {});
   };
   root.addEventListener("pointerdown", act);
   root.addEventListener("click", act);

@@ -42,6 +42,11 @@ class CompanionService {
     memoryIds.forEach(uuid);if(profileId!==this.store.state.activeProfileId)throw Error('Choose the current character.');
     return shareProfile?this.session.previewLocation({owner:this.owner(profileId),shareProfile,memoryIds,prompt}):null;
   }
+  async askStream(input, onDelta) {
+    this._onDelta = typeof onDelta === "function" ? onDelta : null;
+    try { return await this.ask(input); }
+    finally { this._onDelta = null; }
+  }
   async ask(...args){
     if(args.length!==1)throw Error('Invalid provider request.');
     const input=args[0];v.object(input,['provider','prompt','profileId','shareProfile','memoryIds']);v.provider(input.provider);v.str(input.prompt,12000,false);
@@ -216,7 +221,8 @@ class CompanionService {
       }else{
         // The built-in engine starts on first use (a few seconds) and stays up until the app closes.
         if(input.provider==='local'){if(!this.localAi)throw Error('The free AI is unavailable.');await this.localAi.start();}
-        reply=await this.ai.ask({provider:input.provider,...selected,apiKey:this.store.getKey(input.provider),...request});
+        const onDelta = this._onDelta;
+        reply=await this.ai.ask({provider:input.provider,...selected,apiKey:this.store.getKey(input.provider),...request,...(onDelta?{onDelta}:{})});
       }
       if(signal.aborted)throw signal.reason;
       if(typeof reply!=='string'||!reply.trim()||reply.length>100000)throw Error('Provider response is invalid.');

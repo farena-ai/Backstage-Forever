@@ -1,6 +1,6 @@
 "use strict";
 const v = require("./validation.cjs");
-const { INSTRUCTION: instruction } = require("./wow-policy.cjs");
+const { INSTRUCTION: instruction, LOCAL_INSTRUCTION: localInstruction } = require("./wow-policy.cjs");
 function approvedProfile(p, { knowledge, prompt = "", reportedLocation } = {}) {
   const out = {};
   for (const key of [
@@ -134,8 +134,72 @@ function extractText(provider, data) {
             .join("\n")
         : data.choices?.[0]?.message?.content;
 }
+async function postStream(fetcher, url, headers, body, signal, provider, onDelta) {
+  const response = await fetcher(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000),
+  });
+  if (!response.ok) throw statusError(response.status);
+  const ct = String(response.headers?.get?.("content-type") || "").toLowerCase();
+  if (!ct.includes("event-stream") && !ct.includes("ndjson")) {
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      if (size > 1000000) { await response.body.cancel().catch(() => {}); throw new Error("Provider reply is too large."); }
+      chunks.push(Buffer.from(chunk));
+    }
+    const text = extractText(provider, JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    if (text) onDelta(text);
+    return text;
+  }
+  let size = 0, buf = "", full = "";
+  const isOllama = ["ollama", "ollama-cloud"].includes(provider);
+  const handleLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    if (isOllama) {
+      try {
+        const obj = JSON.parse(trimmed);
+        const delta = obj.message?.content;
+        if (typeof delta === "string" && delta) { full += delta; onDelta(full); }
+      } catch {}
+      return;
+    }
+    if (!trimmed.startsWith("data:")) return;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    try {
+      const obj = JSON.parse(payload);
+      let delta = "";
+      if (provider === "anthropic") {
+        if (obj.type === "content_block_delta" && obj.delta?.type === "text_delta") delta = obj.delta.text || "";
+      } else if (provider === "openai") {
+        if (obj.type === "response.output_text.delta") delta = obj.delta || "";
+      } else {
+        delta = obj.choices?.[0]?.delta?.content || "";
+      }
+      if (delta) { full += delta; onDelta(full); }
+    } catch {}
+  };
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > 1000000) { await response.body.cancel().catch(() => {}); throw new Error("Provider reply is too large."); }
+    buf += Buffer.from(chunk).toString("utf8");
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      handleLine(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+    }
+  }
+  if (buf.trim()) handleLine(buf);
+  return full;
+}
 async function ask(
-  { provider, model, endpoint, apiKey, prompt, context = "", signal, tools },
+  { provider, model, endpoint, apiKey, prompt, context = "", signal, tools, onDelta },
   fetcher = fetch,
 ) {
   v.provider(provider);
@@ -144,6 +208,7 @@ async function ask(
   const base = v.endpoint(provider, endpoint);
   if (!v.NO_KEY.has(provider) && !apiKey)
     throw new Error("Save an API key for this provider first.");
+  const sys = provider === "local" ? localInstruction : instruction;
   const input = [context, prompt].filter(Boolean).join("\n\n");
   const headers = { "Content-Type": "application/json" };
   let route, body;
@@ -152,7 +217,7 @@ async function ask(
     headers.Authorization = "Bearer " + apiKey;
     body = {
       model,
-      instructions: instruction,
+      instructions: sys,
       input,
       store: false,
       max_output_tokens: 2048,
@@ -163,7 +228,7 @@ async function ask(
     headers["anthropic-version"] = "2023-06-01";
     body = {
       model,
-      system: instruction,
+      system: sys,
       max_tokens: 2048,
       messages: [{ role: "user", content: input }],
     };
@@ -176,7 +241,7 @@ async function ask(
     body = {
       model,
       messages: [
-        { role: "system", content: instruction },
+        { role: "system", content: sys },
         { role: "user", content: input },
       ],
       stream: false,
@@ -184,11 +249,12 @@ async function ask(
     };
   }
   const post = (b) => postJson(fetcher, base + route, headers, b, signal);
+  const runStream = () => postStream(fetcher, base + route, headers, { ...body, stream: true }, signal, provider, onDelta);
   try {
     let out;
     if (tools?.definitions?.length) {
       const loop = require("./tool-loop.cjs");
-      const system = instruction + "\n\n" + tools.instruction;
+      const system = sys + "\n\n" + tools.instruction;
       try {
         out =
           provider === "anthropic"
@@ -201,9 +267,11 @@ async function ask(
         // provider and model, as a plain question with the original bounded context.
         if (e.status !== 400 || tools.trace.length) throw e;
         tools.unsupported = true;
-        out = extractText(provider, await post(body));
+        out = typeof onDelta === "function" ? await runStream() : extractText(provider, await post(body));
       }
-    } else out = extractText(provider, await post(body));
+    } else {
+      out = typeof onDelta === "function" ? await runStream() : extractText(provider, await post(body));
+    }
     if (typeof out !== "string" || !out.trim())
       throw new Error("Provider returned no text. Check the chosen model.");
     return out;

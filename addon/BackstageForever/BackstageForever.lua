@@ -887,6 +887,30 @@ end
 
 -- Only add detached evidence to a capture prepared for this session. Never
 -- poll live APIs during logout, or stamp old observations with logout time.
+local encodedCharCache=setmetatable({},{__mode="k"})
+local function encodePayload(payload)
+    local chars=payload.characters
+    local activeId=payload.activeId
+    local charParts,charNodes={},1
+    for i=1,#chars do
+        local c=chars[i]
+        local cached=c.id~=activeId and encodedCharCache[c]
+        if cached then
+            charParts[i]=cached[1];charNodes=charNodes+cached[2]
+        else
+            local text,nodes=encode(c)
+            if c.id~=activeId then encodedCharCache[c]={text,nodes} end
+            charParts[i]=text;charNodes=charNodes+nodes
+        end
+    end
+    local parts={
+        '"schema":'..tostring(payload.schema),
+        '"characters":['..table.concat(charParts,',')..']',
+        '"activeId":'..quote(activeId),
+        '"observedAt":'..tostring(payload.observedAt),
+    }
+    return '{'..table.concat(parts,',')..'}',1+1+charNodes+1+1
+end
 local function flushEvidence()
     if not prepared then return end
     local reputation=reputationPending and reputationPending.guid==prepared.activeId and reputationPending.snapshot
@@ -936,7 +960,7 @@ local function capture(event,eventId)
         end
     end
     local character={id=guid,name=name,realm=realm,className=class,level=level,location=location,updatedAt=now}
-    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='1.32.2'
+    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='1.40.0'
     character.race=clean((call(UnitRace,'player')));
     -- UnitSex: 2 male, 3 female; 1 (unknown) and anything else is left out.
     local sex=integer(call(UnitSex,'player'),1,3);if sex==2 then character.sex='male' elseif sex==3 then character.sex='female' end
@@ -1115,7 +1139,7 @@ local function capture(event,eventId)
     table.sort(chars,function(a,b) return a.updatedAt>b.updatedAt end)
     while #chars>100 do table.remove(chars) end
     local payload={schema=1,characters=chars,activeId=guid,observedAt=now}
-    local encoded,encodedNodes=encode(payload)
+    local encoded,encodedNodes=encodePayload(payload)
     local encodedLength=#encoded
     local changed=false
     local function fits()return exportFits(encodedLength,encodedNodes) end
@@ -1210,7 +1234,7 @@ local function capture(event,eventId)
         if fits() then break end
         for _,key in ipairs({'travel','gearSets','stats','quests','progress','history','readiness'}) do discard(chars[i],key) end
     end
-    if changed then encoded,encodedNodes=encode(payload) end
+    if changed then encoded,encodedNodes=encodePayload(payload) end
     if exportFits(#encoded,encodedNodes) then
         roster={}
         for _,c in ipairs(chars) do
@@ -1310,13 +1334,13 @@ if type(CreateFrame)=='function' then
             pcall(BackstageForeverHUDCaptureStatus,(not ok or not captured) and 'unavailable' or captureIssue and 'partial' or 'ready')
         end
     end
-    local function queue(event,eventId)
+    local function queue(event,eventId,delay)
         if not loggedIn then return end
         local after=field(public(C_Timer),'After')
         if type(after)~='function' then refresh(event,eventId);return end
         if pending then return end
         local token={generation=generation};pending=token
-        local ok=pcall(after,.25,function()
+        local ok=pcall(after,delay or .25,function()
             if not loggedIn or token.generation~=generation or pending~=token then return end
             pending=nil;refresh('COALESCED')
         end)
@@ -1373,6 +1397,6 @@ if type(CreateFrame)=='function' then
             pcall(BackstageForeverHUDMapChanged,call(field(public(C_Map),'GetBestMapForUnit'),'player'))
         end
         if immediate[event] then pending=nil;refresh(event,public(eventId));return end
-        queue(event,public(eventId))
+        queue(event,public(eventId),event=='PLAYER_STOPPED_MOVING' and 2 or .25)
     end)
 end

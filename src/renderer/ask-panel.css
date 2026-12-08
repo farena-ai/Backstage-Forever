@@ -38,6 +38,16 @@ html, body { margin: 0; height: 100%; background: #16110c; overflow: hidden; fon
 .ap-answer code { background: rgba(0,0,0,.35); padding: 0 3px; border-radius: 3px; }
 .ap-answer strong { color: #ffe08a; }
 .ap-thinking { color: #b9a57a; font-style: italic; }
+.ap-streaming::after { content: "▍"; display: inline-block; margin-left: 2px; color: #f6dc9a; animation: ap-blink 0.9s steps(2, start) infinite; }
+@keyframes ap-blink { to { opacity: 0; } }
+.ap-live { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: linear-gradient(90deg, rgba(201,162,74,.14), rgba(20,12,5,.65)); border-bottom: 1px solid rgba(201,162,74,.28); font-size: 11px; color: #dfcca0; }
+.ap-live[hidden] { display: none; }
+.ap-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #a89265; box-shadow: 0 0 4px rgba(168,146,101,.5); }
+.ap-dot[data-state="live"] { background: #4ade80; box-shadow: 0 0 6px rgba(74,222,128,.8); }
+.ap-live-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-share { -webkit-app-region: no-drag; flex: none; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(201,162,74,.55); background: rgba(74,48,19,.75); color: #f6dc9a; font-size: 11px; font-weight: 600; cursor: pointer; }
+.ap-share[data-on="false"] { border-color: rgba(185,165,122,.35); background: rgba(24,16,8,.7); color: #a89265; }
+.ap-share:hover { filter: brightness(1.2); }
 .ap-error { color: #ffb4a6; }
 .ap-note { margin: 4px 0 0; font-size: 12px; color: #b9a57a; }
 .ap-foot { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid rgba(201,162,74,.35); }
