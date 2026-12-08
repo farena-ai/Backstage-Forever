@@ -107,7 +107,7 @@ function BackstageForeverModeCommand(message)
         or nil
     local chat=plain(DEFAULT_CHAT_FRAME)
     local function say(m)
-        if type(chat)=='table' and type(chat.AddMessage)=='function' then pcall(chat.AddMessage,chat,'Backstage Forever: '..m) end
+        if type(chat)=='table' and type(chat.AddMessage)=='function' then pcall(chat.AddMessage,chat,'Backstage Forever: '..(BackstageForeverTr or tostring)(m)) end
     end
     if not nextMode then return say('Use /bf mode explorer or /bf mode veteran.') end
     BackstageForeverSetPlayMode(nextMode)

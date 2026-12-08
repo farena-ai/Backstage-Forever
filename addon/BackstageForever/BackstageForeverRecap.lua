@@ -156,25 +156,34 @@ function BackstageForeverBriefCommand(message)
     return BackstageForeverZoneBriefShow(call(GetZoneText) or 'Current Zone',call(GetSubZoneText),call(UnitLevel,'player'))
 end
 
+local lastTargetName,lastTargetLevel,lastHealth=nil,nil,nil
 if type(CreateFrame)=='function' then
     local ev=CreateFrame('Frame')
     if ev then
-        for _,e in ipairs({'PLAYER_DEAD','PLAYER_ALIVE','ZONE_CHANGED_NEW_AREA','COMBAT_LOG_EVENT_UNFILTERED'}) do pcall(ev.RegisterEvent,ev,e) end
+        for _,e in ipairs({'PLAYER_DEAD','PLAYER_ALIVE','ZONE_CHANGED_NEW_AREA','PLAYER_TARGET_CHANGED','UNIT_HEALTH'}) do pcall(ev.RegisterEvent,ev,e) end
         if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'Recap',ev) end
-        pcall(ev.SetScript,ev,'OnEvent',function(_,event)
-            if event=='COMBAT_LOG_EVENT_UNFILTERED' then
-                local getInfo=plain(CombatLogGetCurrentEventInfo)
-                if type(getInfo)~='function' then return end
-                local ts,sub,_,_,srcName,_,_,destGuid,_,_,_,a12,a13,a14,a15,a16=call(getInfo)
-                if destGuid~=call(UnitGUID,'player') then return end
-                if sub=='SWING_DAMAGE' and type(a12)=='number' then
-                    BackstageForeverRecapRecord(srcName,'Melee',a12,a13,ts)
-                elseif (sub=='SPELL_DAMAGE' or sub=='SPELL_PERIODIC_DAMAGE' or sub=='RANGE_DAMAGE') and type(a15)=='number' then
-                    BackstageForeverRecapRecord(srcName,a13,a15,a16,ts)
+        pcall(ev.SetScript,ev,'OnEvent',function(_,event,unit)
+            if event=='PLAYER_TARGET_CHANGED' then
+                local n=call(UnitName,'target')
+                if type(n)=='string' and n~='' then
+                    lastTargetName=n
+                    lastTargetLevel=call(UnitLevel,'target')
+                end
+            elseif event=='UNIT_HEALTH' and unit=='player' then
+                local hp=call(UnitHealth,'player')
+                if type(hp)=='number' and hp>=0 then
+                    if type(lastHealth)=='number' and hp<lastHealth then
+                        local drop=lastHealth-hp
+                        local src=lastTargetName or (call(GetSubZoneText) or call(GetZoneText) or 'World')
+                        local lbl=type(lastTargetLevel)=='number' and lastTargetLevel>0 and ('Lv '..lastTargetLevel..' encounter') or 'Incoming hit'
+                        BackstageForeverRecapRecord(src,lbl,drop,hp==0 and drop or 0,call(time) or 0)
+                    end
+                    lastHealth=hp
                 end
             elseif event=='PLAYER_DEAD' then
                 pcall(BackstageForeverRecapShow)
             elseif event=='PLAYER_ALIVE' then
+                lastHealth=call(UnitHealth,'player')
                 if recapFrame then method(recapFrame,'Hide') end
             elseif event=='ZONE_CHANGED_NEW_AREA' then
                 if not briefEnabled() or combat() then return end
