@@ -119,7 +119,9 @@
     refresh();
     try {
       const result = await api.diagnoseLiveLink();
-      report = result.checks.map(doctorCheck).join("");
+      const time = new Date(result.checkedAt).toLocaleTimeString();
+      report = `<p>Checked at ${esc(time)}. Check again after changing characters or settings.</p>` +
+        result.checks.map(doctorCheck).join("");
     } catch {
       report = "<p>Could not check your setup. Try again.</p>";
     } finally {

@@ -2042,6 +2042,8 @@ app.whenReady().then(async () => {
     if (result.response !== 1) return null;
     // A blocked private root stage must reject before this reset changes any other store.
     store.recovery.clearRootStages();
+    // Persist the opt-out before deleting profiles. A locked preference must not split the reset.
+    shareChoice.set(false);
     // If retirement cannot be persisted, leave the journal and its related state untouched.
     fieldDispatch.beginReset();
     resetting = true;
@@ -2075,7 +2077,6 @@ app.whenReady().then(async () => {
       guildRuns.reset();
       localPlanPack.reset();
       const fresh = store.reset();
-      shareChoice.set(false);
       privateAfterAction.clear();
       wishlist?.clear(); // starred loot belongs to the characters just deleted
       statWeights?.clear(); gearPins?.clear(); // and so do their stat weights and pinned gear targets
