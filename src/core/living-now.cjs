@@ -1,0 +1,92 @@
+"use strict";
+
+// Session only. Inputs are matched to the selected imported character by the caller.
+// Distances are fractions of one map, never yards, path lengths or travel times.
+const distance = (a,b) => a?.mapId && a.mapId === b?.mapId ? Math.hypot(a.x-b.x,a.y-b.y) : Infinity;
+const nearTurnIn = (s,log,here) => s?.kind === "turnin" &&
+  ["verified-turn-in","game-waypoint"].includes(s.evidence) &&
+  log.some(q=>q.id===s.questId && q.complete===true) && distance(here,s.where)<.13;
+
+class LivingNow {
+  clear() { this.session=null; }
+  read(owner,frame,advice,now=Date.now()) {
+    if (!owner || !frame) {
+      this.clear();
+      return { mode:"Last saved",live:false,quiet:true,note:"Live guidance will resume when this character reconnects." };
+    }
+    if (this.session?.owner!==owner || now<this.session.last || now-this.session.last>120000)
+      this.session={owner,level:frame.level};
+    const s=this.session, gap=now-s.last;
+    s.last=now;
+    const mode=frame.dead?"Recovery":frame.combat?"In combat":frame.afk?"Away":
+      frame.inInstance?"In an instance":frame.resting?"Resting":null;
+    if (mode) {
+      s.paused ||= s.task;
+      s.watch=s.stop=s.resume=null;
+      return {mode,quiet:true,live:true,note:frame.dead?"Recover first. Your route will be checked again after revival.":
+        frame.combat?"Suggestions are quiet until combat ends.":frame.resting?"A good time to check supplies and class training.":"Your outdoor route can wait."};
+    }
+    const here=frame.position, log=frame.questLog, task=advice?.nextAction;
+    if (!here || !advice?.log?.live || !Array.isArray(log) || advice.automaticPlan?.status==="held" ||
+        ["paused","parked"].includes(advice.expedition?.status)) {
+      s.watch=s.stop=null;
+      return {mode:!here?"Location unavailable":!advice?.log?.live || !Array.isArray(log)?"Last saved quest log":"Plan paused",
+        live:true,quiet:true,note:"No live route changes until location, quest log and plan are ready."};
+    }
+    const tracked=task?.questId && log.find(q=>q.id===task.questId);
+    const key=tracked && task.key;
+    if (s.paused && s.paused===key && !tracked.complete) s.resume={key,until:now+60000};
+    s.paused=null;
+    s.task=key;
+    if (!key || s.resume?.key!==key || tracked.complete || now>=s.resume?.until) s.resume=null;
+    if (frame.level>s.level) s.levelAt=now;
+    if (frame.level) s.level=frame.level;
+
+    // Require sustained movement in a small area, with the same watched objective.
+    const mark=tracked && !tracked.complete && frame.quest?.id===task.questId && !frame.mounted &&
+      JSON.stringify([key,frame.quest.objectivesDone,frame.questLogHash,here.mapId]);
+    if (!mark) s.watch=null;
+    else if (s.watch?.mark!==mark || gap>30000 || distance(here,s.watch.origin)>.075)
+      s.watch={mark,origin:here,at:now,last:here,moves:0};
+    else if (distance(here,s.watch.last)>.008) {
+      s.watch.last=here; s.watch.moves++;
+    }
+    const stuck=Boolean(s.watch && s.watch.moves>=6 && now-s.watch.at>=300000);
+    const choices=[task,...(advice.recommendations||[])].filter(a=>nearTurnIn(a,log,here) && !frame.turnedIn?.includes(a.questId));
+    const previous=choices.find(a=>a.key===s.stop?.key);
+    const candidate=previous || choices.sort((a,b)=>distance(here,a.where)-distance(here,b.where))[0];
+    if (!candidate) s.stop=null;
+    else {
+      const d=distance(here,candidate.where);
+      if (!previous || distance(candidate.where,s.stop.where)>.001 || gap>30000)
+        s.stop={key:candidate.key,where:candidate.where,best:d,last:d,moves:0};
+      const stop=s.stop;
+      stop.best=Math.min(stop.best,d);
+      if (d-stop.last>.006) {stop.moves++;stop.last=d;}
+      if (d<stop.last-.006) {stop.moves=0;stop.last=d;stop.until=0;}
+      if (stop.best<.025 && d-stop.best>.035 && stop.moves>=2 && !stop.shown) {
+        stop.until=now+45000;stop.shown=true;
+      }
+    }
+    const prep=advice.automaticOptions?.preparation;
+    const deadline=prep?.page==="guild" || task?.kind==="rally";
+    const leaving=!deadline && s.stop?.until>now ? candidate : null;
+    const ready=task?.kind==="turnin" && tracked?.complete;
+    const title=deadline?"Group plans":leaving?"Before you leave":ready?"Ready to turn in":
+      stuck?"Need a hint?":s.resume?"Welcome back":now-s.levelAt<90000?"Level up":
+      frame.freeBagSlots===0?"Bags full":frame.mounted?"Traveling":tracked?"Questing":"Exploring";
+    const note=deadline?(prep?.title||task.title):leaving?
+      "Moving away from a ready hand-in on this map. "+leaving.title+" before heading farther?":
+      ready?"Your live quest log confirms the hand-in is ready.":
+      stuck?"No new tracked milestone in five minutes of local movement. Check the quest for a prerequisite or an item count.":
+      s.resume?"Your previous quest is still active. Pick up where you left off.":
+      title==="Level up"?"Level "+frame.level+" reached. Check what your class can learn.":
+      frame.freeBagSlots===0?"No free bag slots reported. Check supplies before the next pickup.":
+      advice.automaticOptions?.trip?"There’s another stop on this trip. Preview it before changing your plan.":
+      log.filter(q=>q.complete).length+" of "+log.length+" quests ready to turn in.";
+    const expires=leaving?s.stop.until:title==="Welcome back"?s.resume.until:title==="Level up"?s.levelAt+90000:null;
+    return {live:true,mapId:here.mapId,expires,mode:title,note,quiet:false,stuck:!deadline && !leaving && stuck,
+      leaving,resume:s.resume?{questId:task.questId}:null,focus:leaving?.where||task?.where||null};
+  }
+}
+module.exports={LivingNow};

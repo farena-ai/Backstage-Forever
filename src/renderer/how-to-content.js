@@ -50,6 +50,13 @@
      "Connect your game, create a manual character, or start planning without a character.",
      "Try Now and World Map first. You can configure AI and guild services later if you want them."]);
 
+  topic("play", "living-now", "now", "Use the Living Companion", "before you leave return hand in quiet combat stuck hints resume shortcuts",
+    ["Choose Now. Check the activity above your next step. Use Quest log, Where to level or Class training to jump to the relevant part of the page.",
+     "Keep the live link on. After combat or rest, use Resume on map if the same quest is still active and has a location.",
+     "Before you leave appears when you move away from a nearby ready hand-in. The orange map accent marks a departure reminder. Teal marks the current stop when a corresponding pin is visible.",
+     "After five minutes moving around the same area without a new tracked milestone, Review objective opens the quest. Partial item pickups may be invisible to BF.",
+     "If you see Last saved, check Settings → Game connection → Live Link Doctor. Discovery mode hides the extra hints."],
+    "These reminders use local session data. No AI subscription, automatic travel or background AI requests are needed.");
   topic("play", "now", "now", "Decide what to do next", "now live overview where to level next stop moment xp",
     ["Open Now and check the character and freshness in the header.",
      "Read Do this next. Use Show on map for a located step or Open quest for its details.",

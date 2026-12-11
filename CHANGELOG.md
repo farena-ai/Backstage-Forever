@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0 - The Living Companion
+
+- Added an illustrated Now scene, activity-aware hand-in reminders, interruption recovery, optional help and shared map priorities. See [2.1.0](docs/releases/2.1.0.md).
+
 ## 2.0.1 - Companion reliability
 
 - Fixed roster export consistency, Command Dock actions, health loss reporting, streamed answers and sharing across the overlay and desktop. Added a usable Live Link Doctor. See [2.0.1](docs/releases/2.0.1.md).

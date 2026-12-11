@@ -260,7 +260,12 @@ window.NowView = (() => {
       rows.push(`<li><strong>${s.deaths}</strong><span>death${s.deaths === 1 ? "" : "s"}</span></li>`);
       rows.push(`<li><strong>${s.zones.length}</strong><span>zone${s.zones.length === 1 ? "" : "s"} visited</span></li>`);
     }
-    return `<article class="now-card now-session"><h2>Progress</h2>${xp}${chart}
+    const log = a.log;
+    const tally = log.known !== false && log.inLog > 0 && !window.CommandCenter?.discoveryEnabled?.(activeId())
+      ? `<div class="living-tally"><img src="art/steps/hand-in.png" alt="" width="42" height="42">
+          <div><strong>${log.ready.length} of ${log.inLog} ready</strong><small>${log.live ? "Live quest log" : "Last saved quest log"}</small></div>
+          <progress max="${Number(log.inLog)}" value="${log.ready.length}" aria-label="Quests ready to turn in"></progress></div>` : "";
+    return `<article class="now-card now-session"><h2>Progress</h2>${tally}${xp}${chart}
       ${rows.length ? `<h3 class="now-sub">This session · Live</h3><ul class="now-stats">${rows.join("")}</ul>${s.levelsPerHour ? "" : `<p class="now-tip">Your pace appears after a few minutes of play.</p>`}` : `<p class="now-tip">${setup?.live?.signal === "unsupported" ? "Live session stats are Windows-only. On Mac, XP updates after /reload or logout." : "Live play adds session pace, time to next level and deaths."}</p>`}
       ${!chart && restedPct > 0 ? `<p class="now-tip">The striped part shows rested XP. Rested kills give double XP until the bonus runs out.</p>` : ""}
     </article>`;
@@ -336,6 +341,38 @@ window.NowView = (() => {
     setTimeout(() => el.classList.add("out"), 4200);
     setTimeout(() => el.remove(), 5000);
   }
+  function livingCard(a, first, savedAt, dismissKey) {
+    const c = a.character;
+    const hidden = window.CommandCenter?.discoveryEnabled?.(activeId());
+    const scene = a.living;
+    const mode = hidden ? "Exploring" : scene?.mode || (c.live ? "Live" : "Last saved");
+    const art = zoneArt(c.position?.mapId || window.ZoneArt?.idFor?.(c.zone));
+    const note = !hidden && scene?.note;
+    const stop = !hidden && scene?.leaving;
+    const labels = scene?.mode === "Level up" || scene?.mode === "Resting"
+      ? ["train","log","zones"] : ["log","zones","train"];
+    const jump = { log:["quest","Quest log", a.log.known === false ? "Unknown" : a.log.ready.length + " ready"],
+      train:["train","Class training", a.training?.newNow?.length ? a.training.newNow.length + " to review" : c.className || "Skills"],
+      zones:["zone","Where to level", a.zones[0]?.name || "Explore"] };
+    const primary = first ? `<ol class="now-steps">${stepRow(first,true,savedAt,dismissKey)}</ol>`
+      : `<p>${dismissed().keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`;
+    return `<article class="now-card now-next living-now" data-living-now${art}>
+      <div class="living-scene">
+        <div class="living-status"><span data-living-mode>${esc(mode)}</span>
+        ${c.zone ? `<span>${c.live ? "" : "Last seen · "}${esc(c.zone)}</span>` : ""}</div>
+        ${nextHeading}${primary}
+      </div>
+      ${note ? `<div class="living-note"><strong>✧ Companion</strong> ${esc(note)}
+        ${stop && stop.questId !== first?.questId ? mapBtn(stop.where,stop.destination || stop.title,stop.detail,stop.npcId,mapTarget(stop)?.goal) : ""}
+        ${scene.resume && first?.where ? '<button type="button" data-living-jump="resume">Resume on map</button>' : ""}
+        ${scene.stuck && first?.questId ? '<button type="button" data-living-jump="hint">Review objective</button>' : ""}
+      </div>` : ""}
+      <nav aria-label="Jump to your journal" class="living-path">${labels.map(key => {
+        const [icon,title,sub] = jump[key];
+        return `<button type="button" data-living-jump="${key}"><img src="art/steps/${icon}.png" width="34" height="34" alt=""><span>${title}<small>${esc(hidden ? "" : sub)}</small></span></button>`;
+      }).join("")}</nav>
+    </article>`;
+  }
   function body() {
     displayedDismissal = null;
     const { keys } = dismissed();
@@ -381,9 +418,7 @@ window.NowView = (() => {
     return `<div class="now-grid now-overview">
       <div class="now-task-stack">
       ${priorityPin && (a.automaticPlan || a.recovery) ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}</article>` : ""}
-      ${priorityPin || `<article class="now-card now-next">${nextHeading}
-        ${first ? `<ol class="now-steps">${stepRow(first, true, savedAt, rankedPin && first.questId === pin.questId ? pinKey : first.key)}</ol>` : `<p>${keys.length ? "No more suggestions for this character today. Your quest log and other tools are still available below." : "No next action found in the available data. You can still browse your quest log and other tools below."}</p>`}
-      </article>`}
+      ${priorityPin || livingCard(a,first,savedAt,rankedPin && first?.questId === pin?.questId ? pinKey : first?.key)}
       ${priorityPin ? "" : more}
       ${expeditionCard(a)}${loopAction(a)}
       ${showPinAlongsideNext ? objective : ""}
@@ -396,8 +431,8 @@ window.NowView = (() => {
     <div class="now-grid now-reference">
       <article class="now-card now-questlog"><h2>Quest log ${logLabel}</h2>${log.known === false ? "<p>No quest log has been observed for this character yet.</p>" : questLog}${done}</article>
       ${zoneCard()}
-      <article class="now-card"><h2>Where to level</h2><ul class="now-zones">${zones}</ul>${top ? `<h3 class="now-sub">Quests to pick up in ${esc(a.next.name)}</h3>${top}` : ""}</article>
-      <article class="now-card"><h2>${esc(c.className || "Class")} training</h2>${training}</article>
+      <article class="now-card" data-living-zones><h2>Where to level</h2><ul class="now-zones">${zones}</ul>${top ? `<h3 class="now-sub">Quests to pick up in ${esc(a.next.name)}</h3>${top}` : ""}</article>
+      <article class="now-card" data-living-train><h2>${esc(c.className || "Class")} training</h2>${training}</article>
       ${window.MomentsView ? MomentsView.recentCard() : ""}
     </div>
     <p class="now-src">Zone levels: ${esc(a.source)} Quest, trainer and NPC references: Efficient Games, CC BY 4.0.</p>`;
@@ -432,7 +467,7 @@ window.NowView = (() => {
     const outlineOpen = b.querySelector?.("[data-now-outline]")?.open;
     const shortOpen = b.querySelector?.("[data-now-short-finish]")?.open;
     const focused = document.activeElement;
-    const focusAttrs = ["data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition", "data-now-trip", "data-now-short-map"];
+    const focusAttrs = ["data-living-jump", "data-now-next-heading", "data-objective-heading", "data-now-dismiss", "data-objective-resume", "data-objective-change", "data-now-map", "data-quest-open", "data-now-expedition", "data-now-trip", "data-now-short-map"];
     const focusAttr = focused?.closest(".now-next, .now-objective") && focusAttrs.find(attr => focused.hasAttribute(attr));
     const focusValue = focusAttr && focused.getAttribute(focusAttr);
     const expeditionFocus = focused?.closest("[data-now-expedition-card]") &&
@@ -441,7 +476,10 @@ window.NowView = (() => {
       ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
+    const oldMode = b.querySelector?.("[data-living-mode]")?.textContent;
     b.innerHTML = body();
+    if (oldMode !== b.querySelector?.("[data-living-mode]")?.textContent)
+      b.querySelector?.("[data-living-now]")?.classList.add("living-change");
     const short = shortOpen && b.querySelector("[data-now-short-finish]");
     if (short && shortOpen) short.open = true;
     const automatic = advice?.automaticPlan, progress = automatic?.progress;
@@ -478,7 +516,8 @@ window.NowView = (() => {
     clearTimeout(expeditionDeadline);
     const now = Date.now(), end = advice?.expedition?.endsAt, resumeUntil = advice?.expedition?.resumeUntil;
     const deadline = end > now ? end : resumeUntil;
-    const wakeIn = Math.min(deadline > now ? deadline - now + 30 : Infinity, advice?.rallyFollowing ? 30_000 : Infinity);
+    const expires = advice?.living?.expires;
+    const wakeIn = Math.min(expires > now ? expires - now + 50 : Infinity, deadline > now ? deadline - now + 30 : Infinity, advice?.rallyFollowing ? 30_000 : Infinity);
     if (Number.isFinite(wakeIn)) expeditionDeadline = setTimeout(load, wakeIn);
     window.ZoneArt?.paint(b);
     for (const el of b.querySelectorAll(".now-xp [data-w]")) { el.style.width = `${Number(el.dataset.w)}%`; if (el.dataset.l) el.style.left = `${Number(el.dataset.l)}%`; }
@@ -509,7 +548,8 @@ window.NowView = (() => {
   }
   async function load() {
     const requestedFor = activeId();
-    if (!mountedFor || request?.profileId === requestedFor) return;
+    if (!mountedFor) return;
+    if (request?.profileId === requestedFor) { request.followUp = true; return; }
     const current = request = { profileId: requestedFor };
     const ownsView = () => request === current && activeId() === requestedFor && mountedFor;
     lastFetch = Date.now();
@@ -536,7 +576,13 @@ window.NowView = (() => {
     } catch (e) { if (ownsView()) error = e.message || "Advice is unavailable."; }
     finally {
       if (ownsView()) { loadedFor = requestedFor; paint(); }
-      if (request === current) request = null;
+      if (request === current) {
+        request = null;
+        if (current.followUp && mountedFor && requestedFor === activeId()) {
+          clearTimeout(timer);
+          timer = setTimeout(load, 250);
+        }
+      }
     }
   }
   // Live frames: refresh when you change zone, level or quest progress; at most every few seconds.
@@ -544,14 +590,16 @@ window.NowView = (() => {
     if (!document.querySelector("[data-now]")) return;
     const f = status?.frame;
     if (setup && setup.live?.signal !== status?.signal) { setup.live = status; lastKey = ""; liveLine(); }
-    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, f.afk, Math.floor((f.xpPercent ?? 0) / 5),
+    const key = f ? [status.signal, f.characterHash, f.position?.mapId, Math.floor(f.position?.x * 40), Math.floor(f.position?.y * 40), f.level, f.resting, f.inInstance, f.mounted, f.freeBagSlots === 0, f.quest?.id, f.questLogHash, f.quest?.objectivesDone?.length, f.dead, f.combat, f.afk, Math.floor((f.xpPercent ?? 0) / 5),
       // Live quest pages: a hand-in or a newly finished objective refreshes too.
       Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;
+    const urgent = Boolean(f?.combat || f?.dead || !f || status.signal !== "live" || f.characterHash !== setup?.live?.frame?.characterHash);
+    if (setup) setup.live = status;
     lastKey = key;
     paintFieldWatch(status);
     clearTimeout(timer);
-    timer = setTimeout(load, Math.max(0, 4000 - (Date.now() - lastFetch)));
+    timer = setTimeout(load, urgent ? 0 : Math.max(0, 4000 - (Date.now() - lastFetch)));
   }
   async function oneClickSetup() {
     if (setting === "working") return;
@@ -590,6 +638,15 @@ window.NowView = (() => {
       if (e.target.closest("[data-objective-resume]") &&
           (window.characterSelectionPending?.() || root !== mountedFor || !window.ObjectiveView?.recommendation(activeId()))) {
         e.stopPropagation();
+        return;
+      }
+      const shortcut = e.target.closest("[data-living-jump]")?.dataset.livingJump;
+      if (shortcut) {
+        if (window.characterSelectionPending?.() || root !== mountedFor || loadedFor !== activeId()) return;
+        const target = root.querySelector(({log:".now-questlog",train:"[data-living-train]",zones:"[data-living-zones]",
+          resume:".now-step-priority [data-now-map]",hint:".now-step-priority [data-quest-open]"})[shortcut]);
+        if (target?.matches("button")) target.click();
+        else if (target) { target.tabIndex=-1; target.focus({preventScroll:true}); target.scrollIntoView({block:"start"}); }
         return;
       }
       const pinDismiss = e.target.closest("[data-now-dismiss-pin]");

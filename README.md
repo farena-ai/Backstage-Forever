@@ -11,7 +11,7 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
-**2.0.1** repairs the Command Dock, improves character sharing and streamed replies, and adds Live Link Doctor to Game connection. See the [release notes](docs/releases/2.0.1.md).
+**2.1.0** brings the Living Companion to Now, World Map and Companion. See the [release notes](docs/releases/2.1.0.md) and [development roadmap](docs/LIVING-COMPANION-ROADMAP.md).
 
 **1.40.0:** live-streaming AI companion replies in the in-game overlay, an instant `Alt+Shift+A` hotkey, a live status ribbon with one-click character context toggle, faster local AI prompts, reusable screen-capture buffers, and cached multi-alt addon serialization. See the [1.40.0 notes](docs/releases/1.40.0.md).
 

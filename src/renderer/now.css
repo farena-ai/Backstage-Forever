@@ -378,3 +378,45 @@
 .now-plan-note strong { margin-inline-end: .25em; }
 .now-short-finish { border-block-start: 1px solid #9a73354d; margin-block-start: 10px; padding-block-start: 7px; }
 .now-short-finish summary { cursor: pointer; }
+
+/* The scene uses local zone paintings. Keep the controls opaque over bright vistas. */
+.now-overview .now-session {align-self:start}
+.now-session .living-tally {display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;padding:12px;margin:8px 0 16px;background:linear-gradient(115deg,#233935,#101b22);border-radius:5px;border:1px solid #9d783b;color:#fff0ce}
+.now-session .living-tally strong,.now-session .living-tally small {display:block;color:#fce5af}
+.now-session .living-tally progress {grid-column:1/-1;width:100%;height:8px;accent-color:#87c9a1}
+.now-page .living-now {
+  --ink: #fff5dc;
+  background: #101c21;
+  color: var(--ink);
+  padding: 0;
+  border: 1px solid #b18b50;
+  border-radius: 8px;
+  box-shadow: 0 6px 22px #0005;
+  container-type: inline-size;
+}
+.living-now .living-scene {
+  border-radius: 7px 7px 0 0;
+  padding: 18px 20px;
+  background: linear-gradient(90deg,#081419f7,#081419bd 60%,#08141955),
+    linear-gradient(0deg,#101c21 0%,transparent 78%),var(--zone-art,url("art/hero-now.webp")) center/cover;
+  box-shadow: inset 0 0 0 4px #181c1f66,inset 0 0 0 5px #eac07b33;
+}
+.living-now .living-status {display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.living-now .living-status span {color:#ffe1a4;font-size:14px;font-weight:700;background:#0d1a1dde;padding:3px 9px;border-radius:4px}
+.living-now [data-living-mode]::before {content:"◆";color:#d4ab61;padding-right:7px}
+.now-page .living-now h2 {font:700 13px 'Source Sans 3',sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f1ce89;margin-bottom:5px}
+.now-page .living-now .now-step-priority {background:none;border:0;padding:0;align-items:flex-start}
+.now-page .living-now .now-step-priority h3 {font:700 clamp(20px,4cqw,31px)/1.22 Cinzel,Georgia,serif;color:var(--ink);text-shadow:0 1px 3px #000;margin-bottom:6px}
+.now-page .living-now .now-step p,.now-page .living-now .now-reason small,.living-now .living-scene>p {color:#fff0d4;font-size:15px;text-shadow:0 1px 2px #080c10}
+.now-page .living-now .now-reason strong {color:#f2c879}
+.now-page .living-now .now-evidence {background:#122529;color:#ffe2a9;border:1px solid #c5a76188}
+.living-now .living-note,.companion-expedition .living-note {background:linear-gradient(110deg,#213736,#101c21);border-top:1px solid #b795554f;color:#efe7d5;padding:11px 17px;line-height:1.45;font-size:15px;overflow-wrap:anywhere}
+.living-note strong {color:#f7d18d;margin-right:7px}
+.living-now .living-path {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #b7955559;gap:4px;padding:8px}
+.now-page .living-path button {display:flex;gap:8px;align-items:center;padding:8px 6px;text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-width:0;background:#101c21;color:#ffdfa3;border:1px solid transparent;box-shadow:none;text-shadow:none;font-size:14px}
+.now-page .living-path button::before,.now-page .living-path button::after {display:none}
+.now-page .living-path button:hover,.now-page .living-path button:focus-visible {background:#253434;border-color:#bb995f}
+.now-page .living-path small {display:block;font-weight:400;color:#f1ead7;font-size:13px}
+@container(max-width:490px){.now-page .living-path button{flex-direction:column;align-items:center;text-align:center}.living-now .living-scene{padding:14px}.living-now .now-ico{display:none}}
+@media(prefers-reduced-motion:no-preference){.living-change [data-living-mode]{animation:living-light .65s ease-out}}
+@keyframes living-light {from {box-shadow:0 0 18px #e0af55aa} to {box-shadow:0 0 0 transparent}}
