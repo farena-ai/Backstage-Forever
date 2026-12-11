@@ -47,7 +47,7 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       await enter("[data-view-presets] > summary");
     };
     await start();
-    await page.evaluate(() => { localStorage.setItem("bf-setup-v4", "complete"); localStorage.setItem("bf-share-character", "false"); });
+    await page.evaluate(() => { localStorage.setItem("bf-setup-v4", "complete"); return window.backstage.setInGameShare(false); });
     await page.reload();
     await waitOpen(now, false);
     assert.equal(await stored(), null);

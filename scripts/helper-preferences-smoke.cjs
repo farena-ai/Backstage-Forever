@@ -49,8 +49,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     page.on("pageerror", error => errors.push(error.message));
     await page.evaluate(() => {
       localStorage.setItem("bf-setup-v4", "complete");
-      localStorage.setItem("bf-share-character", "false");
       localStorage.setItem("bf-lang-v1", "en");
+      return window.backstage.setInGameShare(false);
     });
     await page.reload();
     // Let the seeded character's startup badge/zone bookkeeping settle before

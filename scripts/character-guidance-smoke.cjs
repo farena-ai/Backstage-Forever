@@ -36,7 +36,7 @@ const repo=path.resolve(__dirname,'..');
 
   await app.evaluate(({ipcMain})=>{for(const method of ['characterGuidance','searchGuidanceTrainers','characterGuidancePrompt']){const original=ipcMain._invokeHandlers.get('backstage:'+method);if(!original)continue;ipcMain.removeHandler('backstage:'+method);ipcMain.handle('backstage:'+method,async(...args)=>{if(cgFixture.fail===method)throw Error('Synthetic read failure');const value=await original(...args);if(cgFixture.hold===method)await new Promise(r=>cgFixture.release=r);cgFixture.completed=(cgFixture.completed||0)+1;return value;});}ipcMain.removeHandler('backstage:ask');ipcMain.handle('backstage:ask',()=>{cgFixture.asks++;throw Error('Inference forbidden in fixture');});});
 
-  await page.evaluate(()=>{localStorage.setItem('bf-setup-v4','manual');localStorage.setItem('bf-share-character','false');});await page.reload();
+  await page.evaluate(()=>{localStorage.setItem('bf-setup-v4','manual');return window.backstage.setInGameShare(false);});await page.reload();
 
   await page.getByRole('button',{name:'Characters',exact:true}).click();
 

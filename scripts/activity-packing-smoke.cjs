@@ -31,7 +31,7 @@ const { mergeSnapshot } = require("../src/core/profile-sync.cjs");
     page.setDefaultTimeout(10000);
     await page.evaluate(() => {
       localStorage.setItem("bf-setup-v4", "complete");
-      localStorage.setItem("bf-share-character", "false");
+      return window.backstage.setInGameShare(false);
     });
     await page.reload();
     await page.getByRole("heading", { name: "Veteran", exact: true }).waitFor();
