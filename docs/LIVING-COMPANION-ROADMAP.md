@@ -1,0 +1,62 @@
+# Backstage Forever living companion roadmap
+
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.1 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+
+## 2.1 · The Living Companion
+
+1. Illustrated Now scene using zone artwork, class and faction identity and existing pinned priorities.
+2. Recognize questing, ready hand-ins, travel by mount, capital visits, reported profession milestones, combat, death, rest, AFK, instance entry, level changes and full bags from available signals.
+3. Prioritize immediate conditions, imminent commitments, departure, readiness and contextual tips while preserving the player's route.
+4. Before you leave requires a ready quest, recorded hand-in, same map and repeated movement away. Map fractions are proximity hints, not path distance.
+5. After an interruption, offer the same task if it is still active. The session cue expires after one minute. Existing route checkpoints cover restarts.
+6. After five minutes of local movement without a tracked milestone, offer quest help. Incomplete item counts are possible.
+7. Emphasize the current destination or departure hand-in on the map. Keep hidden layers and Discovery preferences intact.
+8. Local observations for the current character appear without a provider call.
+9. Contextual Now shortcuts surface the quest log, zone suggestions and class training.
+10. Coalesce overlapping refreshes, discard stale character results and expire short-lived tips. Honor reduced motion.
+
+## 2.2 · Adventure intelligence
+
+- Predict the effect of finishing objectives and chain successors, combine errands, training, repairs, vendor supplies, flight discoveries, profession stops and reputation into one preview.
+- Extend departure checks to pickups, stock and training. Offer a saved route back, estimated time and backtracking avoided only when measured. Account for time left, dismissals and explicit pins.
+- Recognize sustained gathering from actual gathering evidence, group changes and changing activities. Save a return point for arbitrary diversions, and support a next-login and long-absence briefing.
+- Extend stuck hints to repeat deaths, verified prerequisites, creature sources and wrong destinations. Test interrupted logs, mixed goals and no evidence. No automatic route hijacking.
+
+## 2.3 · Living World
+
+- Adaptive map layers for leveling bands, quests, class trainers, gathering skill, reputation, crafting, exploration and dungeon prerequisites. Retain manual overrides. Distinguish observed objects, personal history, community reports and reference points.
+- Animated route trails and completion, zone transitions, directional connections, zoom-aware labels, illustrated NPC cards and destination previews.
+- Personal world memory and ghost trails. Compare previous, most productive and recommended gathering routes. Offer history deletion and explicit retention controls. No spawn promises.
+
+## 2.4 · Personal Companion
+
+- Optional on-device learning of solo and group preferences, pacing, session length, exploration, grinding, detours and preferred professions. Explain, reset and disable per character.
+- Quiet, Guide, Adventurer and Veteran commentary settings, with duplicate suppression, combat silence and configurable interruptions. Keep Explorer and Veteran preferences compatible.
+- Evidence-first answer cards with NPC portraits and item icons, validated route links and separate live, saved, verified reference, personal, community and predicted facts. Require explicit consent before sending context.
+
+## 2.5 · Character intelligence
+
+- Explain gear and loadout comparisons with player weights, class goals, quest rewards, crafting and upcoming options.
+- Connect profession trees, inventory, vendor supplies, recipe progression, trainer timing and shopping lists. Only decrement needs from new observations. Show reputation opportunities alongside existing goals.
+- Opt-in alt inventory and profession comparisons with owner and save age. Build illustrated class sheets and crafting views.
+
+## 2.6 · Social intelligence
+
+- Opt-in matching by quest, approximate area, level, activity and available time. Temporary partnerships for new players, mentors, dungeon runs, exploration and gathering.
+- Shared objective intersections, cooperative crafting requests and voluntary shared routes. Include expiration, revocation, blocking and reporting before discovery opens. Keep precise location private by default.
+
+## 2.7 · Living overlay
+
+- Compact contextual route and objective cards, automatic quiet periods, illustrated in-game guidance and accessible keyboard shortcuts. Keep instructions visible without obscuring combat.
+- Test multi-monitor scaling, controller and keyboard focus, overlay recovery and reduced motion. Respect supported addon APIs and never automate game input.
+
+## 2.8 · Adventure Chronicle
+
+- Illustrated quest chapters and branching chains, discoveries, session highlights, personal achievements, medal displays, collectible milestones and optional animated unlocks.
+- Local replay and a preview of any export. Exclude private notes and identifiers unless deliberately selected.
+
+## 3.0 · Unified experience
+
+- One character-scoped activity history, evidence and attention policy across every screen. Evaluate usefulness with representative players, time to first helpful suggestion, repeated advice and recovery from link loss.
+- Finish contextual sidebar grouping and beginner settings, optional ambient particles, light and fog, faction and class frames, high-resolution art, readable menus, loading and hover transitions.
+- Require small-window, high-DPI, translated UI, keyboard, contrast, reduced-motion and idle CPU checks. Suspend decorative work when minimized. Retain the signed installer and stable updater checks for each Windows release.

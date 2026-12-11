@@ -127,5 +127,17 @@ window.LiveOpportunityView = (() => {
     return opportunity;
   }
 
-  return { mapPoint, matchingMapOpportunity, select, markup, paint };
+  function living(receipt, {profileId, pending, discovery, live}) {
+    const scene = receipt?.living;
+    const frame = live?.frame;
+    if ((scene?.expires && Date.now() >= scene.expires) || !profileId || receipt?.profileId !== profileId || pending || discovery || !scene?.live || scene.quiet ||
+        live?.signal !== "live" || live.liveProfileId !== profileId || !frame || frame.combat || frame.afk || frame.dead ||
+        frame.resting || frame.inInstance || !live.questPreview || !Array.isArray(frame.questLog) ||
+        frame.position?.mapId !== scene.mapId) return null;
+    const id = scene.leaving?.questId;
+    if (id && (frame.turnedIn?.includes(id) || !frame.questLog.some(q => q.id === id && q.complete))) return null;
+    return scene;
+  }
+
+  return { living, mapPoint, matchingMapOpportunity, select, markup, paint };
 })();

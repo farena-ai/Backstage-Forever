@@ -142,6 +142,13 @@ window.WorldMapView = (() => {
       `<li><button type="button" data-wm-expedition-stop="${esc(step.key)}"><span class="wm-stop-number" aria-hidden="true">${number}</span>
       <span><strong>${esc(step.title)}</strong><small>${esc(step.where.mapName || `Map ${step.where.mapId}`)} · ${step.source === "live" ? "Live" : step.source === "saved" ? "Last saved" : "Forever reference"}</small></span></button></li>`).join("")}</ol></details>`;
   }
+  function livingFocus() {
+    if (!model || nextAdvice?.profileId !== model.profileId || questDetailsHidden()) return null;
+    const scene = window.LiveOpportunityView?.living?.(nextAdvice, {
+      profileId: profile()?.id, pending: characterSelectionPending(), discovery: discoveryEnabled(), live: window.LiveLink?.status?.()
+    });
+    return scene?.mapId === model.mapId ? scene : null;
+  }
   function paintQuestLoop() {
     const box = document.querySelector("[data-wm-quest-loop]");
     if (!box) return;
@@ -158,7 +165,10 @@ window.WorldMapView = (() => {
       ? `<div class="wm-guide" data-wm-plan-recovery><p><strong>${esc(recovery.title)}</strong> ${esc(recovery.detail)}</p>${recoveryAction}</div>` : "";
     const extra = trip ? `<div class="wm-guide" data-wm-plan-trip><p><strong>Make this trip count twice</strong> ${esc(trip.title)}.</p><button type="button" data-wm-plan-preview>Preview extra stop</button></div>`
       : prep ? `<div class="wm-guide" data-wm-plan-prepare><p><strong>${esc(prep.title)}</strong> · ${esc(prep.name)}. ${esc(prep.detail)}</p><button type="button" data-nav="${esc(prep.page)}">Review preparation</button></div>` : "";
-    const markup = nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
+    const scene = livingFocus();
+    const guidance = scene && (scene.leaving || scene.stuck || scene.resume || scene.resource)
+      ? `<div class="wm-guide" data-living-map><strong>${esc(scene.mode)}</strong> ${esc(scene.note)}</div>` : "";
+    const markup = guidance + nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
       help + (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) + extra : "");
     box.hidden = !markup;
     if (box._loopMarkup === markup) return false;
@@ -540,6 +550,18 @@ window.WorldMapView = (() => {
       clusters.push({ kind: p.kind, sx, sy, pins: [p] });
     }
     for (const g of cell ? window.MapCluster.grid(shared, cell) : []) clusters.push({ kind: "community", shared: true, sx: g.sx, sy: g.sy, pins: g.items.map((i) => i.pin) });
+    // Emphasize only visible pins. Player filters, selection and zoom always win.
+    const scene = !focused && !selected && !hover && livingFocus();
+    const point = scene?.focus;
+    const target = point?.mapId === model?.mapId && Number.isFinite(point?.x) && Number.isFinite(point?.y)
+      ? toScreen(point.x,point.y) : null;
+    if (target && clusters.some(c => Math.hypot(c.sx-target[0], c.sy-target[1]) < 12)) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(target[0],target[1],23,0,Math.PI*2);
+      ctx.lineWidth=5; ctx.strokeStyle="#142125"; ctx.stroke();
+      ctx.setLineDash([8,4]); ctx.lineWidth=3; ctx.strokeStyle=scene.leaving ? "#ffad61" : "#76f7dc"; ctx.stroke();
+      ctx.restore();
+    }
     for (const c of clusters) {
       if (c.pins.length === 1) { drawPin(c.pins[0], c.sx, c.sy, c.pins[0] === hover || c.pins[0] === selected); continue; }
       if (c.shared) { drawSharedCluster(c); continue; }
@@ -1160,7 +1182,10 @@ window.WorldMapView = (() => {
     const me = model?.player?.live || model?.player?.saved;
     if (!me) { box.hidden = true; return; }
     const candidates = visiblePins().filter((p) => !p.outsideGatheringSkill && (NEAR_KINDS.has(p.kind) || p.gatheringProfession));
-    const distanceRank = ({ p, d }) => d - (p.kind === "quest-turnin" ? 0.05 : p.gatheringProfession ? 0.02 : 0);
+    const scene = livingFocus();
+    const distanceRank = ({ p, d }) => d - (scene?.resource && p.kind === scene.resource ? 0.07 : 0)
+      - (scene?.focus?.mapId === model.mapId && Math.hypot(p.x-scene.focus.x,p.y-scene.focus.y)<.004 ? .1 : 0)
+      - (p.kind === "quest-turnin" ? 0.05 : p.gatheringProfession ? 0.02 : 0);
     const near = candidates.map((p) => ({ p, d: Math.hypot(p.x - me.x, p.y - me.y) })).sort((a, b) => distanceRank(a) - distanceRank(b))
       .filter((n, i, all) => !all.slice(0, i).some((m) => m.p.label === n.p.label && Math.hypot(m.p.x - n.p.x, m.p.y - n.p.y) < 0.03)).slice(0, 5);
     box.hidden = !near.length;
@@ -1240,7 +1265,10 @@ window.WorldMapView = (() => {
       const prior = shownQuestLoop();
       const priorOpportunity = shownLiveOpportunity();
       questLoop = usable ? receipt : null;
+      const oldLiving = nextAdvice?.living;
       nextAdvice = receipt?.profileId === profileId ? receipt : null;
+      const focusChanged = oldLiving?.mode !== nextAdvice?.living?.mode || oldLiving?.resource !== nextAdvice?.living?.resource ||
+        oldLiving?.focus?.x !== nextAdvice?.living?.focus?.x || oldLiving?.focus?.y !== nextAdvice?.living?.focus?.y;
       const opportunity = shownLiveOpportunity();
       const opportunityChanged = priorOpportunity?.id !== opportunity?.id ||
         priorOpportunity?.step?.where?.x !== opportunity?.step?.where?.x ||
@@ -1268,10 +1296,11 @@ window.WorldMapView = (() => {
       if (priorStop && currentStop && focused?.automatic && actionSignature(priorStop) !== actionSignature(currentStop)) {
         showQuestStop(currentLoop.currentIndex, { automatic: true });
       }
+      if (focusChanged) nearList();
       if (pendingLoopFit && profileId === pendingLoopFit.profileId && shownQuestLoop()?.mapId === pendingLoopFit.mapId) {
         pendingLoopFit = null;
         fitQuestLoop();
-      } else if (retired || changed || opportunityChanged || retiredOpportunity || retiredUpcoming) draw();
+      } else if (focusChanged || retired || changed || opportunityChanged || retiredOpportunity || retiredUpcoming) draw();
     } catch { /* A transient read leaves the current loop available. */ }
     finally { if (loopRequest === request) loopRequest = null; }
   }

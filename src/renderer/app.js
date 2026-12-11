@@ -931,7 +931,11 @@ function refreshCompanionGuidance() {
     const held = expedition?.status === "held";
     const progress = !held && reveal ? expedition?.progress : null;
     const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
-    const signature = JSON.stringify([stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
+    const living = window.LiveOpportunityView?.living?.(receipt, {
+      profileId:id, pending:characterSelectionPending(), discovery:!reveal, live:window.LiveLink?.status?.()
+    });
+    const observation = living ? `<div class="living-note" data-living-companion><strong>${esc(living.mode)}</strong> ${esc(living.note)}</div>` : "";
+    const signature = JSON.stringify([observation,stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";
     display.dataset.expeditionSignature = signature;
@@ -940,7 +944,7 @@ function refreshCompanionGuidance() {
     const help = recovery && !held ? `<p><strong>${esc(recovery.title)}</strong> ${esc(recovery.detail)}</p>${recovery.action?.id === "game" ? `<button type="button" data-nav="game">${esc(recovery.action.label)}</button>` : recovery.action?.id === "quest" ? `<button type="button" data-quest-open="${esc(recovery.action.questId)}">${esc(recovery.action.label)}</button>` : ""}` : "";
     const extraStop = trip ? `<p><strong>Make this trip count twice</strong> ${esc(trip.title)}.</p><button type="button" data-companion-trip-map>Preview extra stop</button>`
       : prep ? `<p><strong>${esc(prep.title)}</strong> · ${esc(prep.name)}. ${esc(prep.detail)}</p><button type="button" data-nav="${esc(prep.page)}">Review preparation</button>` : "";
-    display.innerHTML = `<h3>${expedition && !expedition.automatic ? "Expedition next stop" : "Automatic plan"}</h3>${held ? '<small>Automatic planning paused</small>' : expedition?.restored && !expedition.automatic ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button" data-companion-plan-map>Show next stop</button>' : ""}` : recovery ? "" : "<p>No further mapped stop.</p>"}${help}${extraStop}`;
+    display.innerHTML = `<h3>${expedition && !expedition.automatic ? "Expedition next stop" : "Automatic plan"}</h3>${held ? '<small>Automatic planning paused</small>' : expedition?.restored && !expedition.automatic ? '<small>Resumed expedition</small>' : ""}${completed}${stop ? `<p><strong>${esc(stop.title)}</strong> · ${label}</p>${why ? `<p>${esc(why)}</p>` : ""}${stop.where ? '<button type="button" data-companion-plan-map>Show next stop</button>' : ""}` : recovery ? "" : "<p>No further mapped stop.</p>"}${help}${extraStop}${observation}`;
     const extra = display.querySelector("[data-companion-trip-map]");
     if (extra) extra.onclick = () => void openCurrentDetour(trip.detourKey, id, extra);
     const button = display.querySelector("[data-companion-plan-map]");

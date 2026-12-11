@@ -215,6 +215,7 @@ app.on("second-instance", () => {
 app.whenReady().then(async () => {
   if (!ownsInstance) return;
   let fieldDispatch, expeditions, automaticExpeditions;
+  const livingNow = new (require("./core/living-now.cjs").LivingNow)();
   const expeditionOwner = (profile) => JSON.stringify([profile?.source?.id, profile?.clientBuild]);
   let notifyAutomaticOwner = () => {};
   const retainExpeditions = () => {
@@ -411,6 +412,7 @@ app.whenReady().then(async () => {
       expeditions.clear();
       automaticExpeditions.clear();
       const result = await operation();
+      if (typeof livingNow !== "undefined") livingNow.clear();
       nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
       privateWeekly.clear();
       privateAfterAction.clear();
@@ -1070,13 +1072,17 @@ app.whenReady().then(async () => {
   }
   // Reuse the live-link event stream while the player is on any page. Ordinary position
   // jitter or a repeat frame needs no fresh leveling lookup.
+  function readLivingNow(profile, frame, advice) {
+    const owner = profile && JSON.stringify([profile.id, expeditionOwner(profile)]);
+    return livingNow.read(owner, frame, advice);
+  }
   let lastOpportunityObservation = null;
   liveBridge.subscribe((liveStatus) => {
     const profileId = activeOwner(), profile = leveling.profile(profileId);
     const frame = matchingLiveFrame(profile, liveStatus);
     const here = frame?.position;
     const observation = JSON.stringify([
-      profileId, profile?.source?.id, frame?.characterHash, frame?.combat, frame?.dead, frame?.afk,
+      profileId, profile?.source?.id, frame?.characterHash, frame?.combat, frame?.dead, frame?.afk, frame?.resting, frame?.inInstance, frame?.mounted,
       here?.mapId, Math.floor(here?.x * 40), Math.floor(here?.y * 40), frame?.quest?.id, frame?.questLogHash, frame?.level,
       frame?.questLog?.map(quest => [quest.id, quest.complete]), frame?.turnedIn,
     ]);
@@ -1085,6 +1091,7 @@ app.whenReady().then(async () => {
     if (profileId && (!here || !frame?.questLog)) automatic.noteUnavailable(profileId, expeditionOwner(profile));
     const advice = here && frame?.questLog && !frame.combat && !frame.dead && !frame.afk
       ? campaignAdvice(profileId, adviceWithNextAction(profileId)) : null;
+    readLivingNow(profile, frame, advice);
     opportunities.update({ profile, advice, liveStatus });
   });
   let campaignCache = null;
@@ -1124,10 +1131,11 @@ app.whenReady().then(async () => {
     if (options.trip) options.trip.canTake = options.trip.step.kind === "turnin" && pinnedQuest == null &&
       advice.expedition?.next?.choice !== "accepted-detour";
     const deadline = options.preparation?.page === "guild";
-    return require("./core/guild-rally-plan.cjs").applyGuildRally({ ...advice,
+    const decision = require("./core/guild-rally-plan.cjs").applyGuildRally({ ...advice,
       detour: tripDismissed || deadline ? null : detour, recovery, automaticOptions: options,
       opportunity: deadline ? null : currentOpportunity(profileId, advice),
     }, guildService?.rallyPlan(profile), pinnedQuest);
+    return { ...decision, living: readLivingNow(profile, matchingLiveFrame(profile, liveStatus), decision) };
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
@@ -1152,7 +1160,7 @@ app.whenReady().then(async () => {
       if (profileId !== activeOwner()) return { profileId: null, nextAction: null };
       advice = read();
     }
-    return { profileId, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
+    return { profileId, living: advice.living, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
       ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
       recovery: advice.recovery, automaticOptions: advice.automaticOptions,
       ...(advice.automaticOptions?.trip && { detour: advice.detour }) };
@@ -1406,6 +1414,12 @@ app.whenReady().then(async () => {
   liveBridge.subscribeMoments((raw) => {
     try {
       const m = moments.observe(raw);
+      if (m?.kind === "profession" && moments.wanted("profession")) {
+        const profile = leveling.profile(activeOwner());
+        const frame = matchingLiveFrame(profile, liveBridge.status());
+        if (frame && raw.characterHash === frame.characterHash)
+          livingNow.profession(JSON.stringify([profile.id,expeditionOwner(profile)]), m);
+      }
       // The death review names the cause a moment after the death itself was noted (W8, A4).
       if (m?.kind === "death" && raw?.type === 1) journeyStore?.annotateDeath(worldMap.profile()?.id, m.at, { tip: (raw.c >> 1) & 7, killer: m.death?.killer || null });
     } catch {}
@@ -2047,6 +2061,7 @@ app.whenReady().then(async () => {
     // If retirement cannot be persisted, leave the journal and its related state untouched.
     fieldDispatch.beginReset();
     resetting = true;
+    if (typeof livingNow !== "undefined") livingNow.clear();
     nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
     recovery.clear();
     characterGuidance.clear();
