@@ -143,7 +143,7 @@ test("the panel window: frameless, always on top above full-screen games, off th
 test("sharing follows the Companion page's choice and never describes another character", () => {
   assert.deepEqual(sharing({ share: false, expected: 7, characterHash: 7 }), { shareProfile: false, note: null });
   assert.deepEqual(sharing({ share: true, expected: 7, characterHash: 7 }), { shareProfile: true, note: null });
-  assert.deepEqual(sharing({ share: true, expected: null, characterHash: 7 }), { shareProfile: true, note: null });
+  assert.equal(sharing({ share: true, expected: null, characterHash: 7 }).shareProfile, false);
   const other = sharing({ share: true, expected: 7, characterHash: 8 });
   assert.equal(other.shareProfile, false); assert.match(other.note, /another character/);
   assert.match(playerMessage(Error("Choose a model in Connections for AI questions.")), /free AI \(one click/);

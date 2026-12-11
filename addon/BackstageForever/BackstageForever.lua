@@ -888,18 +888,18 @@ end
 -- Only add detached evidence to a capture prepared for this session. Never
 -- poll live APIs during logout, or stamp old observations with logout time.
 local encodedCharCache=setmetatable({},{__mode="k"})
-local function encodePayload(payload)
+local function encodePayload(payload,cache)
     local chars=payload.characters
     local activeId=payload.activeId
     local charParts,charNodes={},1
     for i=1,#chars do
         local c=chars[i]
-        local cached=c.id~=activeId and encodedCharCache[c]
+        local cached=cache and c.id~=activeId and cache[c]
         if cached then
             charParts[i]=cached[1];charNodes=charNodes+cached[2]
         else
             local text,nodes=encode(c)
-            if c.id~=activeId then encodedCharCache[c]={text,nodes} end
+            if cache and c.id~=activeId then cache[c]={text,nodes} end
             charParts[i]=text;charNodes=charNodes+nodes
         end
     end
@@ -960,7 +960,7 @@ local function capture(event,eventId)
         end
     end
     local character={id=guid,name=name,realm=realm,className=class,level=level,location=location,updatedAt=now}
-    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='2.0.0'
+    character.clientBuild=clientBuild();character.locale=clean(call(GetLocale),4);character.captureVersion='2.0.1'
     character.race=clean((call(UnitRace,'player')));
     -- UnitSex: 2 male, 3 female; 1 (unknown) and anything else is left out.
     local sex=integer(call(UnitSex,'player'),1,3);if sex==2 then character.sex='male' elseif sex==3 then character.sex='female' end
@@ -1139,7 +1139,8 @@ local function capture(event,eventId)
     table.sort(chars,function(a,b) return a.updatedAt>b.updatedAt end)
     while #chars>100 do table.remove(chars) end
     local payload={schema=1,characters=chars,activeId=guid,observedAt=now}
-    local encoded,encodedNodes=encodePayload(payload)
+    -- Only the initial pass can reuse the immutable inactive roster.
+    local encoded,encodedNodes=encodePayload(payload,encodedCharCache)
     local encodedLength=#encoded
     local changed=false
     local function fits()return exportFits(encodedLength,encodedNodes) end
@@ -1254,7 +1255,12 @@ function BackstageForeverRosterLockouts()
     local guid=clean(call(UnitGUID,'player'),200)
     for id,c in pairs(roster) do
         local block=type(c)=='table' and id~=guid and c.lockouts
-        if type(block)=='table' and type(block.rows)=='table' and type(c.name)=='string' and #out<20 then out[#out+1]={name=c.name,at=block.at,rows=block.rows} end
+        if type(block)=='table' and type(block.rows)=='table' and type(c.name)=='string' and #out<20 then
+            -- Consumers must not mutate rows behind the inactive character cache.
+            local rows={}
+            for i,row in ipairs(block.rows) do rows[i]=type(row)=='table' and copy(row) or row end
+            out[#out+1]={name=c.name,at=block.at,rows=rows}
+        end
     end
     table.sort(out,function(a,b) return a.name<b.name end)
     return out

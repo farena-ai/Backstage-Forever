@@ -9560,6 +9560,64 @@
           "text": "Live Link Diagnostic Doctor. Built-in health diagnostics check your Forever game folder, character link, strip readability, and AI readiness with clear next steps."
         }
       ]
+    },
+    {
+      "version": "2.0.1",
+      "channel": "stable",
+      "source": "docs/releases/2.0.1.md",
+      "title": "Backstage Forever 2.0.1 — Companion reliability",
+      "changes": [
+        {
+          "id": "check-companion-setup",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Check your setup in one place. Open Settings → Game connection → Live Link Doctor and choose Check my setup. Review your folder, selected character, live signal and AI configuration."
+        },
+        {
+          "id": "shared-overlay-choice",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "One character-sharing choice. The overlay and Companion remember the same preference. In-game questions leave character details out when the live character cannot be confirmed."
+        },
+        {
+          "id": "complete-streamed-answers",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "More reliable replies. Supported providers can stream answers during lookups. Interrupted responses show an error, and accented names survive network chunk boundaries."
+        },
+        {
+          "id": "reliable-dock-and-roster",
+          "kind": "fixed",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Use the Command Dock again. Next Step Arrow and Nearest Trainer now respond. Saved roster exports also handle large character lists more reliably."
+        },
+        {
+          "id": "health-loss-timeline",
+          "kind": "fixed",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Review recent health loss. Type /bf recap after a death to see up to six recent health decreases. The timeline leaves unknown attackers and overkill out."
+        }
+      ]
     }
   ],
   "excluded": [

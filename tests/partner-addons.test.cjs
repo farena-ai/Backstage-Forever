@@ -256,6 +256,24 @@ for (const [what, change] of [
   await assert.rejects(fs.stat(path.join(f.addons,"QuestieDB")), {code:"ENOENT"});
 });
 
+test("same-size edits within one filesystem clock tick preserve the player's file", async t => {
+  const native = require("node:fs");
+  const f = await fixture(t, { duringDownload: () => fs.writeFile(file, "new contents") });
+  await prepareExisting(f);
+  const file = path.join(f.addons, "Questie", "settings.lua");
+  await fs.writeFile(file, "old contents");
+  const original = native.lstatSync(file, {bigint: true});
+  for (const method of ["lstatSync", "fstatSync"]) {
+    const read = native[method];
+    t.mock.method(native, method, (...args) => {
+      const stat = read(...args);
+      return stat?.ino === original.ino && stat.dev === original.dev ? original : stat;
+    });
+  }
+  assert.equal((await f.manager.install("questie")).status, "failed");
+  assert.equal(await fs.readFile(file, "utf8"), "new contents");
+});
+
 test("checks staged program files again after its final game runtime probe", async t => {
   let f, probes = 0;
   f = await fixture(t, {

@@ -1849,7 +1849,15 @@ app.whenReady().then(async () => {
   });
   // Questions typed in game (0.38, A15): over the live strip, answered like the Companion page,
   // shown in a panel over the game. The Companion page reports its "Use my active character" choice.
-  let inGameShare = false;
+  const { createShareChoice, liveOrigin, matchesOrigin } = require("./core/ask-share.cjs");
+  const { ownsLiveKey } = require("./core/live-bridge.cjs");
+  const currentOriginMatches = (hash) => matchesOrigin(
+    store.state.profiles.find(p => p.id === store.state.activeProfileId), liveBridge.status(), hash, ownsLiveKey
+  );
+  const shareChoice = createShareChoice(app.getPath("userData"), (enabled) => {
+    askPanel.refreshLive();
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("backstage:inGameShare", enabled);
+  });
   let inGameAsk = null;
   const { MAP_NAMES } = require("./core/map-names.cjs");
   let playMode = "explorer";
@@ -1877,13 +1885,13 @@ app.whenReady().then(async () => {
     } else {
       parts.push("Live link waiting for WoW Forever");
     }
-    return { live: Boolean(frame && st.signal === "live"), label: parts.join(" · "), shareProfile: inGameShare, playMode, chips };
+    return { live: Boolean(frame && st.signal === "live"), label: parts.join(" · "), shareProfile: shareChoice.enabled(), contextAvailable: currentOriginMatches(inGameAsk?.lastHash), playMode, chips };
   };
   const askPanel = require("./core/ask-panel.cjs").createAskPanel({
     BrowserWindow, ipcMain, screen: require("electron").screen, rendererDir: path.join(__dirname, "renderer"), dataDir: app.getPath("userData"),
     gameRect: () => liveBridge.gameWindow(),
     getLiveSummary: askLiveSummary,
-    onToggleShare: () => { inGameShare = !inGameShare; },
+    onToggleShare: () => shareChoice.set(!shareChoice.enabled()),
     onToggleMode: () => {
       playMode = playMode === "veteran" ? "explorer" : "veteran";
       companionService.setPlayMode?.(playMode);
@@ -1904,14 +1912,17 @@ app.whenReady().then(async () => {
       globalShortcut.register("Alt+Shift+A", () => {
         const w = askPanel.window();
         if (w && w.isVisible() && w.isFocused()) askPanel.hide();
-        else askPanel.open();
+        else {
+          inGameAsk?.rememberOrigin(liveOrigin(liveBridge.status()));
+          askPanel.open();
+        }
       });
     }
   } catch {}
   dropAskPanelWindow = () => askPanel.destroyWindow();
   inGameAsk = new (require("./core/ask-in-game.cjs").InGameAsk)({
     companion: companionService, getState: () => store.state, liveKeyFor: require("./core/live-bridge.cjs").liveKeyFor,
-    panel: askPanel, getShare: () => inGameShare,
+    panel: askPanel, getShare: shareChoice.enabled, matchesOrigin: currentOriginMatches,
     // The last answers per character are kept in ask-answers.json so /bf answers survives a restart.
     answers: new (require("./core/ask-answers.cjs").AskAnswers)(app.getPath("userData")),
     notify: (exchange) => {
@@ -1934,6 +1945,7 @@ app.whenReady().then(async () => {
     if (game) { game.onLiveBlocks = (live, guild) => { guildFeed.ingestSaved(live, guild); }; try { guildFeed.ingestSaved(game.liveCapture(), game.guildCapture()); } catch {} } }
   const stopAskContext = companionContext.subscribe(({ reason }) => {
     if (["source-root", "source-disconnect", "reset", "import", "restore"].includes(reason)) inGameAsk.rememberOrigin(null);
+    askPanel.refreshLive();
   });
   closeAskPanel = () => {
     try { globalShortcut?.unregister?.("Alt+Shift+A"); } catch {}
@@ -1943,13 +1955,28 @@ app.whenReady().then(async () => {
   };
   handle("askInGameSettings", (...args) => { if (args.length) throw Error("Invalid panel settings."); return askPanel.settings(); });
   handle("setAskInGameSettings", (input) => askPanel.setSettings(input));
-  handle("setInGameShare", (share) => { if (typeof share !== "boolean") throw Error("Invalid sharing choice."); inGameShare = share; return true; });
-  handle("diagnoseLiveLink", () => require("./core/live-doctor.cjs").diagnoseLiveLink({
-    liveStatus: liveBridge.status(),
-    gameConnected: Boolean(game?.status?.()?.connected),
-    profile: store.state.profiles.find((p) => p.id === store.state.activeProfileId) || null,
-    provider: store.state.provider,
-  }));
+  handle("initializeInGameShare", (legacy) => shareChoice.initialize(legacy));
+  handle("setInGameShare", (share) => shareChoice.set(share));
+  handle("diagnoseLiveLink", async () => {
+    const provider = store.state.provider;
+    let providerReady = false;
+    try {
+      if (provider.id === "local") providerReady = localAi.status().installed;
+      else if (provider.authMode === "subscription" && provider.id !== "ollama")
+        providerReady = (await subscriptionStatus())[provider.id]?.connected === true;
+      else providerReady = v.NO_KEY.has(provider.id) || store.secretStatus()[provider.id] === true;
+    } catch { /* An unavailable credential store should leave the other checks usable. */ }
+    const gameStatus = game.status();
+    const liveStatus = liveBridge.status();
+    const state = store.state;
+    const selection = liveCharacterSelection({ ...state, followGameCharacter: true }, liveStatus, game.lastSnapshot?.characters ?? []);
+    return require("./core/live-doctor.cjs").diagnoseLiveLink({
+      liveStatus, gameConnected: gameStatus.connected, gamePhase: gameStatus.phase,
+      addonCurrent: gameStatus.addonCurrent, provider, providerReady,
+      profile: state.profiles.find(p => p.id === state.activeProfileId),
+      matchesLive: liveStatus.signal === "live" ? selection.kind === "matched" && selection.profileId === state.activeProfileId : undefined,
+    });
+  });
   handle("ask", (...args) => companionService.legacy(...args));
   handle("askCompanion", (...args) => companionService.ask(...args));
   handle("clearConversation", (...args) => companionService.clear(...args));
@@ -2015,6 +2042,8 @@ app.whenReady().then(async () => {
     if (result.response !== 1) return null;
     // A blocked private root stage must reject before this reset changes any other store.
     store.recovery.clearRootStages();
+    // Persist the opt-out before deleting profiles. A locked preference must not split the reset.
+    shareChoice.set(false);
     // If retirement cannot be persisted, leave the journal and its related state untouched.
     fieldDispatch.beginReset();
     resetting = true;

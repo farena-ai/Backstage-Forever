@@ -15,13 +15,37 @@
     for (const n of document.querySelectorAll("#ask-panel-hide")) n.value = String(settings.hideAfterS);
     for (const n of document.querySelectorAll("[data-ask-panel-reset]")) n.hidden = !settings.moved;
   }
-  // The Companion page keeps this choice in local storage (on unless the player turned it off).
-  function share() { try { return localStorage.getItem("bf-share-character") !== "false"; } catch { return true; } }
-  function report(value = share()) { api?.setInGameShare?.(value).catch(() => {}); }
-  window.AskInGame = { markup, settings: () => settings, report };
+  // The main process owns this setting. Keep a local mirror for upgrades and desktop reloads.
+  let enabled = false, revision = 0, onChange = null;
+  function legacyChoice() {
+    try {
+      const saved = localStorage.getItem("bf-share-character");
+      return saved === null || saved === "true";
+    } catch { return false; }
+  }
+  function receive(value) {
+    revision++;
+    enabled = value === true;
+    try { localStorage.setItem("bf-share-character", String(enabled)); } catch {}
+    onChange?.(enabled);
+  }
+  function report(value) {
+    revision++;
+    api.setInGameShare(value).catch(() => {
+      receive(false);
+      window.toast?.("Could not save character sharing. Check the setting after restarting.", true);
+    });
+  }
+  window.AskInGame = { markup, settings: () => settings, report, sharing: () => enabled,
+    onShareChange: listener => { onChange = listener; } };
   if (!api?.askInGameSettings) return;
   api.askInGameSettings().then((s) => { settings = s; paint(); }).catch(() => {});
-  report();
+  api.onInGameShare?.(receive);
+  if (api.initializeInGameShare) {
+    api.initializeInGameShare(legacyChoice()).then(value => {
+      if (!revision) receive(value);
+    }).catch(() => { if (!revision) receive(false); });
+  } else report(legacyChoice());
   document.addEventListener("change", (event) => {
     const t = event.target;
     if (t?.id === "share-profile") report(t.checked === true);

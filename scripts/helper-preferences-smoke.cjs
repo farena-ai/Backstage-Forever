@@ -49,8 +49,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     page.on("pageerror", error => errors.push(error.message));
     await page.evaluate(() => {
       localStorage.setItem("bf-setup-v4", "complete");
-      localStorage.setItem("bf-share-character", "false");
       localStorage.setItem("bf-lang-v1", "en");
+      return window.backstage.setInGameShare(false);
     });
     await page.reload();
     // Let the seeded character's startup badge/zone bookkeeping settle before
@@ -202,7 +202,8 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await expectEmptyDraft('Beta');
     assert.deepEqual(await fs.readFile(journal), switched.journalBytes);
     await questChoice.selectOption('on');
-    // Exercise the shell's ordinary edit guard independently of helper focus.
+    // Follow WoW repaints immediately, even while an unrelated editor is focused.
+    const outgoingBatch = await batch.elementHandle();
     const editor = await page.evaluateHandle(() => {
       const form = document.createElement('form');
       const input = form.appendChild(document.createElement('textarea'));
@@ -214,8 +215,10 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     const returned = await publish('Alpha', 3);
     await waitForPoll(returned, 'Alpha');
     await page.waitForFunction(() => !snapshotPolling);
-    assert.equal(await batch.count(), 0, 'retire the outgoing batch even while a genuine edit defers repaint');
-    assert.equal(await picker.inputValue(), 'Beta', 'the shell must still defer repaint during the edit');
+    assert.equal(await outgoingBatch.evaluate(el => el.isConnected), false, 'retire the outgoing command during an unrelated edit');
+    await outgoingBatch.dispose();
+    assert.equal(await picker.inputValue(), 'Alpha', 'Follow WoW must switch the picker immediately');
+    assert.equal(await batch.locator('#helper-batch-command').inputValue(), '', 'a new owner must never inherit a command');
     assert.equal(await editor.evaluate(el => el === document.activeElement && el.value === 'unsaved unrelated edit'), true);
     await editor.evaluate(el => el.form.remove());
     await editor.dispose();

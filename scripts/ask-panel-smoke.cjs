@@ -42,8 +42,14 @@ const REPLY = "A **two-handed axe** suits a level 12 warrior.\n\n- Keep the <b>t
       const providers=load('./src/core/providers.cjs');
       providers.ask=async(req)=>{globalThis.askFixture.requests.push({prompt:req.prompt,context:req.context?'character':'none'});return ${JSON.stringify(REPLY)};};
       globalThis.askFixture={requests:[], companionPrompts:[]};
-      const service=load('./src/core/companion-service.cjs').CompanionService.prototype, originalAsk=service.ask;
-      service.ask=function(...args){globalThis.askFixture.companionPrompts.push(args[0]?.prompt);return originalAsk.apply(this,args);};
+      const service=load('./src/core/companion-service.cjs').CompanionService.prototype;
+      for (const method of ['ask', 'askStream']) {
+        const original=service[method];
+        service[method]=function(...args){
+          globalThis.askFixture.companionPrompts.push(args[0]?.prompt);
+          return original.apply(this,args);
+        };
+      }
       const L=load('./src/core/live-bridge.cjs');
       L.rememberLiveKey('fixture-alpha','Player-1-00000001');
       L.LiveBridge.prototype.start=function(){globalThis.liveFixture={bridge:this,L};this.signal='no-signal';};
@@ -194,7 +200,8 @@ const REPLY = "A **two-handed axe** suits a level 12 warrior.\n\n- Keep the <b>t
     await waitHandoff(dungeon, publicCount + 2);
     await ask(22, workshop, collision);
     await waitHandoff(workshop, publicCount + 3);
-    await page.evaluate(() => window.backstage.setInGameShare(false));
+    await view.locator("[data-ap-share]").click();
+    await view.waitForFunction(() => document.querySelector("[data-ap-share]")?.dataset.on === "false");
     await view.locator("[data-ap-input]").press("Escape");
     for (let i = 0; i < 30 && (await panelWindow()).visible; i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal((await panelWindow()).visible, false, "the panel closes after the handoffs");
@@ -205,14 +212,17 @@ const REPLY = "A **two-handed axe** suits a level 12 warrior.\n\n- Keep the <b>t
     assert.ok(await view.getByText("And where do I train?", { exact: false }).count(), "public exchanges survive the game switch and reopen");
     assert.deepEqual(await counts(), beforeSaved, "handoffs never enter the Companion service or provider");
     await view.locator('[data-ap="open"]').click();
-    await page.locator("#chatlog").waitFor();
-    assert.doesNotMatch(await page.locator("#chatlog").innerText(), /#2330|Deadmines in Retail|Fixture Private Potion/);
+    await page.locator("#share-profile").waitFor();
+    assert.equal(await page.locator("#share-profile").isChecked(), false, "overlay privacy choice reaches Companion");
+    assert.equal((await page.locator("#chatlog").textContent()).trim(), "", "changing sharing clears the prior conversation");
     await ask(24, "Is a two-handed axe good for a level 13 warrior?");
     await view.getByText("Is a two-handed axe good for a level 13 warrior?", { exact: false }).last().waitFor();
     await view.waitForFunction(() => document.querySelector(".ap-item:last-child")?.dataset.status === "answer");
     const next = await app.evaluate(() => globalThis.askFixture.requests.at(-1));
     assert.deepEqual(await counts(), beforeSaved.map(n => n + 1));
     assert.equal(next.context, "none");
+    await page.locator("#chatlog").getByText("Is a two-handed axe good for a level 13 warrior?", { exact: false }).first().waitFor();
+    assert.doesNotMatch(await page.locator("#chatlog").innerText(), /#2330|Deadmines in Retail|Fixture Private Potion/);
     assert.doesNotMatch(next.prompt, /Fixture Private Potion|saved carried|#2330|Deadmines in Retail/i);
     // BF_REAL_CLICK=1: a genuine Windows mouse click on the panel's close button (not Chrome's
     // synthetic input), which is what a player does. Moves the mouse, so it is local only, never CI.

@@ -1,7 +1,5 @@
--- Death review and session stats, from health changes on you and your target (public API only;
--- the game no longer lets addons read the combat log).
--- After a death: what hit you hardest in the last seconds, its level and whether it was elite,
--- and one plain tip. /bf stats: damage per fight this session (solo fights) and your best fight.
+-- Solo fight estimates from observed target health changes.
+-- A selected target does not identify the source of a player's health loss.
 local floor,min,max=math.floor,math.min,math.max
 local function plain(v)
     if v==nil then return nil end
@@ -54,40 +52,17 @@ function BackstageForeverFightSummary(damage,healing,seconds)
     return {damage=damage or 0,healing=healing or 0,seconds=seconds,dps=floor((damage or 0)/seconds+.5),hps=floor((healing or 0)/seconds+.5)}
 end
 
-local me,hits,fight,fights,best=nil,{},nil,{},nil
-local function npcOf(guid)
-    if type(guid)~='string' then return nil end
-    local kind,id=guid:match('^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)')
-    if kind=='Creature' or kind=='Vehicle' then return tonumber(id) end
-end
-local levels={} -- guid -> {level,elite} seen on targets/mouseover
-local function remember(unit)
-    local guid=call(UnitGUID,unit);if not guid then return end
-    local cls=call(UnitClassification,unit)
-    levels[guid]={level=call(UnitLevel,unit),elite=cls=='elite' or cls=='rareelite' or cls=='worldboss'}
-end
--- Health changes stand in for the combat log, which addons may no longer register (doing so raises
--- "blocked from an action only available to the Blizzard UI"). Damage you take is credited to the
--- hostile creature you are targeting; damage you deal is your target's health loss, counted only
--- while you fight alone (in a group it cannot be told apart from your friends' damage).
-local health={}
+local fight,fights,best=nil,{},nil
+local target
 local function onHealth(unit)
-    if unit~='player' and unit~='target' then return end
+    if unit~='target' then return end
     local hp,guid=call(UnitHealth,unit),call(UnitGUID,unit)
-    local prev=health[unit]
-    if type(hp)~='number' or not guid then health[unit]=nil return end
-    health[unit]={guid=guid,hp=hp}
+    local prev=target
+    if type(hp)~='number' or not guid then target=nil return end
+    target={guid=guid,hp=hp}
     if not prev or prev.guid~=guid then return end
     local lost=prev.hp-hp
-    if lost<=0 then return end
-    local now=call(GetTime) or 0
-    if unit=='player' then
-        local foe=call(UnitGUID,'target')
-        local hostile=foe and call(UnitCanAttack,'player','target')==true and call(UnitIsDead,'target')~=true
-        local info=hostile and levels[foe] or {}
-        hits[#hits+1]={t=now,source=hostile and call(UnitName,'target') or nil,amount=lost,level=info.level,elite=info.elite,npc=hostile and npcOf(foe) or nil}
-        while #hits>40 or (hits[1] and now-hits[1].t>WINDOW) do table.remove(hits,1) end
-    elseif fight and call(IsInGroup)~=true and call(UnitCanAttack,'player','target')==true then
+    if lost>0 and fight and call(IsInGroup)~=true and call(UnitCanAttack,'player','target')==true then
         fight.damage=fight.damage+lost
     end
 end
@@ -101,14 +76,8 @@ local function endFight()
     if s.seconds>=5 and (not best or s.dps>best.dps) then best=s end
 end
 local function onDeath()
-    local review=BackstageForeverDeathReview(hits,call(GetTime) or 0,call(UnitLevel,'player'))
-    hits={}
-    -- The desktop app's death screen gets the same review over the live strip.
-    if type(BackstageForeverMomentsDeath)=='function' then pcall(BackstageForeverMomentsDeath,review) end
-    if not review then return end
-    local who=review.killer..(review.level and (' (level '..review.level..(review.elite and ', elite' or '')..')') or (review.elite and ' (elite)' or ''))
-    local line=who..' did '..review.share..'% of the damage'..(review.others>0 and (', with '..review.others..' other'..(review.others==1 and '' or 's')) or '')..'.'
-    if type(BackstageForeverToast)=='function' then pcall(BackstageForeverToast,'What happened',line..' '..review.tip,nil,'review') else say(line..' '..review.tip) end
+    -- Preserve the desktop death marker without attributing losses to a target.
+    if type(BackstageForeverMomentsDeath)=='function' then pcall(BackstageForeverMomentsDeath,nil) end
 end
 function BackstageForeverStatsCommand()
     if #fights==0 then return say('No fights yet this session.') end
@@ -121,15 +90,14 @@ end
 if type(CreateFrame)=='function' then
     local events=CreateFrame('Frame')
     if events then
-        for _,e in ipairs({'UNIT_HEALTH','PLAYER_DEAD','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_TARGET_CHANGED','UPDATE_MOUSEOVER_UNIT'}) do pcall(events.RegisterEvent,events,e) end
+        for _,e in ipairs({'UNIT_HEALTH','PLAYER_DEAD','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','PLAYER_TARGET_CHANGED'}) do pcall(events.RegisterEvent,events,e) end
         if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'Combat',events) end
         pcall(events.SetScript,events,'OnEvent',function(_,event,unit)
             if event=='UNIT_HEALTH' then pcall(onHealth,plain(unit))
             elseif event=='PLAYER_DEAD' then endFight();pcall(onDeath)
             elseif event=='PLAYER_REGEN_DISABLED' then startFight()
             elseif event=='PLAYER_REGEN_ENABLED' then endFight()
-            elseif event=='PLAYER_TARGET_CHANGED' then remember('target') health.target=nil pcall(onHealth,'target')
-            elseif event=='UPDATE_MOUSEOVER_UNIT' then remember('mouseover') end
+            elseif event=='PLAYER_TARGET_CHANGED' then target=nil pcall(onHealth,'target') end
         end)
     end
 end

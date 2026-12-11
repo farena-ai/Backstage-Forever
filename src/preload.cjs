@@ -271,6 +271,7 @@ contextBridge.exposeInMainWorld(
     gameTalents: (className) => invoke("gameTalents", className),
     copyWaypoint: (input) => invoke("copyWaypoint", input),
     liveLinkStatus: () => invoke("liveLinkStatus"),
+    diagnoseLiveLink: () => invoke("diagnoseLiveLink"),
     setLiveLink: (enabled) => invoke("setLiveLink", enabled),
     localAiStatus: () => invoke("localAiStatus"),
     localAiInstall: (tier) => invoke("localAiInstall", tier),
@@ -291,6 +292,13 @@ contextBridge.exposeInMainWorld(
     cancelAsk: () => invoke("cancelAsk"),
     askInGameSettings: () => invoke("askInGameSettings"),
     setAskInGameSettings: (input) => invoke("setAskInGameSettings", input),
+    initializeInGameShare: (legacy) => invoke("initializeInGameShare", legacy),
+    onInGameShare: (listener) => {
+      if (typeof listener !== "function") throw new Error("Invalid sharing listener.");
+      const handler = (_event, enabled) => listener(enabled === true);
+      ipcRenderer.on("backstage:inGameShare", handler);
+      return () => ipcRenderer.removeListener("backstage:inGameShare", handler);
+    },
     setInGameShare: (share) => invoke("setInGameShare", share),
     onInGameExchange: (listener) => {
       if (typeof listener !== "function") throw new Error("Invalid exchange listener.");

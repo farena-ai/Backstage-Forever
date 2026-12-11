@@ -27,14 +27,14 @@ end
 
 local TILES={
     {id='ask',label='Ask AI Companion',fn=function() if type(BackstageForeverAskOpen)=='function' then BackstageForeverAskOpen() end end},
-    {id='next',label='Next Step Arrow',fn=function() if type(BackstageForeverNextCommand)=='function' then BackstageForeverNextCommand('next') end end},
+    {id='next',label='Next Step Arrow',fn=function() if type(BackstageForeverNext)=='function' then BackstageForeverNext() end end},
     {id='route',label='Guided Route',fn=function() if type(BackstageForeverRouteCommand)=='function' then BackstageForeverRouteCommand('route guide') end end},
     {id='atlas',label='Instance Atlas',fn=function() if type(BackstageForeverAtlasCommand)=='function' then BackstageForeverAtlasCommand('atlas') end end},
     {id='talents',label='Talent Guide',fn=function() if type(BackstageForeverTalentsCommand)=='function' then BackstageForeverTalentsCommand('talents') end end},
     {id='bag',label='Unified Bags',fn=function() if type(BackstageForeverBagCommand)=='function' then BackstageForeverBagCommand('bag') end end},
-    {id='train',label='Nearest Trainer',fn=function() if type(BackstageForeverTrainCommand)=='function' then BackstageForeverTrainCommand('train') end end},
+    {id='train',label='Nearest Trainer',fn=function() if type(BackstageForeverAssistCommand)=='function' then BackstageForeverAssistCommand('train') end end},
     {id='lockouts',label='Alts & Lockouts',fn=function() if type(BackstageForeverLockoutsCommand)=='function' then BackstageForeverLockoutsCommand('lockouts') end end},
-    {id='recap',label='Death Recap',fn=function() if type(BackstageForeverRecapToggle)=='function' then BackstageForeverRecapToggle() end end},
+    {id='recap',label='Health Loss Timeline',fn=function() if type(BackstageForeverRecapToggle)=='function' then BackstageForeverRecapToggle() end end},
     {id='mode',label='Mode: Explorer',dynamic=true,fn=function() if type(BackstageForeverModeCommand)=='function' then BackstageForeverModeCommand('mode toggle') end end},
     {id='options',label='All Settings',fn=function() if type(BackstageForeverOptionsToggle)=='function' then BackstageForeverOptionsToggle() end end},
     {id='close',label='Close Dock',fn=function() end},

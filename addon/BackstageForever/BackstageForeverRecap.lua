@@ -1,7 +1,6 @@
--- Backstage Forever 2.0: Post-mortem Death Recap card & Zone Entry Briefing toast.
+-- Backstage Forever 2.0: Health Loss Timeline & Zone Entry Briefing toast.
 -- Strictly read-only, passive display out of combat. No combat decisions or automation.
 local function plain(v)
-    if v==nil then return nil end
     local check=issecretvalue
     if type(check)=='function' then local ok,secret=pcall(check,v) if not ok or secret then return nil end end
     return v
@@ -20,29 +19,45 @@ end
 local function method(o,k,...) return call(field(o,k),o,...) end
 local function combat() return call(InCombatLockdown)==true end
 
--- Pure bounded ring buffer for last 6 incoming lethal hits (post-mortem recap only).
-local MAX_HITS=6
-local hits={}
-function BackstageForeverRecapRecord(source,spell,amount,overkill,ts)
-    if type(amount)~='number' or amount<=0 or amount~=amount then return false end
-    source=type(source)=='string' and source~='' and source:sub(1,48) or 'Unknown'
-    spell=type(spell)=='string' and spell~='' and spell:sub(1,48) or 'Melee'
-    overkill=type(overkill)=='number' and overkill>0 and math.floor(overkill) or 0
-    hits[#hits+1]={source=source,spell=spell,amount=math.floor(amount),overkill=overkill,at=tonumber(ts) or 0}
-    while #hits>MAX_HITS do table.remove(hits,1) end
+-- UNIT_HEALTH reports net changes between observations, not individual hits.
+local MAX_LOSSES,WINDOW=6,8
+local losses,lastHealth,deathAt,pending={},nil,nil,false
+local function clock()
+    local t=call(GetTime) or call(time)
+    if type(t)=='number' and t>=0 and t<math.huge then return t end
+end
+local function prune(now)
+    if not now then return end
+    while losses[1] and (now-losses[1].at>WINDOW or now<losses[1].at) do table.remove(losses,1) end
+end
+local function valid(value)
+    return type(value)=='number' and value>=0 and value<math.huge
+end
+function BackstageForeverRecapRecord(amount,remaining,ts)
+    amount,remaining,ts=plain(amount),plain(remaining),plain(ts)
+    if deathAt or not valid(amount) or amount<1 or not valid(remaining) or not valid(ts) then return false end
+    prune(ts)
+    losses[#losses+1]={amount=math.floor(amount),remaining=math.floor(remaining),at=ts}
+    if #losses>MAX_LOSSES then table.remove(losses,1) end
     return true
 end
-function BackstageForeverRecapHits() return hits end
-function BackstageForeverRecapClear() hits={} end
+function BackstageForeverRecapHits()
+    prune(deathAt or clock())
+    return losses
+end
+function BackstageForeverRecapClear()
+    losses,lastHealth,deathAt,pending={},nil,nil,false
+end
 
 function BackstageForeverRecapSummary(list)
-    list=type(list)=='table' and list or hits
-    if #list==0 then return {'No recent incoming damage recorded yet.'} end
+    list=type(list)=='table' and list or BackstageForeverRecapHits()
+    if #list==0 then return {'No health loss observed in the last 8 seconds.'} end
     local lines={}
+    local now=deathAt or clock() or list[#list].at
     for i=#list,1,-1 do
         local h=list[i]
-        local ok=h.overkill>0 and (' (overkill '..h.overkill..')') or ''
-        lines[#lines+1]=('%s · %s — %d dmg%s'):format(h.source,h.spell,h.amount,ok)
+        local when=deathAt and 'before death' or 'ago'
+        lines[#lines+1]=('%.1fs %s � -%d HP � %d left'):format(now-h.at,when,h.amount,h.remaining)
     end
     return lines
 end
@@ -82,14 +97,16 @@ local function buildRecap()
 end
 
 function BackstageForeverRecapShow()
+    if combat() then return false end
     local f=buildRecap()
     if not f then return false end
-    if recapBody then method(recapBody,'SetText',table.concat(BackstageForeverRecapSummary(hits),'\n')) end
+    if recapBody then method(recapBody,'SetText',table.concat(BackstageForeverRecapSummary(),'\n')) end
     method(f,'Show')
     return true
 end
 
 function BackstageForeverRecapToggle()
+    if combat() then return false end
     local f=buildRecap()
     if not f then return false end
     if method(f,'IsShown') then method(f,'Hide') return false end
@@ -156,35 +173,41 @@ function BackstageForeverBriefCommand(message)
     return BackstageForeverZoneBriefShow(call(GetZoneText) or 'Current Zone',call(GetSubZoneText),call(UnitLevel,'player'))
 end
 
-local lastTargetName,lastTargetLevel,lastHealth=nil,nil,nil
+local function observe(now)
+    if deathAt then return end
+    local hp=call(UnitHealth,'player')
+    if not now or not valid(hp) then lastHealth=nil return end
+    if lastHealth and hp<lastHealth then BackstageForeverRecapRecord(lastHealth-hp,hp,now) end
+    lastHealth=hp
+end
+
 if type(CreateFrame)=='function' then
     local ev=CreateFrame('Frame')
     if ev then
-        for _,e in ipairs({'PLAYER_DEAD','PLAYER_ALIVE','ZONE_CHANGED_NEW_AREA','PLAYER_TARGET_CHANGED','UNIT_HEALTH'}) do pcall(ev.RegisterEvent,ev,e) end
+        for _,e in ipairs({'PLAYER_DEAD','PLAYER_ALIVE','PLAYER_UNGHOST','PLAYER_ENTERING_WORLD','ZONE_CHANGED_NEW_AREA','UNIT_HEALTH','PLAYER_REGEN_ENABLED'}) do pcall(ev.RegisterEvent,ev,e) end
         if type(BackstageForeverPerfFrame)=='function' then pcall(BackstageForeverPerfFrame,'Recap',ev) end
         pcall(ev.SetScript,ev,'OnEvent',function(_,event,unit)
-            if event=='PLAYER_TARGET_CHANGED' then
-                local n=call(UnitName,'target')
-                if type(n)=='string' and n~='' then
-                    lastTargetName=n
-                    lastTargetLevel=call(UnitLevel,'target')
-                end
-            elseif event=='UNIT_HEALTH' and unit=='player' then
-                local hp=call(UnitHealth,'player')
-                if type(hp)=='number' and hp>=0 then
-                    if type(lastHealth)=='number' and hp<lastHealth then
-                        local drop=lastHealth-hp
-                        local src=lastTargetName or (call(GetSubZoneText) or call(GetZoneText) or 'World')
-                        local lbl=type(lastTargetLevel)=='number' and lastTargetLevel>0 and ('Lv '..lastTargetLevel..' encounter') or 'Incoming hit'
-                        BackstageForeverRecapRecord(src,lbl,drop,hp==0 and drop or 0,call(time) or 0)
-                    end
-                    lastHealth=hp
-                end
-            elseif event=='PLAYER_DEAD' then
+            if event=='UNIT_HEALTH' and plain(unit)=='player' then
+                observe(clock())
+            elseif event=='PLAYER_DEAD' and not deathAt then
+                -- PLAYER_DEAD can precede the final UNIT_HEALTH notification.
+                local now=clock()
+                observe(now)
+                deathAt=now or 0
+                prune(deathAt)
+                pending=combat()
+                if not pending then pcall(BackstageForeverRecapShow) end
+            elseif event=='PLAYER_REGEN_ENABLED' and pending then
+                pending=false
                 pcall(BackstageForeverRecapShow)
-            elseif event=='PLAYER_ALIVE' then
-                lastHealth=call(UnitHealth,'player')
+            elseif event=='PLAYER_ALIVE' or event=='PLAYER_UNGHOST' then
+                BackstageForeverRecapClear()
+                observe(clock())
                 if recapFrame then method(recapFrame,'Hide') end
+            elseif event=='PLAYER_ENTERING_WORLD' then
+                -- A loading screen can interrupt sampling without starting a new life.
+                lastHealth=nil
+                observe(clock())
             elseif event=='ZONE_CHANGED_NEW_AREA' then
                 if not briefEnabled() or combat() then return end
                 local z=call(GetZoneText)

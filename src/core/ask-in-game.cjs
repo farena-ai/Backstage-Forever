@@ -26,7 +26,8 @@ const DESKTOP_PREP = "Workshop and dungeon preparation are available in the desk
  */
 function sharing({ share, expected, characterHash }) {
   if (!share) return { shareProfile: false, note: null };
-  if (expected !== null && expected !== undefined && characterHash && expected !== characterHash) return { shareProfile: false, note: "Answered without character details: another character is active in the app." };
+  if (!validHash(expected) || !validHash(characterHash)) return { shareProfile: false, note: "Answered without character details: character identity is unconfirmed." };
+  if (expected !== characterHash) return { shareProfile: false, note: "Answered without character details: another character is active in the app." };
   return { shareProfile: true, note: null };
 }
 function playerMessage(error) {
@@ -36,8 +37,8 @@ function playerMessage(error) {
 }
 
 class InGameAsk {
-  constructor({ companion, getState, liveKeyFor = () => null, panel, notify = () => {}, getShare = () => false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, answers = null }) {
-    Object.assign(this, { companion, getState, liveKeyFor, panel, notify, getShare, wait, now, answers });
+  constructor({ companion, getState, liveKeyFor = () => null, panel, notify = () => {}, getShare = () => false, matchesOrigin = () => true, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, answers = null }) {
+    Object.assign(this, { companion, getState, liveKeyFor, panel, notify, getShare, matchesOrigin, wait, now, answers });
     this.queue = Promise.resolve();
     this.handled = 0;
     this.seq = 0;
@@ -96,7 +97,11 @@ class InGameAsk {
     return this.enqueue(question.text, question.characterHash);
   }
   enqueue(text, characterHash) {
-    const run = this.queue.then(() => this.answer(text.trim(), characterHash)).catch(() => null);
+    const prompt = text.trim();
+    const desktopOnly = workshopQuestion(prompt) || dungeonQuestion(prompt);
+    const allowed = !desktopOnly && this.getShare() === true && this.matchesOrigin(characterHash);
+    const activeId = desktopOnly ? null : this.getState().activeProfileId;
+    const run = this.queue.then(() => this.answer(prompt, characterHash, allowed, activeId, desktopOnly)).catch(() => null);
     this.queue = run;
     return run;
   }
@@ -105,36 +110,46 @@ class InGameAsk {
     if (typeof text !== "string" || !text.trim() || text.length > 1000) return Promise.resolve(null);
     return this.enqueue(text, this.lastHash);
   }
-  async answer(prompt, characterHash) {
+  async answer(prompt, characterHash, allowed, activeId, desktopOnly) {
     const id = ++this.seq;
     // Use the same intent matchers as desktop Companion, but never enter its request path.
-    if (workshopQuestion(prompt) || dungeonQuestion(prompt)) {
+    if (desktopOnly) {
       this.panel.show({ id, status: "answer", question: prompt, answer: { text: DESKTOP_PREP, kind: "scope" }, at: this.now() });
       return null;
     }
     const state = this.getState();
     const source = state.profiles?.find(p => p.id === state.activeProfileId)?.source;
     const expected = source?.kind === "wow-addon" ? this.liveKeyFor(source.id) : null;
-    const { shareProfile, note } = sharing({ share: this.getShare() === true, expected, characterHash });
+    const decision = sharing({ share: this.getShare() === true, expected, characterHash });
+    let note = decision.note;
     this.panel.show({ id, status: "thinking", question: prompt, at: this.now() });
-    const request = { provider: state.provider.id, prompt, shareProfile, memoryIds: [] };
+    const request = { provider: state.provider.id, prompt, shareProfile: decision.shareProfile, memoryIds: [] };
     if (state.activeProfileId) request.profileId = state.activeProfileId;
     const started = this.now();
     for (;;) {
+      if (request.shareProfile && (!allowed || !this.getShare() || this.getState().activeProfileId !== activeId || !this.matchesOrigin(characterHash))) {
+        request.shareProfile = false;
+        note = "Answered without character details: sharing is off or the live character could not be confirmed.";
+      }
       try {
-        let lastPush = 0;
+        let lastPush = -Infinity, active = true;
         const onDelta = (partial) => {
           const t = this.now();
-          if (t - lastPush < 60) return;
+          if (!active || id !== this.seq || t - lastPush < 60) return;
           lastPush = t;
           this.panel.show({ id, status: "streaming", question: prompt, answer: { text: partial, kind: "ai" }, note, at: t });
         };
-        const result = typeof this.companion.askStream === "function"
-          ? await this.companion.askStream(request, onDelta)
-          : await this.companion.ask(request);
+        let result;
+        try {
+          result = typeof this.companion.askStream === "function"
+            ? await this.companion.askStream(request, onDelta)
+            : await this.companion.ask(request);
+        } finally {
+          active = false;
+        }
         this.handled++;
         // Kept for /bf answers only when the question came from the app's active character.
-        if (!(expected && characterHash && expected !== characterHash)) this.remember(state.activeProfileId, prompt, result.text);
+        if (this.matchesOrigin(characterHash) && this.getState().activeProfileId === activeId && !(expected && characterHash && expected !== characterHash)) this.remember(activeId, prompt, result.text);
         this.panel.show({ id, status: "answer", question: prompt, answer: { text: result.text, kind: result.kind, characterContext: result.characterContext }, note, at: this.now() });
         // The exchange also joins the Companion page's conversation.
         this.notify({ question: prompt, shareProfile: request.shareProfile, result: { text: result.text, kind: result.kind, npc: result.npc, travel: result.travel, lookups: result.lookups, characterContext: result.characterContext, conversation: result.conversation } });

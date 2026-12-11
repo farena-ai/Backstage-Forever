@@ -284,7 +284,21 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     // NPC hover card from the search results (0.30).
     const npcName = page.locator("[data-wm-results] [data-card-npc]").first();
     await npcName.waitFor();
-    await page.mouse.move(5, 5); await npcName.hover({ position: { x: 6, y: 4 } });
+    // Let the renderer process the move away from the clicked result before
+    // entering the name. HoverCards ignores mouseover until a real move arrives.
+    await npcName.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.evaluate(() => {
+      window.mapPointerAway = false;
+      function moved(event) {
+        if (event.clientX !== 5 || event.clientY !== 5) return;
+        window.mapPointerAway = true;
+        document.removeEventListener("mousemove", moved);
+      }
+      document.addEventListener("mousemove", moved);
+    });
+    await page.mouse.move(5, 5);
+    await page.waitForFunction(() => window.mapPointerAway && !document.querySelector("[data-card-npc]:hover"));
+    await npcName.hover();
     await page.locator(".hover-card.hc-kind-npc").waitFor({ timeout: 6000 });
     assert.match(await page.locator(".hover-card.hc-kind-npc").innerText(), /Trainer|skill/i);
     await page.screenshot({ path: path.join(capture, "world-map-npc-hover.png") });
