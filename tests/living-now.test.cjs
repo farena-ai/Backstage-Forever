@@ -87,3 +87,35 @@ test("without a fresh matching log the activity is never labeled as live progres
   assert.equal(read(2,{mounted:true}).mode,"Traveling");
   assert.equal(read(3,{level:16}).mode,"Level up");
 });
+
+test("profession milestones interrupt the current quest once, then offer the same route",()=>{
+  const {engine,read}=fixture();read(100);
+  engine.profession("A",{skill:"Herbalism",rank:50,at:500},600);
+  const gathering=read(650);
+  assert.equal(gathering.mode,"Gathering");
+  assert.match(gathering.note,/Herbalism.*50/);
+  assert.equal(gathering.resource,"herb");
+  assert.equal(read(61000).resume.questId,1);
+  engine.profession("A",{skill:"Mining",rank:50,at:11000},80000);
+  assert.ok(!read(80000).resource);
+  engine.profession("A",{skill:"Mining",rank:50,at:82000},82000);
+  assert.ok(!read(83000,{},"B").resource);
+});
+test("city context recognizes capital maps without inventing a nearby trainer",()=>{
+ const {read}=fixture();
+ assert.equal(read(100,{position:{mapId:1454,x:.35,y:.35}}).mode,"In town");
+});
+
+test("a short rest cannot make the same departure reminder nag again",()=>{
+  const {read}=fixture();const moving=x=>({position:{mapId:1,x,y:.5}});
+  read(1);read(2000,moving(.54));assert.ok(read(5000,moving(.58)).leaving);
+  read(6000,{resting:true});
+  read(8000);read(9000,moving(.54));assert.ok(!read(11000,moving(.58)).leaving);
+});
+test("a ready hand-in stays ahead of a profession cue without inventing skill progress",()=>{
+  const {engine,read,advice}=fixture();read(100);
+  engine.profession("A",{skill:"Mining",rank:75,at:500},600);
+  advice.nextAction=advice.recommendations[0];
+  assert.equal(read(700).mode,"Ready to turn in");
+  assert.ok(!read(800).resource);
+});

@@ -5,7 +5,7 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 ## 2.1 · The Living Companion
 
 1. Illustrated Now scene using zone artwork, class and faction identity and existing pinned priorities.
-2. Recognize questing, ready hand-ins, travel by mount, combat, death, rest, AFK, instance entry, level changes and full bags from available signals.
+2. Recognize questing, ready hand-ins, travel by mount, capital visits, reported profession milestones, combat, death, rest, AFK, instance entry, level changes and full bags from available signals.
 3. Prioritize immediate conditions, imminent commitments, departure, readiness and contextual tips while preserving the player's route.
 4. Before you leave requires a ready quest, recorded hand-in, same map and repeated movement away. Map fractions are proximity hints, not path distance.
 5. After an interruption, offer the same task if it is still active. The session cue expires after one minute. Existing route checkpoints cover restarts.

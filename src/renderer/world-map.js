@@ -166,7 +166,7 @@ window.WorldMapView = (() => {
     const extra = trip ? `<div class="wm-guide" data-wm-plan-trip><p><strong>Make this trip count twice</strong> ${esc(trip.title)}.</p><button type="button" data-wm-plan-preview>Preview extra stop</button></div>`
       : prep ? `<div class="wm-guide" data-wm-plan-prepare><p><strong>${esc(prep.title)}</strong> · ${esc(prep.name)}. ${esc(prep.detail)}</p><button type="button" data-nav="${esc(prep.page)}">Review preparation</button></div>` : "";
     const scene = livingFocus();
-    const guidance = scene && (scene.leaving || scene.stuck || scene.resume)
+    const guidance = scene && (scene.leaving || scene.stuck || scene.resume || scene.resource)
       ? `<div class="wm-guide" data-living-map><strong>${esc(scene.mode)}</strong> ${esc(scene.note)}</div>` : "";
     const markup = guidance + nextActionMarkup(shownNextAction(), hidden, expedition) + (loop && !hidden ? questLoopMarkup(loop) : "") +
       help + (onlyPlan ? expeditionPreviewMarkup(expedition, hidden) + extra : "");
@@ -1182,7 +1182,10 @@ window.WorldMapView = (() => {
     const me = model?.player?.live || model?.player?.saved;
     if (!me) { box.hidden = true; return; }
     const candidates = visiblePins().filter((p) => !p.outsideGatheringSkill && (NEAR_KINDS.has(p.kind) || p.gatheringProfession));
-    const distanceRank = ({ p, d }) => d - (p.kind === "quest-turnin" ? 0.05 : p.gatheringProfession ? 0.02 : 0);
+    const scene = livingFocus();
+    const distanceRank = ({ p, d }) => d - (scene?.resource && p.kind === scene.resource ? 0.07 : 0)
+      - (scene?.focus?.mapId === model.mapId && Math.hypot(p.x-scene.focus.x,p.y-scene.focus.y)<.004 ? .1 : 0)
+      - (p.kind === "quest-turnin" ? 0.05 : p.gatheringProfession ? 0.02 : 0);
     const near = candidates.map((p) => ({ p, d: Math.hypot(p.x - me.x, p.y - me.y) })).sort((a, b) => distanceRank(a) - distanceRank(b))
       .filter((n, i, all) => !all.slice(0, i).some((m) => m.p.label === n.p.label && Math.hypot(m.p.x - n.p.x, m.p.y - n.p.y) < 0.03)).slice(0, 5);
     box.hidden = !near.length;
@@ -1264,7 +1267,7 @@ window.WorldMapView = (() => {
       questLoop = usable ? receipt : null;
       const oldLiving = nextAdvice?.living;
       nextAdvice = receipt?.profileId === profileId ? receipt : null;
-      const focusChanged = oldLiving?.mode !== nextAdvice?.living?.mode ||
+      const focusChanged = oldLiving?.mode !== nextAdvice?.living?.mode || oldLiving?.resource !== nextAdvice?.living?.resource ||
         oldLiving?.focus?.x !== nextAdvice?.living?.focus?.x || oldLiving?.focus?.y !== nextAdvice?.living?.focus?.y;
       const opportunity = shownLiveOpportunity();
       const opportunityChanged = priorOpportunity?.id !== opportunity?.id ||
@@ -1293,6 +1296,7 @@ window.WorldMapView = (() => {
       if (priorStop && currentStop && focused?.automatic && actionSignature(priorStop) !== actionSignature(currentStop)) {
         showQuestStop(currentLoop.currentIndex, { automatic: true });
       }
+      if (focusChanged) nearList();
       if (pendingLoopFit && profileId === pendingLoopFit.profileId && shownQuestLoop()?.mapId === pendingLoopFit.mapId) {
         pendingLoopFit = null;
         fitQuestLoop();

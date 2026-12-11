@@ -1414,6 +1414,12 @@ app.whenReady().then(async () => {
   liveBridge.subscribeMoments((raw) => {
     try {
       const m = moments.observe(raw);
+      if (m?.kind === "profession" && moments.wanted("profession")) {
+        const profile = leveling.profile(activeOwner());
+        const frame = matchingLiveFrame(profile, liveBridge.status());
+        if (frame && raw.characterHash === frame.characterHash)
+          livingNow.profession(JSON.stringify([profile.id,expeditionOwner(profile)]), m);
+      }
       // The death review names the cause a moment after the death itself was noted (W8, A4).
       if (m?.kind === "death" && raw?.type === 1) journeyStore?.annotateDeath(worldMap.profile()?.id, m.at, { tip: (raw.c >> 1) & 7, killer: m.death?.killer || null });
     } catch {}

@@ -349,7 +349,7 @@ window.NowView = (() => {
     const art = zoneArt(c.position?.mapId || window.ZoneArt?.idFor?.(c.zone));
     const note = !hidden && scene?.note;
     const stop = !hidden && scene?.leaving;
-    const labels = scene?.mode === "Level up" || scene?.mode === "Resting"
+    const labels = ["Level up","Resting","In town"].includes(mode)
       ? ["train","log","zones"] : ["log","zones","train"];
     const jump = { log:["quest","Quest log", a.log.known === false ? "Unknown" : a.log.ready.length + " ready"],
       train:["train","Class training", a.training?.newNow?.length ? a.training.newNow.length + " to review" : c.className || "Skills"],
@@ -594,7 +594,7 @@ window.NowView = (() => {
       // Live quest pages: a hand-in or a newly finished objective refreshes too.
       Array.isArray(f.questLog) ? f.questLog.map((q) => q.id + (q.complete ? "c" : "")).join(",") : "unavailable", (f.turnedIn || []).join(",")].join("|") : "none";
     if (key === lastKey) return;
-    const urgent = Boolean(f?.combat || f?.dead || !f || status.signal !== "live" || f.characterHash !== setup?.live?.frame?.characterHash);
+    const urgent = Boolean(f?.combat || f?.dead || !f || status?.signal !== "live" || f.characterHash !== setup?.live?.frame?.characterHash);
     if (setup) setup.live = status;
     lastKey = key;
     paintFieldWatch(status);
@@ -808,6 +808,9 @@ window.NowView = (() => {
   }
   function invalidate() { advice = null; history = null; lastKey = ""; }
   if (api?.onLiveLink) api.onLiveLink(onLive);
+  api?.onMoment?.(moment => {
+    if (mountedFor && moment?.kind === "profession") void load();
+  });
   window.addEventListener?.("bf-planner-changed", event => {
     if (!event.detail?.added || event.detail.profileId !== activeId() || !mountedFor) return;
     request = null;

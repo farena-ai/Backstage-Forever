@@ -53,6 +53,7 @@
   topic("play", "living-now", "now", "Use the Living Companion", "before you leave return hand in quiet combat stuck hints resume shortcuts",
     ["Choose Now. Check the activity above your next step. Use Quest log, Where to level or Class training to jump to the relevant part of the page.",
      "Keep the live link on. After combat or rest, use Resume on map if the same quest is still active and has a location.",
+     "After a Herbalism or Mining milestone, check Nearby on World Map for relevant recorded spots. Visibility depends on your map layers and gathering skill. A spot may be empty.",
      "Before you leave appears when you move away from a nearby ready hand-in. The orange map accent marks a departure reminder. Teal marks the current stop when a corresponding pin is visible.",
      "After five minutes moving around the same area without a new tracked milestone, Review objective opens the quest. Partial item pickups may be invisible to BF.",
      "If you see Last saved, check Settings → Game connection → Live Link Doctor. Discovery mode hides the extra hints."],
