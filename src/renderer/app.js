@@ -23,10 +23,7 @@ let gameStatus = {},
 let questionRevision=0;
 let chatScrollTop=0, lastPaintedMessage=null;
 let currentQuestion = null, questionRecovery = null;
-let shareCharacter = true;
-try {
-  shareCharacter = localStorage.getItem("bf-share-character") !== "false";
-} catch {}
+let shareCharacter = window.AskInGame?.sharing?.() === true;
 let setupChoice = "";
 try {
   setupChoice = localStorage.getItem("bf-setup-v4") || "";
@@ -1669,6 +1666,13 @@ function clearMainConversation(preserveMemory = false, preserveRecovery = false)
   render();
   return companionReady;
 }
+window.AskInGame?.onShareChange?.((enabled) => {
+  if (shareCharacter === enabled) return;
+  shareCharacter = enabled;
+  if (!state) return;
+  rememberDrafts();
+  void clearMainConversation(true, true);
+});
 // Questions typed in game (0.38, A15) join this conversation as they are answered.
 api.onInGameExchange?.((x) => {
   if (!state || typeof x?.question !== "string" || typeof x?.result?.text !== "string") return;
@@ -2674,9 +2678,6 @@ root.addEventListener("change", (event) =>
       document
         .querySelector(".context-preview")
         ?.classList.toggle("context-disabled", !shareCharacter);
-      try {
-        localStorage.setItem("bf-share-character", String(shareCharacter));
-      } catch {}
     }
     if (event.target.id === "access-method") {
       authChoice = event.target.value;

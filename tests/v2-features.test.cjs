@@ -13,7 +13,7 @@ function lua(body) {
   return r.stdout.trim();
 }
 
-test("2.0.0 addon: Skin faction palettes, Explorer/Veteran mode, Command Dock tiles, and Death Recap ring", () => {
+test("2.0.0 addon: Skin faction palettes, Explorer/Veteran mode, Command Dock tiles, and Health Loss Timeline", () => {
   const out = lua(`
 dofile('addon/BackstageForever/BackstageForeverSkin.lua')
 dofile('addon/BackstageForever/BackstageForeverDock.lua')
@@ -27,11 +27,11 @@ assert(BackstageForeverPlayMode() == 'veteran')
 local tiles = BackstageForeverDockTiles()
 assert(#tiles >= 10)
 BackstageForeverRecapClear()
-for i = 1, 8 do BackstageForeverRecapRecord('Defias Pillager', 'Fireball', 80 + i, i == 8 and 14 or 0, i) end
+for i = 1, 8 do BackstageForeverRecapRecord(80 + i, 8 - i, i) end
 local hits = BackstageForeverRecapHits()
 assert(#hits == 6, 'bounded to 6 hits')
 local lines = BackstageForeverRecapSummary(hits)
-assert(#lines == 6 and lines[1]:find('overkill 14', 1, true))
+assert(#lines == 6 and lines[1]:find('88 HP', 1, true))
 print('OK')
 `);
   assert.equal(out, "OK");

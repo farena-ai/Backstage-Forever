@@ -26,8 +26,12 @@
     ["Leave Follow WoW on to let BF switch to a known character as you play.",
      "Choose a different character in the top picker to pin that view while you play another.",
      "Choose Resume Follow WoW when you want Now, World Map, and Companion to follow your game again."]);
+  topic("setup", "command-dock", "game", "Open the Command Dock and review health loss", "dock /bf dock recap death health timeline trainer arrow",
+    ["Outside combat, type /bf dock in WoW. Choose Next Step Arrow or Nearest Trainer for directions.",
+     "After a death, type /bf recap to review recent drops in health. Each change can include several hits or healing. The timeline resets when you return to life."]);
   topic("setup", "repair-game", "game", "Fix a connection that is stuck waiting", "stuck waiting not working addon disabled addon missing no data fix connection refresh repair can't read",
-    ["Choose Fix connection in the header, or open Settings → Game connection and review the current status.",
+    ["Open Settings → Game connection → Live Link Doctor and choose Check my setup. Review the folder, character, live link and AI checks. Choose Check again after making changes.",
+     "Choose Fix connection in the header for a stale character, or Review setup in the Doctor to check the game folder.",
      "If BF prepared the addon while WoW was open, restart the game so it can find the new files. Check AddOns at the character screen.",
      "Enter the world, then log out or voluntarily reload to give BF the first save. Use the repair action if BF reports missing files."],
     "Files prepared means BF placed the addon files. A character snapshot confirms that the game saved them running.");
@@ -133,7 +137,7 @@
   topic("ai", "in-game-ask", "game", "Set up the in-game Companion handoff", "ask in game companion bridge windows game questions",
     ["Open Settings → Game connection and review the Ask in game controls.",
      "Connect the live link, review whether the active character can accompany questions, and turn on the feature if you want it.",
-     "Use the in-game instructions shown in that panel. Review the question and answer in the desktop Companion if needed."]);
+     "Press Alt+Shift+A on Windows or use /bf ask. Context and Use my active character share one preference. BF withholds character details when it cannot confirm a match."]);
   topic("ai", "voice", "assistant", "Dictate a question or hear directions", "voice speech read aloud hands free field guide microphone windows",
     ["Open Companion and expand Voice. Select an available local voice or recognizer if the app offers one.",
      "Hold the field-guide control while speaking a supported question, then release it.",

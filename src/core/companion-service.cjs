@@ -47,13 +47,14 @@ class CompanionService {
     return this.playMode;
   }
   async askStream(input, onDelta) {
-    this._onDelta = typeof onDelta === "function" ? onDelta : null;
-    try { return await this.ask(input); }
-    finally { this._onDelta = null; }
+    return this.#respond(input, typeof onDelta === "function" ? onDelta : null);
   }
   async ask(...args){
     if(args.length!==1)throw Error('Invalid provider request.');
-    const input=args[0];v.object(input,['provider','prompt','profileId','shareProfile','memoryIds']);v.provider(input.provider);v.str(input.prompt,12000,false);
+    return this.#respond(args[0], null);
+  }
+  async #respond(input, onDelta) {
+    v.object(input,['provider','prompt','profileId','shareProfile','memoryIds']);v.provider(input.provider);v.str(input.prompt,12000,false);
     if(typeof input.shareProfile!=='boolean'||input.provider!==this.store.state.provider.id)throw Error('Invalid provider selection.');
     const selected={...this.store.state.provider};
     return this.requests.run(async signal=>{
@@ -227,8 +228,16 @@ class CompanionService {
       }else{
         // The built-in engine starts on first use (a few seconds) and stays up until the app closes.
         if(input.provider==='local'){if(!this.localAi)throw Error('The free AI is unavailable.');await this.localAi.start();}
-        const onDelta = this._onDelta;
-        reply=await this.ai.ask({provider:input.provider,...selected,apiKey:this.store.getKey(input.provider),...request,...(onDelta?{onDelta}:{})});
+        signal.throwIfAborted();
+        let streaming = Boolean(onDelta);
+        const forward = text => {
+          if (streaming && !signal.aborted && typeof text === 'string' && text.length <= 100000) onDelta(text);
+        };
+        try {
+          reply=await this.ai.ask({provider:input.provider,...selected,apiKey:this.store.getKey(input.provider),...request,...(onDelta?{onDelta:forward}:{})});
+        } finally {
+          streaming = false;
+        }
       }
       if(signal.aborted)throw signal.reason;
       if(typeof reply!=='string'||!reply.trim()||reply.length>100000)throw Error('Provider response is invalid.');

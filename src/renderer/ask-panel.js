@@ -57,7 +57,10 @@
       if (btn) {
         const on = v.liveSummary.shareProfile === true;
         btn.dataset.on = on ? "true" : "false";
-        btn.textContent = on ? "Context: On" : "Context: Off";
+        const paused = on && v.liveSummary.contextAvailable === false;
+        btn.textContent = paused ? "Context: Paused" : on ? "Context: On" : "Context: Off";
+        btn.setAttribute("aria-pressed", String(on));
+        btn.title = paused ? "Sharing is enabled, but the live character could not be matched to the active desktop character. Click to turn sharing off." : "Change character sharing in both Companion and the panel";
       }
       if (modeBtn) {
         const m = v.liveSummary.playMode === "veteran" ? "veteran" : "explorer";
@@ -105,7 +108,10 @@
     if (event.type === "pointerdown") { if (event.button !== 0) return; acted = Date.now(); event.preventDefault(); }
     if (b.dataset.ap === "close") api.close().catch(() => {});
     if (b.dataset.ap === "open") api.openApp().catch(() => {});
-    if (b.dataset.ap === "share") api.toggleShare?.().then(paint).catch(() => {});
+    if (b.dataset.ap === "share") api.toggleShare?.().then(paint).catch(() => {
+      b.textContent = "Save failed";
+      b.title = "Could not save character sharing. Check the setting after restarting.";
+    });
     if (b.dataset.ap === "mode") api.toggleMode?.().then(paint).catch(() => {});
     if (b.dataset.ap === "chip" && b.dataset.q && !sending) {
       sending = true;

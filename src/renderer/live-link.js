@@ -73,9 +73,27 @@
     for (const n of document.querySelectorAll("#live-link-toggle")) n.checked = status.enabled;
     window.dispatchEvent(new Event("bf-live-status"));
   }
+  let report = "";
+  let checking = false;
+  function doctorMarkup() {
+    return `<hr class="rule"><h3>Live Link Doctor</h3>
+      <button type="button" data-check-link ${checking ? "disabled" : ""}>${checking ? "Checking…" : report ? "Check again" : "Check my setup"}</button>
+      <div data-link-report role="status">${report}</div>`;
+  }
+  function doctorCheck(check) {
+    const actions = {
+      setup: '<button type="button" data-command="game-discover">Review setup</button>',
+      characters: '<button type="button" data-nav="characters">Review characters</button>',
+      assistant: '<button type="button" data-nav="connections">Open Connections</button>',
+      settings: '<button type="button" data-review-link>Review live link</button>',
+    };
+    const label = { ok: "Ready", warn: "Check", fix: "Action needed" }[check.status];
+    return `<section data-link-check="${esc(check.id)}"><p><span class="tag">${label}</span> <strong>${esc(check.title)}</strong></p>
+      <p>${esc(check.detail)}</p>${actions[check.action] || ""}</section>`;
+  }
   window.LiveLink = {
     markup() {
-      return `<hr class="rule"><h3>Live game link</h3><div data-live-link-controls${showControls() ? "" : " hidden"}><span class="tag">On by default</span><label class="check-label"><input type="checkbox" id="live-link-toggle" ${status.enabled ? "checked" : ""}>Read my live position from the game window</label><p>With this on, the addon draws a thin dark line, one pixel tall, along the top edge of the game. Backstage Forever reads only that line, twice a second, from the game window itself (so it keeps working when another window covers WoW), and the companion knows where you are right now without a reload. While WoW is minimized nothing can be read: live updates pause and resume when you bring it back. It sends no input, reads no game memory, stores no screenshots and pauses details during combat. Over remote desktop, <code>/bf live safe</code> draws a larger, sturdier strip in a corner (<code>/bf live pos</code> moves it); <code>/bf live compact</code> is the small 84×4 corner strip.</p><p class="live-link-tip">${esc(TIP)}</p></div><p class="live-link-line" data-live-link-line role="status">${esc(line())}</p><p class="live-link-strip" data-live-link-strip${stripLine() ? "" : " hidden"}>${esc(stripLine())}</p><p class="corner-note" data-live-link-recovery${recovery() ? "" : " hidden"}>${esc(recovery())}</p>`;
+      return `<hr class="rule"><h3>Live game link</h3><div data-live-link-controls${showControls() ? "" : " hidden"}><span class="tag">On by default</span><label class="check-label"><input type="checkbox" id="live-link-toggle" ${status.enabled ? "checked" : ""}>Read my live position from the game window</label><p>With this on, the addon draws a thin dark line, one pixel tall, along the top edge of the game. Backstage Forever reads only that line, twice a second, from the game window itself (so it keeps working when another window covers WoW), and the companion knows where you are right now without a reload. While WoW is minimized nothing can be read: live updates pause and resume when you bring it back. It sends no input, reads no game memory, stores no screenshots and pauses details during combat. Over remote desktop, <code>/bf live safe</code> draws a larger, sturdier strip in a corner (<code>/bf live pos</code> moves it); <code>/bf live compact</code> is the small 84×4 corner strip.</p><p class="live-link-tip">${esc(TIP)}</p></div><p class="live-link-line" data-live-link-line role="status">${esc(line())}</p><p class="live-link-strip" data-live-link-strip${stripLine() ? "" : " hidden"}>${esc(stripLine())}</p><p class="corner-note" data-live-link-recovery${recovery() ? "" : " hidden"}>${esc(recovery())}</p>${doctorMarkup()}`;
     },
     stripLine,
     lastLine,
@@ -86,6 +104,29 @@
   };
   const api = window.backstage;
   if (!api?.liveLinkStatus) return;
+  document.addEventListener("click", async (event) => {
+    if (event.target.closest?.("[data-review-link]")) document.querySelector("#live-link-toggle")?.focus();
+    if (!event.target.closest?.("[data-check-link]") || checking) return;
+    checking = true;
+    report = "";
+    const refresh = () => {
+      const button = document.querySelector("[data-check-link]");
+      if (!button) return;
+      button.disabled = checking;
+      button.textContent = checking ? "Checking…" : "Check again";
+      document.querySelector("[data-link-report]").innerHTML = report;
+    };
+    refresh();
+    try {
+      const result = await api.diagnoseLiveLink();
+      report = result.checks.map(doctorCheck).join("");
+    } catch {
+      report = "<p>Could not check your setup. Try again.</p>";
+    } finally {
+      checking = false;
+      refresh();
+    }
+  });
   api.liveLinkStatus().then((s) => { status = s; paint(); }).catch(() => {});
   api.onLiveLink((s) => { status = s; paint(); });
   setInterval(() => api.liveLinkStatus().then((s) => { status = s; paint(); }).catch(() => {}), 3000);

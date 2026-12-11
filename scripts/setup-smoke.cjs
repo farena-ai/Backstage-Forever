@@ -224,6 +224,9 @@ const baseline = liveBaseline && require("./live-baseline.cjs");
       true,
     );
     await navigate(page, "game");
+    await page.locator("[data-check-link]").click();
+    await page.locator('[data-link-check="game-folder"]').waitFor();
+    assert.equal(await page.locator("[data-link-check]").count(), 4);
     await page
       .getByRole("button", { name: "Set up my companion", exact: true })
       .click();

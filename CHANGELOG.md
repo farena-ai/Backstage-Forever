@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 - Companion reliability
+
+- Fixed roster export consistency, Command Dock actions, health loss reporting, streamed answers and sharing across the overlay and desktop. Added a usable Live Link Doctor. See [2.0.1](docs/releases/2.0.1.md).
+
 ## 2.0.0 - Visual Command Dock, Proactive AI Co-Pilot, Explorer/Veteran Modes, and Death Recap
 
 - **Faction-themed visual skin & Command Dock (`/bf dock`).** Replaces memorizing 35+ slash commands with a painted Alliance/Horde-accented visual launcher for Compass, Route, Atlas, Talents, Bags, Trainers, Lockouts, Death Recap, Mode, and Settings.
