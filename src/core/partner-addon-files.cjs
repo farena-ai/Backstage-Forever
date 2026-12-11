@@ -1,10 +1,12 @@
 "use strict";
 
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 
 const BUILD_LIMIT = 128 * 1024;
 const FILE_LIMIT = 5000;
+const TREE_BYTES = 280n * 1024n * 1024n;
 const DEPTH_LIMIT = 20;
 const BUILD = /^1\.(6\d)\.(\d{1,2})\.\d{4,9}$/;
 
@@ -62,10 +64,35 @@ function foreverBuild(root) {
   } catch { return null; }
 }
 
+// Same-size edits can share a timestamp on Windows. Compare the bytes too.
+function contentIdentity(file, stat, buffer) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const expected = timeIdentity(stat);
+    const verify = () => {
+      if (timeIdentity(fs.fstatSync(fd, {bigint: true})) !== expected)
+        throw Error("An addon file changed during verification.");
+    };
+    verify();
+    const hash = createHash("sha256");
+    let remaining = Number(stat.size);
+    while (remaining > 0) {
+      const count = fs.readSync(fd, buffer, 0, Math.min(buffer.length, remaining), null);
+      if (!count) throw Error("An addon file was truncated during verification.");
+      hash.update(buffer.subarray(0, count));
+      remaining -= count;
+    }
+    verify();
+    return hash.digest("hex");
+  } finally { fs.closeSync(fd); }
+}
+
 function installedIdentity(addons, folders) {
   const addonFolder = statIfPresent(addons);
   if (!directoryIdentity(addonFolder)) throw Error("The AddOns directory changed.");
   const files = [[".", timeIdentity(addonFolder)]];
+  const buffer = Buffer.allocUnsafe(128 * 1024);
+  let remaining = TREE_BYTES;
   function visit(relative, depth, canBeMissing = false) {
     if (depth > DEPTH_LIMIT || files.length > FILE_LIMIT)
       throw Error("An existing addon directory exceeds the verification limit.");
@@ -77,8 +104,14 @@ function installedIdentity(addons, folders) {
     }
     if (!stat || stat.isSymbolicLink() || (!stat.isDirectory() && (!stat.isFile() || canBeMissing)))
       throw Error("An installed addon contains an unsupported file.");
-    files.push([relative, timeIdentity(stat)]);
-    if (stat.isDirectory()) for (const name of fs.readdirSync(target).sort()) visit(path.join(relative, name), depth + 1);
+    if (stat.isFile()) {
+      remaining -= stat.size;
+      if (remaining < 0n) throw Error("An addon exceeds the verification limit.");
+      files.push([relative, timeIdentity(stat), contentIdentity(target, stat, buffer)]);
+    } else {
+      files.push([relative, timeIdentity(stat)]);
+      for (const name of fs.readdirSync(target).sort()) visit(path.join(relative, name), depth + 1);
+    }
   }
   for (const folder of folders) visit(folder, 0, true);
   return JSON.stringify(files);
