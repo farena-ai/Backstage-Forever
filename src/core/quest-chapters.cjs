@@ -28,7 +28,8 @@ function questChapters(profile, ref, now = Date.now()) {
           if (!edge.title || visited.has(edge.id) || links.length >= 6) continue;
           visited.add(edge.id);
           const status = active.has(edge.id) ? "In saved log" : done.has(edge.id) ? "Turned in" : "Progress unknown";
-          links.push({kind,status,title:active.get(edge.id) || edge.title});
+          const title = active.get(edge.id) || edge.title;
+          links.push({kind,status,title:title===d.record.title ? title+" (#"+edge.id+")" : title});
         }
       }
     }

@@ -105,3 +105,10 @@ test("bounty posting derives a band from this character and rejects extra or for
  assert.equal(sent[0].band,16);assert.equal(result.mine.activity,"gather");assert.equal(result.mine.minutes,10);
  assert.ok(!("level" in sent[0] || "installId" in result.mine));
 });
+
+test("the public privacy table describes every voluntary bounty field",()=>{
+  const {GUILD,FIELDS}=require("../src/renderer/privacy-wording.js");
+  for(const key of ["purpose","activity","band","minutes"])assert.ok(FIELDS.meetups.some(row=>row[0]===key));
+  assert.match(GUILD.meetups,/five-level range/);
+  assert.match(GUILD.meetups,/10, 15 or 20 minutes/);
+});

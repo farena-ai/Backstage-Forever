@@ -152,7 +152,7 @@
     never: "Even then, never sent: your account name, chat, mail, files, your position in the game, or anything about a character that did not join.",
     // Shown under "Never sent": the list above holds for everything else.
     exception: "One exception, and only if you choose it: guild and party features share the name and realm of a character you join with.",
-    meetups: "Browsing sends the selected zone, realm, faction and install number. Watching repeats this every minute for up to 20 minutes. If you publish a mentor offer or request, its type is public. Posting sends your character name and chosen quest too, after your confirmation. Other players in that realm, faction and zone can see a notice for 20 minutes or until you remove it. Copied messages, pasted replies and precise positions stay on this computer.",
+    meetups: "Browsing sends the selected zone, realm, faction and install number. Watching repeats this every minute for up to 20 minutes. Publishing also shares your character name, quest and chosen meetup type after confirmation. Volunteer bounties and offers include the activity, five-level range and duration. Players on that realm and faction browsing the zone see these details for 10, 15 or 20 minutes, or until you remove the notice. Copied messages, pasted replies and precise positions stay on this computer.",
     planner: "The group planner, your notes and “people you have run with” stay on this computer. A plan reaches your group only through the game, after your next /reload.",
   });
   // Field by field, as for the other categories. Keys are the fields as they are sent.
@@ -237,7 +237,10 @@
       ["faction", "Faction", "Which notices to show."],
       ["mapId", "Zone number", "The zone you selected. No coordinates are sent."],
       ["contact", "Character name", "Only when you publish a notice so other players can whisper you."],
-      ["purpose", "Mentor choice", "Only when you publish a mentor offer or request."],
+      ["purpose", "Meetup type", "Optional mentor, learner, bounty or volunteer choice."],
+      ["activity", "Activity", "Only for a bounty or volunteer offer."],
+      ["minutes", "Duration", "Only for a bounty or volunteer offer. Choose 10, 15 or 20 minutes."],
+      ["band", "Level range", "The bottom of a five-level range for a bounty or volunteer offer. Your exact level stays private."],
       ["questId", "Quest number", "The supported outdoor quest you chose."],
       ["consent", "Your agreement", "Sent only when you confirm publishing."],
       ["id", "Notice number", "When removing, blocking or reporting a notice."],
