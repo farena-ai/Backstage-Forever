@@ -534,7 +534,7 @@ window.QuestGuide = (() => {
     ]
       .filter(Boolean)
       .join(" · ");
-    return `<div class="context-preview"><strong>Public character context:</strong><p class="context-selection">Selected character: ${esc(selectedLabel || "No character")} · Last saved location: ${esc(profile?.location?.zone || "Not received")} · Selection stays visible locally when sharing is off.</p><div data-context-body>Opening the public context preview…</div><small>Private notes, goals, full completion history, account identifiers and local paths stay here. Saved exchanges are included only when you select them separately in Memory.</small></div>`;
+    return `<div class="context-preview"><strong>Public character context:</strong> <span class="context-selection">${esc(selectedLabel || "No character")} · Last saved location: ${esc(profile?.location?.zone || "Not received")}</span><div data-context-body>Opening the public context preview…</div><details><summary>What stays private?</summary><small>Private notes, goals, full completion history, account identifiers and local paths stay here. Saved exchanges are included only when you select them separately in Memory.</small></details></div>`;
   }
   function paintContext(value, message) {
     const host = root.querySelector("[data-context-body]");

@@ -9828,6 +9828,44 @@
           "text": "Bring your colors into the game. The Command Dock and recap frames use faction trim. After the addon updates, reload the WoW interface or log back in to see the changes."
         }
       ]
+    },
+    {
+      "version": "2.4.2",
+      "channel": "stable",
+      "source": "docs/releases/2.4.2.md",
+      "title": "Backstage Forever 2.4.2 — Every Minute Counts",
+      "changes": [
+        {
+          "id": "active-minutes",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Keep your progress between fights. Optional learning now adds short stretches of active play together. Suggested expedition lengths adapt until you choose your own time."
+        },
+        {
+          "id": "npc-history",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Know when a location is historical. NPC cards distinguish past sightings from current evidence. Find offline options and review character sharing before asking."
+        },
+        {
+          "id": "privacy-guide",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Review your choices. Privacy and recovery explain how character sharing and local learning are handled."
+        }
+      ]
     }
   ],
   "excluded": [

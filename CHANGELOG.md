@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.2 - Every Minute Counts
+
+- Fixed interrupted play learning and expedition defaults. Clarified NPC evidence, offline help and privacy. See [2.4.2](docs/releases/2.4.2.md).
+
 ## 2.4.1 - Faction Journals
 
 - Added faction scenery, illustrated navigation, live and saved zone labels, compact layout fixes and addon frame details. See [2.4.1](docs/releases/2.4.1.md).

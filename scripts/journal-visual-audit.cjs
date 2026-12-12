@@ -19,7 +19,7 @@ module.exports = function inspectJournal() {
   const issue=new Set(), review=new Set();
   const label=e=>e.localName+"."+e.className+" in "+e.parentElement?.className;
   for(const e of document.querySelectorAll(".shell *")) {
-    if(!e.getClientRects().length || !e.clientWidth || e.closest(".sr-only,svg")) continue;
+    if(!e.getClientRects().length || (!e.clientWidth && !e.getBoundingClientRect().width) || e.closest(".sr-only,svg")) continue;
     if(e.localName==="img" && e.complete && !e.naturalWidth) issue.add("broken "+e.getAttribute("src"));
     // Ornamental button endcaps extend five pixels past the box. The banner painting
     // deliberately bleeds past its frame, so check its text column instead.
@@ -30,7 +30,9 @@ module.exports = function inspectJournal() {
     const bg=background(e), fg=color(getComputedStyle(e).color);
     if(!bg || !fg)continue;
     const ratio=brightness(bg)/brightness(fg);
-    if(Math.max(ratio,1/ratio)<3.5) review.add(label(e)+" "+fg.slice(0,3)+" on "+bg.slice(0,3));
+    const style=getComputedStyle(e), size=parseFloat(style.fontSize);
+    const large=size>=24 || (size>=18.67 && Number(style.fontWeight)>=700);
+    if(Math.max(ratio,1/ratio)<(large?3:4.5)) review.add(label(e)+" "+fg.slice(0,3)+" on "+bg.slice(0,3));
   }
   const artwork=[...document.querySelectorAll(".rail nav .glyph")].map(node=>getComputedStyle(node));
   if(!matchMedia("(forced-colors:active)").matches &&

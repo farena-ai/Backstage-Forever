@@ -56,7 +56,7 @@ async function sourceFiles(folder, prefix = "src") {
   const data = path.join(runRoot, "profile");
   const env = { ...process.env };
   for (const key of Object.keys(env))
-    if (["BF_USER_DATA", "NODE_PATH", "NODE_OPTIONS"].includes(key.toUpperCase()))
+    if (["BF_USER_DATA", "BF_TEST_INACTIVE", "NODE_PATH", "NODE_OPTIONS"].includes(key.toUpperCase()))
       delete env[key];
   const launchOptions = {
     executablePath: path.join(appDir, "Backstage Forever.exe"),

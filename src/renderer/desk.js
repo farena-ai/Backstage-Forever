@@ -314,7 +314,7 @@ window.DeskView = (() => {
   }
   function privacyPage() {
     return `<section class="desk-page bf-parchment" data-desk="privacy">${PageHero.render({ art: "settings", compact: true, eyebrow: "Settings · Privacy & sharing", title: "What this app shares", subtitle: "Three switches. Each one works on its own." })}
-      <section class="panel desk-privacy"><p class="desk-lead">${esc(W.SUMMARY)}</p><div data-desk-privacy>${privacyInner()}</div></section></section>`;
+      <section class="panel desk-privacy"><p class="desk-lead">${esc(W.SUMMARY)}</p><div data-desk-privacy>${privacyInner()}</div><h3>Companion privacy</h3><p>Character details for AI · ${window.AskInGame?.sharing?.() ? "On" : "Off"}. Change “Use my active character” in Companion. This covers every character and in-game question. Switching it off stops future sharing and cannot recall earlier requests.</p><p>Play patterns stay on this device. Choose “Forget patterns and stop learning” in the character’s Companion controls to erase them.</p><button type="button" data-nav="assistant">Open Companion</button></section></section>`;
   }
   function paintPrivacy() {
     const el = document.querySelector("[data-desk-privacy]"); if (!el) return;
