@@ -19,7 +19,7 @@ module.exports = function inspectJournal() {
   const issue=new Set(), review=new Set();
   const label=e=>e.localName+"."+e.className+" in "+e.parentElement?.className;
   for(const e of document.querySelectorAll(".shell *")) {
-    if(!e.getClientRects().length || !e.clientWidth || e.closest(".sr-only,svg")) continue;
+    if(!e.getClientRects().length || (!e.clientWidth && !e.getBoundingClientRect().width) || e.closest(".sr-only,svg")) continue;
     if(e.localName==="img" && e.complete && !e.naturalWidth) issue.add("broken "+e.getAttribute("src"));
     // Ornamental button endcaps extend five pixels past the box. The banner painting
     // deliberately bleeds past its frame, so check its text column instead.

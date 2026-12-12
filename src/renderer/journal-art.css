@@ -128,6 +128,12 @@ body[data-faction="horde"] {
 .shell .panel input[type=checkbox] { accent-color:#735316; }
 .shell .panel [data-memory-selection-summary] { display:block; margin-top:6px; font-weight:600; }
 .shell .panel .context-selection { line-height:1.55; }
+.shell #chat-form .context-preview .context-selection,
+.shell .memory-heading .memory-count, .shell .memory-heading .eyebrow,
+.shell .now-xp-line .now-saved, .shell #chat-form .context-preview summary { color:#50391e; }
+.shell .lg-see h4, .shell .now-card .now-fresh { color:#603a11; }
+.shell .now-card .now-good, .shell .now-card .now-fresh.live { color:#204e19; }
+.shell .now-card .now-zc-head .now-fresh.live { color:#9ff0a5; }
 .shell .panel .context-selection small, .shell #chat-form > small { font-size:13px; }
 .shell .panel .pc-panel { background-color:var(--realm-night); }
 .shell .pc-panel .pc-controls { background:linear-gradient(145deg,var(--realm-night),#101b22); }
