@@ -10,7 +10,7 @@ function direction(from, to) {
   const i = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
   return { words: `${d < 0.06 ? "a short way " : ""}${DIRS[i]}`, near: false, distance: d };
 }
-function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
+function recommendSteps(advice, { hidden = [], pinnedQuest = null, reputationPreference = null } = {}) {
   if (!advice || (advice.status && advice.status !== "ok")) return [];
   const me = advice.character?.position || null, log = advice.log || {}, zone = advice.next || null;
   if (advice.character?.dead) return [{ key: "dead", kind: "dead", title: "Run back to your body", detail: "Release, then follow the arrow back to your corpse.", where: null, dir: null, source: "live", reason: "The live link reported that your character died.", spoken: "You died. Release and run back to your body." }];
@@ -26,7 +26,8 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null } = {}) {
     const relative = direction(me, step.where);
     const uncertainty = { "likely-quest-giver": 24, "missing-location": 22, reference: 8 }[step.evidence] || 0;
     const pinned = step.questId != null && step.questId === pinnedQuest;
-    const score = base + (relative ? Math.max(0, 35 - relative.distance * 80) : me && step.where ? -20 : 0) - uncertainty + (pinned ? 80 : 0);
+    const bonus = step.kind === "turnin" && (!me || relative) && reputationPreference?.(step) ? 4 : 0;
+    const score = base + bonus + (relative ? Math.max(0, 35 - relative.distance * 80) : me && step.where ? -20 : 0) - uncertainty + (pinned ? 80 : 0);
     const proximity = relative?.distance < .13 ? "Nearby. " : "";
     candidates.push({ score, step: { ...step, reason: `${pinned ? "Your pinned quest. " : proximity}${step.reason}` } });
   }

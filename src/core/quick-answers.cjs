@@ -176,7 +176,7 @@ function questAnswer(question, { tools, live }) {
 function nextAnswer(advice) {
   if (!advice || advice.status !== "ok") return null;
   const c = advice.character, log = advice.log || {}, out = [`**Next for ${c.name}** (level ${c.level}${c.className ? ` ${c.className}` : ""})`];
-  const freshness = `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
+  const freshness = advice.guidance?.evidence || `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
     const expedition = advice.expedition;
@@ -201,7 +201,9 @@ function nextAnswer(advice) {
     out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
       expedition?.status === "pinned" ? "Your pinned quest takes priority." : step.choiceReason,
       `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
-    return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+    const suggestion = advice.preparation?.[0];
+    if (suggestion) out.push("**Before you go · " + suggestion.title + "** " + suggestion.detail);
+        return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
   }
   const steps = recommendSteps(advice).filter(step => step.kind !== "zone").slice(0, 3).map(step => {
     const point = step.where && step.kind !== "turnin" ? ` · ${step.where.mapName || "Map " + step.where.mapId} ${pct(step.where.x)}, ${pct(step.where.y)}` : "";

@@ -2,6 +2,7 @@
 // Only bounded per-character display choices persist here; observations stay main-owned.
 window.Preparation = (() => {
   const prefix="bf-preparation-v1:";
+  let compareOwner=null;
   let host,guard,model=null,signature="",modelSignature="",sourceRevision=0,generation=0,read=0,loading=false,pending=false,choicePending=false,error="",errorKind="",painting=false,focus=null,requestedFocus=null,suspendedFocus=null,focusRevision=0,retryFocus=null;
   const disclosures=new Map();
   const active=()=>host?.active(),esc=v=>host.esc(v),date=v=>CommandCenter.savedTime(v);
@@ -24,7 +25,7 @@ window.Preparation = (() => {
   function beginRender(){remember();painting=true;}
   function endRender(){painting=false;}
   function paint(){if(!active()||guard.defer(paint))return;const node=host.root.querySelector("[data-preparation]");if(!node)return;beginRender();try{node.outerHTML=page();restore();}finally{endRender();}window.RecipeBookView?.mounted(host.profileId()??null);}
-  function invalidate(){generation++;read++;loading=false;pending=false;choicePending=false;model=null;signature="";modelSignature="";error="";errorKind="";focus=null;requestedFocus=null;suspendedFocus=null;retryFocus=null;disclosures.clear();guard?.invalidate();}
+  function invalidate(){compareOwner=null;generation++;read++;loading=false;pending=false;choicePending=false;model=null;signature="";modelSignature="";error="";errorKind="";focus=null;requestedFocus=null;suspendedFocus=null;retryFocus=null;disclosures.clear();guard?.invalidate();}
   const currentSignature=()=>JSON.stringify([host.profileId()??null,options(host.profileId()),host.sourceSignature?.()]);
   async function refresh(){
     if(!active())return;
@@ -32,7 +33,7 @@ window.Preparation = (() => {
     if(next===signature)return;
     signature=next;const request=++read,token=generation,epoch=host.epoch();loading=true;
     try{
-      const result=host.character && host.character()?.source?.kind!=="wow-addon" ? await host.api.preparationBrief(id,{...(selected.recipeId?{recipeId:selected.recipeId}:{}),crafts:selected.crafts}) : await host.api.professionCoach(id,selected);
+      const result=host.character && host.character()?.source?.kind!=="wow-addon" ? await host.api.preparationBrief(id,{...(selected.recipeId?{recipeId:selected.recipeId}:{}),crafts:selected.crafts}) : await host.api.professionCoach(id,selected,...(id&&compareOwner===id?[true]:[]));
       if(!active()||token!==generation||request!==read)return;
       if(epoch!==host.epoch()){signature="";return;}
       // The rendered source revision belongs to the accepted model.
@@ -159,6 +160,20 @@ window.Preparation = (() => {
     window.LedgerView.reviewSavings({profileId, copper, character:model.character.name, recipe:model.selectedRecipe.name, crafts:model.shoppingList.crafts});
     return true;
   }
+  function batchPath(m){
+    const list=m.shoppingList;
+    if(!list?.rows?.length || !m.selectedRecipe)return "";
+    const steps=list.rows.flatMap(row=>row.steps||[]);
+    const missing=list.rows.filter(row=>row.projectedPurchase>0&&!row.steps?.length);
+    const uncertain=!m.batchCurrent||list.rows.some(row=>row.projectedPurchase==null);
+    const path=steps.map(step=>`<li>Make ${esc(step.name)} × ${step.attempts}</li>`);
+    for(const row of missing)path.push(`<li>Find ${row.projectedPurchase} × ${esc(row.name)}
+      ${(row.crafters||[]).map(c=>`<small>Known by ${esc(c.name)} (${esc(c.realm)} · ${esc(c.faction)}) · ${esc(c.profession)} ${c.rank} · ${esc(c.recipe)} · ${esc(c.observedAt.slice(0,10))}</small>`).join("")}</li>`);
+    return `<section class="bf-path bf-batch"><div><h2>Crafting order</h2>
+      ${uncertain?"<p>Open your profession in WoW and use <code>/reload</code> for fresh recipes and bag counts.</p>":`<ol>${path.join("")}<li>${path.length?'Finish with':'Saved bags cover'} <b>${esc(m.selectedRecipe.name)} × ${list.crafts}</b>. Check cooldowns in game.</li></ol>`}
+      <p>${m.compareRoster?"Other characters are leads only. Check stock and trade rules in game.":"Using this character’s saved materials. Compare local bags and recipes for this visit."}</p></div>
+      <button type="button" data-compare-roster aria-pressed="${!!m.compareRoster}">${m.compareRoster?"Hide other characters":"Compare my characters"}</button></section>`;
+  }
   function workshopShopping(list){
     if(!list?.rows?.length)return "";
     const groups=[["covered","Covered by saved bags"],["missing","Missing from saved bags"],["unknown","Shortfall unknown"]];
@@ -193,7 +208,7 @@ window.Preparation = (() => {
       :`<article class="skill-next skill-unknown"><span class="skill-seal" aria-hidden="true">✧</span><div><span class="eyebrow">BEST NEXT RECIPE</span><h3>No skill-up recipe observed</h3><p>Open ${esc(m.profession.name)} in game once, or train new recipes. Grey recipes no longer give skill-ups.</p></div></article>`;
     const count=c?`<article class="skill-countdown skill-${esc(c.color)}"><span class="eyebrow">SKILL-UP COUNTDOWN · ESTIMATE</span><div class="skill-countdown-numbers"><span><b>${c.rank}</b><small>now</small></span><span class="skill-countdown-mid">${c.craftsToCap===null?"—":`≈${c.craftsToCap}`}<small>${c.status==="at-cap"?"at your cap":c.craftsToCap===null?"crafts unknown":`craft${c.craftsToCap===1?"":"s"} to ${c.maxRank}`}</small></span><span><b>${c.maxRank}</b><small>trainer cap</small></span></div><progress class="skill-countdown-track" aria-label="Skill toward your current cap" value="${c.rank}" max="${c.maxRank||1}">${c.rank} / ${c.maxRank}</progress><p>${c.craftsToNextPoint?`Next point in about ${c.craftsToNextPoint} craft${c.craftsToNextPoint===1?"":"s"} (≈${c.craftsPerPoint} per point). `:""}${esc(c.detail)}</p></article>`:"";
     const shop=workshopShopping(m.shoppingList);
-    return `<section class="skill-ledger" data-skill-ledger><div class="workshop-section-heading"><div><span class="eyebrow">SKILL-UP COLOURS · ${esc(m.profession.name.toUpperCase())}</span><h2>Read the colours before you craft.</h2></div><span class="skill-legend"><i class="skill-orange" aria-hidden="true"></i>Orange always <i class="skill-yellow" aria-hidden="true"></i>Yellow usually <i class="skill-green" aria-hidden="true"></i>Green rarely <i class="skill-grey" aria-hidden="true"></i>Grey never</span></div><div class="skill-chips">${shown.map(chip).join("")||'<p class="workshop-caveat">No learned recipes observed for this profession yet.</p>'}${chips.length>shown.length?`<small class="skill-more">${chips.length-shown.length} more in the recipe list above.</small>`:""}</div><div class="skill-cards">${rankCheckpoint(m)}${atCap?"":next}${count}</div>${shop}</section>`;
+    return `<section class="skill-ledger" data-skill-ledger><div class="workshop-section-heading"><div><span class="eyebrow">SKILL-UP COLOURS · ${esc(m.profession.name.toUpperCase())}</span><h2>Read the colours before you craft.</h2></div><span class="skill-legend"><i class="skill-orange" aria-hidden="true"></i>Orange always <i class="skill-yellow" aria-hidden="true"></i>Yellow usually <i class="skill-green" aria-hidden="true"></i>Green rarely <i class="skill-grey" aria-hidden="true"></i>Grey never</span></div><div class="skill-chips">${shown.map(chip).join("")||'<p class="workshop-caveat">No learned recipes observed for this profession yet.</p>'}${chips.length>shown.length?`<small class="skill-more">${chips.length-shown.length} more in the recipe list above.</small>`:""}</div><div class="skill-cards">${rankCheckpoint(m)}${atCap?"":next}${count}</div>${batchPath(m)}${shop}</section>`;
   }
   function packingEvidence(p, now = Date.now()) {
     const savedAt = p?.source?.kind === "wow-addon" ? Date.parse(p.source.updatedAt) : NaN;
@@ -266,6 +281,12 @@ window.Preparation = (() => {
     // Recipe book, skill path, who can craft it and cooking share this page (recipe-book.js).
     window.RecipeBookView?.init(host.root);
     host.root.addEventListener("click",e=>{
+      if(e.target.closest("[data-compare-roster]")){
+        if(!active()||loading||!model||modelSignature!==currentSignature())return;
+        compareOwner=model.compareRoster?null:host.profileId();
+        choose({});
+        return;
+      }
       const observation=e.target.closest("[data-preparation-source-map]");
       if(observation){mapObservation(observation);return;}
       const button=e.target.closest("[data-preparation-savings]");

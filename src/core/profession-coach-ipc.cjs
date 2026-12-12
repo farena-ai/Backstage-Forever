@@ -20,7 +20,7 @@ function registerProfessionCoachHandlers({ handle, getState }) {
     /* Optional reference; observed planning remains usable. */
   }
   handle("professionCoach", (...args) => {
-    if (args.length !== 2 || args[1] === undefined)
+    if ((args.length !== 2 && !(args.length === 3 && args[2] === true)) || args[1] === undefined)
       throw Error("Invalid profession coach request.");
     str(args[0], 100, false);
     const options = validateProfessionOptions(args[1]),
@@ -34,10 +34,11 @@ function registerProfessionCoachHandlers({ handle, getState }) {
       !profile.clientBuild
     )
       throw Error("Choose the current saved addon character for coaching.");
-    return buildProfessionCoach(state, args[0], options, {
+    const model = buildProfessionCoach(state, args[0], options, {
       acquisitionPack,
       vendorPack,
     });
+    return require('./campaign.cjs').workshopPlan(model, profile, state.profiles, args[2] === true);
   });
 }
 module.exports = { registerProfessionCoachHandlers };

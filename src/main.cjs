@@ -851,7 +851,8 @@ app.whenReady().then(async () => {
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
     advise: (profileId) => {
       const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
-      return adventureDecision(profileId, advice);
+      const decision = adventureDecision(profileId, advice);
+      return { ...decision, preparation: preparationFor(profileId, decision) };
     },
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: {
@@ -987,7 +988,12 @@ app.whenReady().then(async () => {
       hidden.push(...["hand-in", "quest", "pickup"].map((kind) => `${kind}:${pinned.questId}`));
       return { pinnedQuest: null, hidden };
     }
-    return { pinnedQuest: validPin ? pinned.questId : null, hidden };
+    const options = { pinnedQuest: validPin ? pinned.questId : null, hidden };
+    if (selected && store.state.objectives?.some(o => o.profileId === id && o.kind === "reputation" && !o.completion)) {
+      const pack = knowledge.index(selected)?.pack || knowledge.bundled?.pack;
+      options.reputationPreference = require("./core/campaign.cjs").reputationPreference(store.state, selected, pack);
+    }
+    return options;
   }
   function currentLoop(id, advice, options) {
     const found = nearbyLoops.get(id);
@@ -1167,7 +1173,24 @@ app.whenReady().then(async () => {
       });
       livingNow.trip(living, trip, frame, group);
     }
-    return { ...decision, living };
+    const guidance = require("./core/guidance-decision.cjs").guidanceDecision(profileId, decision, frame);
+    return { ...decision, living, guidance };
+  }
+  const { createComparisons, prepare } = require("./core/character-preparation.cjs");
+  const compareItems = createComparisons();
+  function preparationFor(profileId, advice) {
+    if (!profileId || activeOwner() !== profileId || advice.status !== "ok") return [];
+    const profile = leveling.profile(profileId);
+    const campaign = currentCampaign(profileId);
+    const weights = profileWeights(profile);
+    let items = {};
+    if (profile && !advice.character.dead && !(advice.living?.live && advice.living.quiet)) {
+      try {
+        items = compareItems(profile, advice.nextAction, gameData, weights,
+          id => leveling.reference(profile)?.details(profile, id));
+      } catch { /* Game tables may be unavailable while the client updates. */ }
+    }
+    return prepare(profile, { ...advice, profileId }, campaign, { ...items, custom: !!weights });
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
@@ -1176,8 +1199,9 @@ app.whenReady().then(async () => {
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
     const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
-    return { ...advice, profileId, log,
-      campaign: currentCampaign(profileId),
+    const campaign = currentCampaign(profileId);
+    const preparation = preparationFor(profileId, advice);
+    return { ...advice, profileId, log, preparation, campaign,
       cooperative: cooperative && { ...cooperative, stop: partyStop },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
@@ -1192,7 +1216,7 @@ app.whenReady().then(async () => {
       if (profileId !== activeOwner()) return { profileId: null, nextAction: null };
       advice = read();
     }
-    return { profileId, reputationQuests: (advice.recommendations || []).filter(s=>s.reputation).map(s=>s.questId),
+    return { profileId, guidance: advice.guidance, reputationQuests: (advice.recommendations || []).filter(s=>s.reputation).map(s=>s.questId),
       living: advice.living, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
       ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
       recovery: advice.recovery, automaticOptions: advice.automaticOptions,
@@ -1752,11 +1776,18 @@ app.whenReady().then(async () => {
     const { scoreItem } = require("./core/gear-score.cjs"), loot = require("./core/boss-loot.cjs");
     let worn = null;
     try { worn = loot.equipmentContext(profile, gameData, weights); } catch {}
-    return S.sheetView(profile, {
+    const training = profile.className && leveling.training?.(profile);
+    const weightsView = require("./core/gear-score.cjs").weightsFor(ctx);
+    const priorities = ["Strength", "Intellect", "Agility", "Spirit", "Stamina"]
+      .filter(stat => weightsView[stat] > 0).sort((a,b) => weightsView[b] - weightsView[a])
+      .map(stat => ({ stat, weight: weightsView[stat] }));
+    return { development: { priorities, custom: Boolean(weights), nextAt: training?.nextAt,
+      spells: training?.nextSpells?.slice(0, 4) || [] }, ...S.sheetView(profile, {
+      comparisonContext: worn?.buildMatches ? ctx : null,
       profiles: s.profiles, facts,
       score: facts.size && ctx.className ? (it) => { try { return scoreItem(it, ctx).score || 0; } catch { return 0; } } : null,
       verdict: worn ? (it) => { try { return loot.upgradeVerdict(it, worn); } catch { return null; } } : null,
-    });
+    }) };
   });
   let ledgerPrices = { key: null, index: null };
   const ledgerPrice = (id) => {

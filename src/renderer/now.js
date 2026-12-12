@@ -219,7 +219,7 @@ window.NowView = (() => {
       ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
       ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p><button type="button" data-now-short-map>Show on map</button></details>` : ""}`;
   }
-  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
+  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${advice?.guidance?.evidence && advice.guidance.location !== advice.guidance.quests && advice.guidance.key === s.key ? ` <small data-guidance-source>${esc(advice.guidance.evidence)}</small>` : ""}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
   // Classic rule: at or below this quest/mob level you get no experience.
   const greyAt = (lvl) => (lvl <= 5 ? 0 : lvl <= 39 ? lvl - 5 - Math.floor(lvl / 10) : lvl - 1 - Math.floor(lvl / 5));
@@ -242,6 +242,20 @@ window.NowView = (() => {
     </figure>`;
   }
   // One visualization: recorded gains, or current XP when there's no session history.
+  function forecast(a, s) {
+    const c = a.character, now = Date.now(), end = (a.expedition || a.automaticPlan)?.endsAt;
+    const span = end != null ? Math.ceil((end - now) / 60000) :
+      expeditionDraft?.id === activeId() ? expeditionDraft.minutes : window.PersonalCompanion?.minutes(activeId()) || 30;
+    if (!s?.active || s.level !== c.level || !Number.isFinite(s.lastAt) || now - s.lastAt > 90000 ||
+        now < s.lastAt || !Number.isFinite(span) || span <= 0 || !(s.levelsPerHour > 0) ||
+        !Number.isFinite(c.xpPercent) || c.xpPercent < 0 || c.xpPercent >= 100 || c.dead) return "";
+    const projected = c.xpPercent + s.levelsPerHour * 100 * span / 60;
+    const reaches = projected >= 100;
+    const skills = reaches && a.training?.nextAt === c.level + 1 && a.training.nextSpells?.slice(0,2).map(t => esc(t.name));
+    return `<div class="bf-forecast"><b>${span} min${end ? " left" : " of play"} · ${reaches ? "Level " + (c.level + 1) + " in reach" : "Around " + Math.floor(projected) + "% through level " + c.level}</b>
+      <progress max="100" value="${Math.min(100, projected)}" aria-label="Projected level progress"></progress>
+      At this session’s active pace.${skills?.length ? " Check training for " + skills.join(", ") + "." : ""}</div>`;
+  }
   function sessionCard(a) {
     const c = a.character, s = session?.active ? session : null;
     const saved = c.xp?.savedLevel === c.level && Number.isFinite(c.xp.current) && Number.isFinite(c.xp.max) && c.xp.max > 0 && c.xp.current >= 0 && c.xp.current <= c.xp.max ? c.xp : null;
@@ -266,7 +280,7 @@ window.NowView = (() => {
       ? `<div class="living-tally"><img src="art/steps/hand-in.png" alt="" width="42" height="42">
           <div><strong>${log.ready.length} of ${log.inLog} ready</strong><small>${log.live ? "Live quest log" : "Last saved quest log"}</small></div>
           <progress max="${Number(log.inLog)}" value="${log.ready.length}" aria-label="Quests ready to turn in"></progress></div>` : "";
-    return `<article class="now-card now-session"><h2>Progress</h2>${tally}${xp}${chart}
+    return `<article class="now-card now-session"><h2>Progress</h2>${tally}${xp}<div data-pace-preview>${forecast(a,s)}</div>${chart}
       ${rows.length ? `<h3 class="now-sub">This session · Live</h3><ul class="now-stats">${rows.join("")}</ul>${s.levelsPerHour ? "" : `<p class="now-tip">Your pace appears after a few minutes of play.</p>`}` : `<p class="now-tip">${setup?.live?.signal === "unsupported" ? "Live session stats are Windows-only. On Mac, XP updates after /reload or logout." : "Live play adds session pace, time to next level and deaths."}</p>`}
       ${!chart && restedPct > 0 ? `<p class="now-tip">The striped part shows rested XP. Rested kills give double XP until the bonus runs out.</p>` : ""}
     </article>`;
@@ -461,6 +475,8 @@ window.NowView = (() => {
       <div class="now-task-stack">
       ${priorityPin && (a.automaticPlan || a.recovery) ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}</article>` : ""}
       ${priorityPin || livingCard(a,first,savedAt,rankedPin && first?.questId === pin?.questId ? pinKey : first?.key)}
+      ${!priorityPin && !window.CommandCenter?.discoveryEnabled?.(activeId()) && a.profileId === activeId()
+        ? window.CampaignView?.beforeLeaving?.(a.preparation, a.profileId, esc) || "" : ""}
       ${priorityPin ? "" : more}
       ${expeditionCard(a)}${loopAction(a)}
       ${showPinAlongsideNext ? objective : ""}
@@ -520,7 +536,10 @@ window.NowView = (() => {
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     const oldMode = b.querySelector?.("[data-living-mode]")?.textContent;
     const tripOwner = b.querySelector?.("[data-living-trip][open]")?.dataset?.livingTrip;
+    const openOwner = b.querySelector?.(".departure details[open]")?.closest("[data-departure-owner]")?.dataset.departureOwner;
     b.innerHTML = body();
+    const secondary = b.querySelector?.(".departure details");
+    if (secondary && openOwner && openOwner === activeId()) secondary.open = true;
     const trip = b.querySelector?.("[data-living-trip]");
     if (tripOwner && tripOwner === trip?.dataset?.livingTrip) trip.open = true;
     if (oldMode !== b.querySelector?.("[data-living-mode]")?.textContent)
@@ -677,7 +696,10 @@ window.NowView = (() => {
     root.addEventListener("change", event => {
       const field = event.target.dataset.expeditionField;
       if (expeditionDraft?.id !== activeId()) return;
-      if (field === "minutes") { expeditionDraft.minutes = Number(event.target.value); expeditionDraft.timeChosen = true; }
+      if (field === "minutes") { expeditionDraft.minutes = Number(event.target.value); expeditionDraft.timeChosen = true;
+        const preview = root.querySelector("[data-pace-preview]");
+        if (preview && advice) preview.innerHTML = forecast(advice, session);
+      }
       if (field === "repairs") expeditionDraft.repairs = event.target.checked;
     });
     root.addEventListener("click", (e) => {
@@ -686,7 +708,28 @@ window.NowView = (() => {
         e.stopPropagation();
         return;
       }
-      const shortcut = e.target.closest("[data-living-jump]")?.dataset.livingJump;
+      const departure = e.target.closest("[data-departure-owner]");
+      if (departure && (departure.dataset.departureOwner !== activeId() || root !== mountedFor || window.characterSelectionPending?.())) {
+        e.stopPropagation();
+        return;
+      }
+            const find = e.target.closest("[data-departure-find]");
+      if (departure && find) {
+        const owner = loadedFor;
+        void api.levelingAdvice().then(fresh => {
+          if (window.characterSelectionPending?.() || root !== mountedFor || !find.isConnected || owner !== activeId()) return;
+          const row = fresh.profileId === owner && fresh.preparation?.find(item =>
+            item.kind === "gather" && item.findId === find.dataset.departureFind);
+          if (!row || window.CommandCenter?.discoveryEnabled?.(owner)) {
+            window.toast?.("This stop changed. Check your latest plan.");
+            return;
+          }
+          if (window.WorldMapView?.focus({mapId:row.mapId, findId:row.findId, advisorProfile:owner}))
+            document.querySelector('[data-nav="world-map"]')?.click();
+        }).catch(() => window.toast?.("Could not check your latest plan."));
+        return;
+      }
+            const shortcut = e.target.closest("[data-living-jump]")?.dataset.livingJump;
       if (shortcut) {
         if (window.characterSelectionPending?.() || root !== mountedFor || loadedFor !== activeId()) return;
         const target = root.querySelector(({log:".now-questlog",train:"[data-living-train]",zones:"[data-living-zones]",
@@ -735,9 +778,14 @@ window.NowView = (() => {
           return;
         }
         try {
-          const opened = m.hasAttribute("data-now-map-next")
-            ? window.WorldMapView?.focusNextAction(advice?.nextAction, loadedFor)
-            : window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true });
+          if (m.hasAttribute("data-now-map-next")) {
+            const id = loadedFor;
+            void window.WorldMapView?.focusCurrentAction(advice?.nextAction, id, advice?.guidance,
+              () => root === mountedFor && m.isConnected && activeId() === id)
+              .then(opened => { if (opened) document.querySelector('[data-nav="world-map"]')?.click(); });
+            return;
+          }
+          const opened = window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true });
           if (opened) document.querySelector('[data-nav="world-map"]')?.click();
         } catch {}
         return;

@@ -267,6 +267,9 @@ function shortPath(target) {
     await shopping.waitFor();
     assert.match(await shopping.innerText(), /If buying the whole shortfall: 1 · Estimated cost 42c · Saved AH buyout/);
     assert.match(await shopping.innerText(), /Own storage, last seen: bank 10/);
+    assert.doesNotMatch(await shopping.innerText(), /Alt stock/);
+    await page.locator("[data-compare-roster]").click();
+    await page.locator('[data-compare-roster][aria-pressed="true"]').waitFor();
     assert.match(await shopping.innerText(), /Alt stock, last seen: Vaelric \(Synthetic Realm\) · bags 99/);
 
     if (process.argv.includes("--workshop-source-map")) {

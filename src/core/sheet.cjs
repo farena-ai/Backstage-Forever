@@ -111,7 +111,36 @@ function whereIs(itemId, profile, others) {
  * score: (item) -> number (gear-score.cjs scoreItem for this class and level), optional
  * verdict: (item) -> { verdict, text, delta } for bag and bank pieces, optional
  */
-function sheetView(profile, { profiles = [], facts = new Map(), score = null, verdict = null } = {}) {
+function compareSet(items, equipped, facts, ctx) {
+  if (!equipped || !ctx?.className || !Number.isInteger(ctx.level)) return null;
+  const { scoreItem, slotsFor, blockers } = require("./gear-score.cjs");
+  const changes = [];
+  let total = 0;
+  for (const { slot, label, itemId } of items) {
+    const previous = equipped.get(slot)?.itemId;
+    if (previous === itemId || COSMETIC.includes(slot)) continue;
+    const before = facts.get(previous), after = facts.get(itemId);
+    function known(item) {
+      return item && Array.isArray(item.stats) && Number.isInteger(item.classId) &&
+        Number.isInteger(item.subclassId) && Number.isInteger(item.requiredLevel) &&
+        (item.classes === null || Array.isArray(item.classes)) &&
+        (slotsFor(item, ctx).slots.includes(slot) || (slot === 17 && item.inventoryType === 13)) && (slot !== 17 || item.inventoryType !== 17);
+    }
+    const hand = facts.get(items.find(i => i.slot === 16)?.itemId ?? equipped.get(16)?.itemId);
+    const conflict = (slot === 16 && after?.inventoryType === 17 &&
+      (equipped.has(17) || items.some(i => i.slot === 17))) ||
+      (slot === 17 && (!hand || hand.inventoryType === 17));
+    const issue = conflict ? "Check both hands" : !known(after) || (previous && !known(before))
+      ? "Check item data" : blockers(after, ctx, slot)[0];
+    const difference = issue ? null : scoreItem(after, ctx).score - (previous ? scoreItem(before, ctx).score : 0);
+    changes.push({ label, from: before?.name || (previous ? "Unknown" : "Empty"), to: after?.name || "Unknown",
+      issue: issue || null, delta: issue ? null : round1(difference) });
+    if (!issue) total += difference;
+  }
+  return { changes, delta: changes.some(row => row.issue) ? null : round1(total) };
+}
+
+function sheetView(profile, { profiles = [], facts = new Map(), comparisonContext = null, score = null, verdict = null } = {}) {
   if (!profile) return null;
   const level = Number.isInteger(profile.level) ? profile.level : null;
   const equipment = Array.isArray(profile.readiness?.equipment) ? profile.readiness.equipment : null;
@@ -158,7 +187,7 @@ function sheetView(profile, { profiles = [], facts = new Map(), score = null, ve
     const items = set.items.map((it) => ({ slot: it.slot, label: SLOT_LABELS[it.slot], ...piece(it.itemId, { name: it.name }), ...whereIs(it.itemId, profile, others) }));
     const count = (w) => items.filter((i) => i.where === w).length;
     const known = items.filter((i) => fact(i.itemId));
-    return { name: set.name, savedAt: set.savedAt, items,
+    return { name: set.name, savedAt: set.savedAt, items, comparison: compareSet(items, equipment && bySlot, facts, comparisonContext),
       score: score && known.length ? round1(known.reduce((n, i) => n + score(fact(i.itemId)), 0)) : null,
       counts: { worn: count("worn"), bags: count("bags"), away: count("bank") + count("mail") + count("other"), missing: count("missing") } };
   });
@@ -170,4 +199,4 @@ function sheetView(profile, { profiles = [], facts = new Map(), score = null, ve
     ledgerSeen: profile.ledger ? { bags: profile.ledger.bags?.seenAt ?? null, bank: profile.ledger.bank?.seenAt ?? null, mail: profile.ledger.mail?.seenAt ?? null } : null,
   };
 }
-module.exports = { normalizeStatsCapture, validateStats, normalizeGearSetsCapture, validateGearSets, ageRating, sheetItemIds, sheetView, SLOT_LABELS, LAYOUT, EXPECTED, LIMITS };
+module.exports = { compareSet, normalizeStatsCapture, validateStats, normalizeGearSetsCapture, validateGearSets, ageRating, sheetItemIds, sheetView, SLOT_LABELS, LAYOUT, EXPECTED, LIMITS };

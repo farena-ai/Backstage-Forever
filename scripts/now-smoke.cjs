@@ -317,19 +317,28 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
     await frame({ seq: 7, questLog: [...ready, { id: 5728, complete: false }], turnedIn: [] });
     await page.locator('[data-now-loop-action="start"]').click();
     const stops = page.locator("[data-wm-quest-stop]");
-    await stops.first().waitFor().catch(async (error) => {
+    // The map can repaint between the first pin appearing and the loop settling.
+    const loopLabels = await page.waitForFunction(() => {
+      const labels = Array.from(document.querySelectorAll("[data-wm-quest-stop]"), row => row.innerText);
+      return labels.length === 2 && /Next stop · Verified turn-in/i.test(labels[0]) && labels;
+    }).then(handle => handle.jsonValue()).catch(async (error) => {
       const details = await page.evaluate(async () => ({ page, receipt: await backstage.questLoop(), mapId: WorldMapView._state().model?.mapId, now: NowView._state().advice?.canPlanLoop, startError: document.querySelector('[data-now-loop-action="start"]')?.title }));
       throw new Error(`The nearby quest loop did not open: ${JSON.stringify(details)}`, { cause: error });
     });
-    assert.equal(await stops.count(), 2);
-    assert.match(await stops.first().innerText(), /Next stop · Verified turn-in/i);
+    assert.equal(loopLabels.length, 2);
+    assert.match(loopLabels[0], /Next stop · Verified turn-in/i);
     const shared = await page.evaluate(async () => {
       const now = await backstage.levelingAdvice();
       const map = await backstage.questLoop();
       const companion = await backstage.askCompanion({ provider: "ollama", prompt: "What should I do next?", profileId: "Alpha", shareProfile: true, memoryIds: [] });
-      return { now: now.nextAction, map: map.nextAction, companion };
+      return { now: now.nextAction, map: map.nextAction, companion, nowDecision: now.guidance, mapDecision: map.guidance };
     });
     assert.deepEqual(shared.now, shared.map);
+    assert.equal(shared.nowDecision.key, shared.now.key);
+    assert.equal(shared.nowDecision.revision, shared.mapDecision.revision);
+    assert.equal(shared.nowDecision.location, "Live");
+    assert.equal(shared.nowDecision.evidence, shared.mapDecision.evidence);
+    assert.ok(shared.nowDecision.evidence && shared.companion.text.includes(shared.nowDecision.evidence));
     assert.equal(shared.now.kind, "turnin");
     assert.equal(shared.companion.characterContext.kind, "live");
     for (const text of [shared.now.title, shared.now.destination, shared.now.where.mapName]) {

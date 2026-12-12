@@ -52,9 +52,9 @@ function storageLeads(row, profile, eligible, now, shortfall) {
 
 function ingredientPlanner(workshop, profile, through, now) {
   const w = profile.readiness.workshop;
-  if (![w.recipes, w.professions, w.materials].every(c => recent(Date.parse(c?.observedAt), through, now))) return () => [];
+  if (w.professions?.observedAt > w.recipes?.observedAt || ![w.recipes, w.professions, w.materials].every(c => recent(Date.parse(c?.observedAt), through, now))) return () => [];
   const learned = new Set(w.professions.items.map(p => p.skillLineId));
-  const carried = new Map(w.materials.items.map(m => [m.itemId, m.count]));
+  let carried = new Map(w.materials.items.map(m => [m.itemId, m.count]));
   for (const row of workshop.shoppingList.rows) carried.set(row.itemId, Math.max(0, (carried.get(row.itemId) || 0) - row.required));
   const blocked = new Set((profile.ledger?.cooldowns || []).filter(row => row.readyAt * 1000 > now).map(row => row.spellId));
   const byOutput = new Map();
@@ -95,7 +95,10 @@ function ingredientPlanner(workshop, profile, through, now) {
       }
       return null;
     }
-    return allocate(row.itemId, row.shortfall, new Map(carried), new Set())?.craft || [];
+    if (!(row.shortfall > 0)) return [];
+    const result = allocate(row.itemId, row.shortfall, new Map(carried), new Set());
+    if (result) carried = result.available;
+    return result?.craft || [];
   };
 }
 
@@ -321,4 +324,49 @@ function buildCampaign(state, profileId, { now = Date.now(), attunements = null,
     ...(reputation ? { reputationGoal: reputation } : {}) };
 }
 
-module.exports = { buildCampaign, withCampaignReputation };
+function workshopPlan(model, profile, profiles, compare, now = Date.now()) {
+  if (!model.shoppingList?.rows || !model.selectedRecipe) return model;
+  const through = savedAt(profile, now);
+  const w = profile.readiness?.workshop;
+  model.batchCurrent = Boolean(through && model.planning?.inventoryExact &&
+    [w?.materials, w?.recipes].every(c => recent(Date.parse(c?.observedAt), through, now)));
+  const craft = model.batchCurrent
+    ? ingredientPlanner(model, profile, through, now) : () => [];
+  const roster = new Map();
+  if (compare) for (const alt of profiles) {
+    const at = savedAt(alt, now);
+    if (alt.id === profile.id || !at || !usable(profile.clientBuild, alt.clientBuild)) continue;
+    roster.set(alt.id, { alt, at });
+  }
+  for (const row of model.shoppingList.rows) {
+    row.altStock = (row.altStock || []).filter(lead => recent(lead.seenAt * 1000, roster.get(lead.profileId)?.at, now));
+    row.steps = row.projectedPurchase > 0 ? craft({ ...row, shortfall: row.projectedPurchase }) : [];
+    row.crafters = [];
+    if (!model.batchCurrent || !(row.projectedPurchase > 0) || row.steps.length) continue;
+    for (const { alt, at } of roster.values()) {
+      const w = alt.readiness?.workshop;
+      if (![w?.recipes, w?.professions].every(c => recent(Date.parse(c?.observedAt), at, now))) continue;
+      if (w.professions.observedAt > w.recipes.observedAt) continue;
+      const recipe = w.recipes.items.find(r => r.outputItemId === row.itemId &&
+        w.professions.items.some(p => p.skillLineId === r.skillLineId));
+      if (!recipe) continue;
+      const profession = w.professions.items.find(p => p.skillLineId === recipe.skillLineId);
+      row.crafters.push({ name: alt.name, realm: alt.realm, faction: alt.faction, profession: profession.name,
+        rank: profession.rank, recipe: recipe.name, observedAt: w.recipes.observedAt });
+      if (row.crafters.length === 3) break;
+    }
+  }
+  model.compareRoster = compare;
+  return model;
+}
+
+function reputationPreference(state, profile, pack, now = Date.now()) {
+  const through = savedAt(profile, now);
+  if (!through || state.activeProfileId !== profile.id) return null;
+  const goal = reputationGoal(pinnedObjective(state, profile), profile, through, now);
+  if (!(goal?.remaining > 0) || !usable(pack?.build, goal.build)) return null;
+  return step => Boolean(withCampaignReputation({ profileId: profile.id, nextAction: step },
+    { profileId: profile.id, reputationGoal: goal }, pack).nextAction?.reputation);
+}
+
+module.exports = { workshopPlan, reputationPreference, buildCampaign, withCampaignReputation };

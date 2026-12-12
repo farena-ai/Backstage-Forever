@@ -91,5 +91,31 @@ window.CampaignView = (() => {
       <div class="campaign-action">${handoff(next.action, esc, true)}</div>${details}</section>`;
   }
 
-  return { render, handleHandoff, dungeonForm, dungeonOutlook };
+  function beforeLeaving(rows, owner, esc) {
+    if (!rows?.length || !owner) return "";
+    const icons = {gather:"profession", gear:"upgrade", reward:"chain", craft:"profession", training:"level"};
+    const actions = {
+      gather: row => `<button type="button" data-departure-find="${esc(row.findId)}">Show my find</button>`,
+      gear: () => '<button type="button" data-nav="sheet">Compare gear</button>',
+      training: () => '<button type="button" data-living-jump="train">See training</button>',
+      reward: row => validId(row.questId) ? `<button type="button" data-quest-open="${row.questId}">See rewards</button>` : "",
+      craft: row => `<div data-campaign-owner="${esc(owner)}">${handoff(row.action,esc,false)}</div>`
+    };
+    const render = row => {
+      if (!Object.hasOwn(icons,row.kind)) return "";
+      const art = row.kind === "training" ? "art/badge-level.webp" : "art/moments/" + icons[row.kind] + ".png";
+      const stamp = Number.isFinite(row.at) ? new Date(row.at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}) : "";
+      return `<div class="departure-item" data-prep-kind="${row.kind}">
+        <img src="${art}" alt="" width="44" height="44">
+        <div><strong>${esc(row.title)}</strong><p>${esc(row.detail)}${stamp ? ` <small>${row.kind==="gather" ? "Found" : "Saved"} ${esc(stamp)}</small>` : ""}</p></div>
+        ${actions[row.kind](row)}
+      </div>`;
+    };
+    return `<section class="departure" data-departure-owner="${esc(owner)}" aria-label="Before you go">
+      <h3>Before you go</h3>${render(rows[0])}
+      ${rows.length > 1 ? `<details data-living-disclosure="departure"><summary>${rows.length===2 ? "Also worth checking" : "More ideas (" + (rows.length-1) + ")"}</summary>${rows.slice(1).map(render).join("")}</details>` : ""}
+    </section>`;
+  }
+
+  return { render, handleHandoff, dungeonForm, dungeonOutlook, beforeLeaving };
 })();

@@ -76,16 +76,34 @@ window.SheetView = (() => {
     if (!data.setsKnown) return `<section class="sht-card"><h2>Gear sets</h2>${intro}${empty("No gear sets seen yet.")}</section>`;
     if (!data.sets.length) return `<section class="sht-card"><h2>Gear sets</h2>${intro}<p class="sht-empty">No gear sets saved on this character yet.</p></section>`;
     return `<section class="sht-card"><h2>Gear sets</h2>${intro}<div class="sht-sets">${data.sets.map((s) => `<article class="sht-set" data-sheet-set="${esc(s.name)}">
-      <header><h3>${esc(s.name)}</h3><span>${s.items.length} pieces${s.score !== null ? ` · score ${s.score}` : ""}</span></header>
-      <p class="sht-counts">${s.counts.worn} worn · ${s.counts.bags} in bags${s.counts.away ? ` · <strong>${s.counts.away} to fetch</strong>` : ""}${s.counts.missing ? ` · <strong class="sht-bad">${s.counts.missing} not found</strong>` : ""}</p>
+      <header><h3>${esc(s.name)}</h3><span>${s.items.length} pieces${s.score !== null && s.items.every(i => i.known) && s.comparison?.delta != null ? ` · score ${s.score}` : ""}</span></header>
+      ${comparison(s.comparison)}<p class="sht-counts">${s.counts.worn} worn · ${s.counts.bags} in bags${s.counts.away ? ` · <strong>${s.counts.away} to fetch</strong>` : ""}${s.counts.missing ? ` · <strong class="sht-bad">${s.counts.missing} not found</strong>` : ""}</p>
       <ul>${s.items.map((i) => `<li class="w-${i.where}" data-card-item="${i.itemId}">${icon(i, 24)}<span class="sht-slotname">${esc(i.label)}</span><strong class="q-${quality(i.quality)}">${esc(i.name)}</strong><span class="sht-where">${placeText(i)}</span></li>`).join("")}</ul>
       <p class="sht-cmd"><code>/bf set wear ${esc(s.name)}</code></p></article>`).join("")}</div></section>`;
+  }
+  function development() {
+    const d = data.development, icon = PageHero.classCrest?.(data.className);
+    if (!d || !icon) return "";
+    const spells = d.spells.map(s => [s.name, s.rank].filter(Boolean).join(" "));
+    return `<section class="bf-path"><img src="${esc(icon)}" width="68" height="68" alt="">
+      <div><h2>${esc(data.className)} path</h2>
+      ${d.priorities.length ? `<p>${d.custom ? "Your" : "Class"} gear weights · ${d.priorities.map(p => `<b>${esc(p.stat)} ×${p.weight}</b>`).join(" ")}</p>` : ""}
+      ${spells.length ? `<p>Level ${d.nextAt} · Check with a trainer for ${esc(spells.join(", "))}.</p>` : ""}
+      </div><button data-nav="talents">Review talents</button></section>`;
+  }
+  function comparison(model) {
+    if (!model) return "<p>Save your equipment on the installed game build for a comparison.</p>";
+    if (!model.changes.length) return "<p>No base gear changes in these saved slots.</p>";
+    const signed = n => n > 0 ? "+" + n : String(n);
+    return `<details class="bf-diff"><summary>${model.delta === null ? "Check gear before comparing" : signed(model.delta) + " base score vs worn"} · ${model.changes.length} changed</summary>
+      ${model.changes.map(c => `<p><b>${esc(c.label)} · ${esc(c.issue || signed(c.delta))}</b> · ${esc(c.from)} → ${esc(c.to)}</p>`).join("")}
+      <small>Saved slots only. Check availability, enchants and set bonuses in game.</small></details>`;
   }
   function body() {
     if (error) return `<p class="sht-empty">${esc(error)}</p>`;
     if (!data) return `<p class="sht-empty">${!loadedAt ? "Opening your character sheet…" : "Pick or create a character first."}</p>`;
     if (!data.equipmentKnown && !data.stats && !data.setsKnown) return empty("No gear seen for this character yet.");
-    return `${doll()}${advice()}${sets()}`;
+    return `${development()}${doll()}${advice()}${sets()}`;
   }
   function comparison() {
     if (!selection || selection.profileId !== active()) return "";
