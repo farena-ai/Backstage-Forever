@@ -137,7 +137,7 @@ window.LivingGuide=(function create(){
     const r=profile?.id && window.PersonalCompanion?.read(profile.id);
     if (!r?.learning || !r.chapters?.length) return "";
     const pages=r.chapters.slice().reverse().map(c=>
-      '<article><img src="art/heroes/journey.webp" alt="" loading="lazy"><div><small>'+esc(new Date(c.at).toLocaleString())+
+      '<article><img src="art/heroes/journey.webp" alt="" loading="lazy"><div><small>'+esc(window.I18n?.when?.(c.at) || new Date(c.at).toISOString().slice(0,10))+
       '</small><strong>'+c.done+' hand-ins · '+c.zones+' areas</strong><p>'+c.levels+' levels gained</p></div></article>');
     return '<details class="jr-card lg-book"><summary>Campfire journal · '+pages.length+
       '</summary><p>Last observed milestones from sessions with local learning on. Forget patterns clears this journal.</p><div class="lg-pages">'+pages.join("")+'</div></details>';

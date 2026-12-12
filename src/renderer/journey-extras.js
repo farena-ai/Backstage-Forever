@@ -26,7 +26,7 @@ window.JourneyExtras = (() => {
       <p>From your last save. Related quests are reference links. Check availability in WoW.</p>
       <div class="lg-pages">${rows.map(row=>{
         const art = row.mapId && window.ZoneArt?.url(row.mapId);
-        const when = new Date(row.at).toLocaleDateString();
+        const when = stamp(row.at,"date");
         return `<article><img alt="" loading="lazy" src="${esc(art||"art/reference/quest.webp")}">
           <div><small>Turned in · ${esc(when)}</small><strong data-no-translate>${esc(row.title)}</strong>
           ${row.links.map(l=>`<p>${l.kind==="next"?"Then":"Earlier"} · <span data-no-translate>${esc(l.title)}</span><br><small>${esc(l.status)}</small></p>`).join("")}</div></article>`;
