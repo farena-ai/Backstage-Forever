@@ -178,7 +178,7 @@ class CompanionService {
         if(signal.aborted)throw signal.reason;
         this.memory.complete(token,input.prompt,verified.answer);
         if(!this.session.commit(prepared.token,{question:input.prompt,answer:verified.answer,kind:'intent'}))throw Error('Provider response is no longer current.');
-        this.travel?.clear();return {text:verified.answer,kind:'intent',intent:verified.intent,characterContext:savedContext,conversation:prepared.meta};
+        this.travel?.clear();return {text:verified.answer,kind:'intent',intent:verified.intent,...(Number.isSafeInteger(verified.itemId)?{itemId:verified.itemId}:{}),characterContext:savedContext,conversation:prepared.meta};
       }
       const advise=input.shareProfile&&this.advise?()=>this.advise(profileId):null;
       const finishNext = next => ({

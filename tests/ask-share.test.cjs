@@ -36,15 +36,16 @@ test("overlay choice survives stale renderer bootstrap and restart", t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bf-share-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const changes = [];
+  fs.writeFileSync(path.join(dir, "ask-share.json"), "true");
   const choice = createShareChoice(dir, x => changes.push(x));
   assert.equal(choice.enabled(), false);
-  assert.equal(choice.initialize(true), true);
+  assert.equal(choice.initialize(true), false);
   choice.set(false);
   assert.equal(choice.initialize(true), false);
   assert.equal(createShareChoice(dir).initialize(true), false);
   choice.set(true);
   assert.equal(createShareChoice(dir).initialize(false), true);
-  assert.deepEqual(changes, [true, false, true]);
+  assert.deepEqual(changes, [false, false, true]);
   assert.throws(() => choice.set("false"));
 });
 
@@ -66,7 +67,7 @@ test("a late bootstrap cannot overwrite an overlay change or echo it to main", a
   const context = {
     window: { backstage: {
       askInGameSettings: async () => ({}),
-      initializeInGameShare: legacy => new Promise(resolve => { assert.equal(legacy, true); finish = resolve; }),
+      initializeInGameShare: legacy => new Promise(resolve => { assert.equal(legacy, false); finish = resolve; }),
       setInGameShare: async value => reports.push(value),
       onInGameShare: listener => { broadcast = listener; },
     } },

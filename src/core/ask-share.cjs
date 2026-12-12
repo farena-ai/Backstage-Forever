@@ -2,9 +2,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-// Migrate the desktop preference once. A reloading renderer may have a stale local copy.
+// Pre-2.4 defaults cannot distinguish explicit consent from implicit sharing.
 function createShareChoice(dataDir, changed = () => {}) {
-  const file = path.join(dataDir, "ask-share.json");
+  const file = path.join(dataDir, "ask-share-v2.json");
   let value;
   try { value = JSON.parse(fs.readFileSync(file, "utf8")) === true; }
   catch (error) { if (error.code !== "ENOENT") value = false; }
@@ -26,7 +26,7 @@ function createShareChoice(dataDir, changed = () => {}) {
 
   return {
     enabled: () => value === true,
-    initialize: legacy => value === undefined ? set(legacy) : value,
+    initialize: () => value === undefined ? set(false) : value,
     set,
   };
 }

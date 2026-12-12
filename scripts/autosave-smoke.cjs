@@ -80,6 +80,8 @@ const { testWindow, launch: launchElectron } = require("./test-window.cjs");
     await page.getByLabel("Available models").selectOption("fixture-two");
     // Deliberately navigate immediately: no Save connection click and no artificial wait.
     await navigate(page, "assistant");
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
     const selected = (await page.evaluate(() => window.backstage.bootstrap()))
       .state.provider;
     assert.equal(selected.model, "fixture-two");

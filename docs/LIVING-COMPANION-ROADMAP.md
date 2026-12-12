@@ -1,6 +1,6 @@
 # Backstage Forever living companion roadmap
 
-This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.3 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.4 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
 
 ## 2.1 · The Living Companion
 
@@ -37,6 +37,8 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 - Optional on-device learning of solo and group preferences, pacing, session length, exploration, grinding, detours and preferred professions. Explain, reset and disable per character.
 - Quiet, Guide, Adventurer and Veteran commentary settings, with duplicate suppression, combat silence and configurable interruptions. Keep Explorer and Veteran preferences compatible.
 - Evidence-first answer cards with NPC portraits and item icons, validated route links and separate live, saved, verified reference, personal, community and predicted facts. Require explicit consent before sending context.
+
+2.4 uses explicit solo selections, shared quest signals and XP samples as clues. Local learning is optional. Saved patterns never go to a model. The desktop commentary setting leaves addon modes unchanged.
 
 ## 2.5 · Character intelligence
 

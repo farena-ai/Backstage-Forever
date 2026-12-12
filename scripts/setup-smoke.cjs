@@ -206,6 +206,10 @@ const baseline = liveBaseline && require("./live-baseline.cjs");
     }
     for (const section of ["Adventure", "Characters", "AI Companion", "Game Connection", "Connections", "Field Guide", "Updates"]) {
       await navigate(page, section);
+      if (section==="AI Companion") {
+        await page.locator("#share-profile").check();
+        await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
+      }
       assert.equal(await page.locator(".companion-dock").count(), 0,
         `Successful setup must not show a repeated banner on ${section}`);
     }

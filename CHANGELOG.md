@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0 - Personal Companion
+
+- Added optional local play patterns, commentary controls and answer cards. Character sharing requires fresh consent. See [2.4.0](docs/releases/2.4.0.md).
+
 ## 2.3.0 - Living World
 
 - Added adaptive map highlights, painted destination previews, directional trails and local visit comparisons. See [2.3.0](docs/releases/2.3.0.md).

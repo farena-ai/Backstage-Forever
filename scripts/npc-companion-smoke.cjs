@@ -29,6 +29,8 @@ const {defaultState}=require('../src/core/validation.cjs'),{testWindow}=require(
    `);
    app=await electron.launch({args:[dir],env:{...process.env,BF_USER_DATA:dir},timeout:20000});const page=await testWindow(app);page.setDefaultTimeout(7000);
    await page.evaluate(()=>localStorage.setItem('bf-setup-v4','complete'));await page.reload();await navigate(page,'assistant');
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
    const call=(method,...args)=>page.evaluate(({method,args})=>window.backstage[method](...args),{method,args});
    const field=page.getByRole('textbox',{name:'Your question',exact:true});
    const send=async prompt=>{
@@ -41,6 +43,17 @@ const {defaultState}=require('../src/core/validation.cjs'),{testWindow}=require(
    if(corrupt){/* The merged quest pack can still locate this NPC, without claiming an exact observation build. */assert.equal(original.npc.status,'found');assert.match(original.text,/Thunder Bluff/);assert.match(original.text,/Merged Forever builds/);assert.equal(original.npc.entities[0].build,null);await page.screenshot({path:path.join(capture,'npc-unavailable.png'),fullPage:true});assert.deepEqual(await app.evaluate(()=>[npcFixture.calls.length,npcFixture.keys,npcFixture.external]),[0,0,0]);continue;}
    assert.match(original.text,/Thunder Bluff.*59.9, 51.7/);assert.match(original.text,/2026-11-05/);assert.match(original.text,/1.60.1.70790/);assert.doesNotMatch(original.text,/Boulder|go to Org/i);
    const evidence=page.locator('#chatlog .message.assistant').last().locator('details');assert.equal(await evidence.evaluate(n=>n.open),false);assert.equal(await evidence.getByRole('link').count(),0);assert.match(await page.locator('.context-selection').innerText(),/Last saved location.*Boulder Lode Mine/);
+   const card=page.locator('#chatlog .pc-evidence').last();
+   await card.getByRole("button",{name:"View on map"}).waitFor();
+   assert.match(await card.innerText(),/Thunder Bluff/);
+   await page.locator("[data-personal] summary").click();
+   await page.locator("[data-personal]").screenshot({path:path.join(capture,"personal.png")});
+   for(const selector of ["[data-personal] summary","[data-personal] label",".pc-evidence strong",".pc-evidence small"]){
+     const color=await page.locator(selector).first().evaluate(n=>getComputedStyle(n).color);
+     assert.ok(Number(color.match(/\d+/g)[1])>=190,selector+" must stay light on the dark illustration, got "+color);
+   }
+   await card.screenshot({path:path.join(capture,"answer.png")});
+   await page.locator("[data-personal] summary").click();
    await page.screenshot({path:path.join(capture,'npc-cairne-full.png'),fullPage:true});
    const preview=()=>page.locator('[data-context-body] pre');await field.fill("I'm already in Org. Where is Cairne?");await preview().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('[data-context-body] pre')?.textContent.includes('"locationSource": "user-report"'));
    assert.equal(JSON.parse(await preview().textContent()).location.zone,'Orgrimmar');await send("I'm already in Org. Where is Cairne?");

@@ -56,6 +56,8 @@ const {testWindow}=require('./test-window.cjs');const {defaultState,validateStat
   await page.evaluate(()=>localStorage.setItem('bf-setup-v4','complete'));await page.reload();
   const call=(method,...args)=>page.evaluate(({method,args})=>window.backstage[method](...args),{method,args});
   const open=()=>navigate(page, "assistant");await open();
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
   const field=page.getByRole('textbox',{name:'Your question',exact:true});
   const count=()=>app.evaluate(()=>conversationFixture.requests.length);
   // A click doesn't await the provider IPC. Observe the slot reserved before this

@@ -17,12 +17,6 @@
   }
   // The main process owns this setting. Keep a local mirror for upgrades and desktop reloads.
   let enabled = false, revision = 0, onChange = null;
-  function legacyChoice() {
-    try {
-      const saved = localStorage.getItem("bf-share-character");
-      return saved === null || saved === "true";
-    } catch { return false; }
-  }
   function receive(value) {
     revision++;
     enabled = value === true;
@@ -42,10 +36,10 @@
   api.askInGameSettings().then((s) => { settings = s; paint(); }).catch(() => {});
   api.onInGameShare?.(receive);
   if (api.initializeInGameShare) {
-    api.initializeInGameShare(legacyChoice()).then(value => {
+    api.initializeInGameShare(false).then(value => {
       if (!revision) receive(value);
     }).catch(() => { if (!revision) receive(false); });
-  } else report(legacyChoice());
+  } else report(false);
   document.addEventListener("change", (event) => {
     const t = event.target;
     if (t?.id === "share-profile") report(t.checked === true);
