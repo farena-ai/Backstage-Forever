@@ -32,6 +32,8 @@ const {currentControlState}=require('./selection-fixture.cjs');
   await page.evaluate(()=>localStorage.setItem('bf-setup-v4','complete'));await page.reload();
   const call=(method,...args)=>page.evaluate(({method,args})=>window.backstage[method](...args),{method,args});
   const open=()=>navigate(page, "assistant");await open();
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
   await page.evaluate(()=>{
    window.recoveryEditActions=[];window.recoveryCapturedEdit=null;
    root.addEventListener('click',event=>{const button=event.target.closest('[data-command="edit-question"]');if(!button)return;const record={trusted:event.isTrusted,phase:'pending'};recoveryEditActions.push(record);window.recoveryCapturedEdit=record;},true);

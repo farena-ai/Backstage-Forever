@@ -460,7 +460,7 @@ function answerItemSource(u, { profile, data }) {
   const v = answerVendor({ ...u, item: { ids: [id], gram: name } }, { profile, data });
   if (v?.facts?.length) parts.push(`sold by ${v.facts.map((f) => f.split(" sells ")[0]).join("; ")}`);
   if (!parts.length) return { text: `I don't have a source for ${name} in the Forever reference yet, so I won't guess one.`, facts: [] };
-  return { text: `${name}: ${parts.join(". Also ")}.\nCommunity observations; chances and stock aren't guaranteed.`, facts: [`${name}: ${parts.join("; ")}.`] };
+  return { itemId: id, text: `${name}: ${parts.join(". Also ")}.\nCommunity observations; chances and stock aren't guaranteed.`, facts: [`${name}: ${parts.join("; ")}.`] };
 }
 function questById(u, data, profile) {
   if (!u.quest) return null;
@@ -737,7 +737,7 @@ function resolve(question, { profile = null, shareProfile = true, data = loadDat
   try { a = fn ? fn(u, { profile: p, data }) : null; } catch { a = null; }
   // Lore and roleplay are the model's to tell in voice; their facts ground it. Without a model the
   // lore answer still states what is verified.
-  return { intent: u.intent, understood: u, answer: a?.text || null, facts: a?.facts || [], preferModel: Boolean(a?.model), clarify: Boolean(a?.clarify) };
+  return { intent: u.intent, understood: u, ...(a?.itemId ? {itemId:a.itemId}:{}), answer: a?.text || null, facts: a?.facts || [], preferModel: Boolean(a?.model), clarify: Boolean(a?.clarify) };
 }
 // "Sentinel Hill, Westfall" for a point, for answers built elsewhere.
 function placeLabel(p) { loadData(); const z = zoneOf(p.mapId), town = townAt(p); return z ? (town && loose(town) !== loose(z) ? `${town}, ${z}` : z) : null; }

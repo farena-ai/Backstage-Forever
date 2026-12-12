@@ -429,3 +429,33 @@
 .now-page .living-trip li {display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #d0b88036;color:#fff2d7;line-height:1.5}
 .now-page .living-trip img {filter:drop-shadow(0 2px 3px #060e14)}
 @container(max-width:490px){.now-page .living-trip li button{grid-column:2;justify-self:start}.now-page .living-trip li{grid-template-columns:32px minmax(0,1fr)}}
+
+/* Personal Companion */
+.pc-panel, .pc-evidence {
+  background: linear-gradient(105deg,#111e24f5,#162a33ee 58%,#111820ce),var(--zone-art,url("art/heroes/companion.webp")) center/cover;
+  color:#fff1cf;
+  border:1px solid #b79553;
+  border-radius:10px;
+  box-shadow:inset 0 0 0 3px #12171985,0 3px 9px #0003;
+  margin-block: 8px 14px;
+  overflow-wrap:anywhere;
+}
+.pc-panel > summary {
+  padding:16px;
+  cursor:pointer;
+  font:600 1.07rem Georgia,serif;
+}
+.pc-panel > summary:hover { background-color:#fdd98e17; }
+.pc-panel > summary small { display:block; margin:6px 0 0 18px; }
+.pc-panel .pc-controls { display:grid; gap:12px; padding:16px; background:#101c22ed; border-top:1px solid #b7955385; }
+.companion-intel .pc-panel .pc-controls :is(label,li) {color:#fff0d1;text-shadow:none;}
+.pc-panel .pc-controls select { display:block; margin-top:6px; width:100%; }
+.pc-controls label:has(input) { display:flex; align-items:start; gap:8px; }
+.pc-controls label input { flex:none; }
+.pc-controls ul { margin:0;padding-left:18px; }
+.pc-evidence { display:flex; gap:12px; align-items:center; padding:12px; flex-wrap:wrap; }
+.pc-evidence > div:nth-child(2) { flex:1 1 150px; }
+.companion-grid .panel .pc-panel :is(summary,strong),.companion-grid .message .pc-evidence strong { color:#ffdf98; text-shadow:none; }
+.companion-grid .panel .pc-panel small,.companion-grid .message .pc-evidence small { display:block; font:500 .89rem/1.45 system-ui,sans-serif; color:#bde4dc; text-shadow:none; }
+.pc-symbol { position:relative; width:44px; height:44px; overflow:hidden; border-radius:50%; border:2px solid #c6a35a; box-shadow:0 0 12px #54cbc342; }
+.pc-symbol img,.pc-symbol canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }

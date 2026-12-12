@@ -138,7 +138,7 @@ window.NowView = (() => {
   function expeditionCard(a) {
     if (!api.changeExpedition) return "";
     const id = activeId(), e = a.expedition;
-    if (expeditionDraft?.id !== id) expeditionDraft = { id, minutes: 30, repairs: false, outlineText: "", outline: null, outlineMessage: "" };
+    if (expeditionDraft?.id !== id) expeditionDraft = { id, minutes: window.PersonalCompanion?.minutes(id) || 30, repairs: false, outlineText: "", outline: null, outlineMessage: "" };
     const status = {
       waiting: "Waiting for a mapped quest or service stop.",
       complete: "No more verified stops in the current plan.",
@@ -387,7 +387,7 @@ window.NowView = (() => {
     const scene = a.living;
     const mode = hidden ? "Exploring" : scene?.mode || (c.live ? "Live" : "Last saved");
     const art = zoneArt(c.position?.mapId || window.ZoneArt?.idFor?.(c.zone));
-    const note = !hidden && scene?.note;
+    const note = !hidden && (window.PersonalCompanion?.comment(activeId(),scene) ?? scene?.note);
     const stop = !hidden && scene?.leaving;
     const labels = ["Level up","Resting","In town"].includes(mode)
       ? ["train","log","zones"] : ["log","zones","train"];
@@ -609,6 +609,7 @@ window.NowView = (() => {
       history = journey?.id === requestedFor && journey?.name === a?.character?.name ? journey?.history : null;
       advice = a; session = Object.hasOwn(s ?? {}, "profileId") && s.profileId !== requestedFor ? null : s;
       setup = { game, live };
+      window.PersonalCompanion?.observeAdvice(requestedFor,a);
       zone = Object.hasOwn(z ?? {}, "profileId") && z.profileId !== requestedFor ? null : z;
       error = "";
       // Entering a new zone while playing: a painted arrival banner.
@@ -853,6 +854,7 @@ window.NowView = (() => {
   function invalidate() { advice = null; history = null; lastKey = ""; }
   if (api?.onLiveLink) api.onLiveLink(onLive);
   api?.onMoment?.(moment => {
+
     if (mountedFor && moment?.kind === "profession") void load();
   });
   window.addEventListener?.("bf-planner-changed", event => {

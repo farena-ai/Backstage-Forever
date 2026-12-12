@@ -125,8 +125,18 @@ function shortPath(target) {
     await navigate(page, "assistant");
     assert.equal(
       await page.getByLabel("Use my active character").isChecked(),
-      true,
+      false,
     );
+    await page.locator("[data-personal] summary").click();
+    const learning = page.locator("[data-pc=learning]");
+    assert.equal(await learning.isChecked(), false);
+    await learning.check();
+    await page.locator("[data-pc=mode]").selectOption("Quiet");
+    assert.equal(await page.locator("[data-pc=interrupt]").isDisabled(), true);
+    await page.locator("[data-pc=mode]").selectOption("Adventurer");
+    await page.locator("[data-pc-reset]").click();
+    assert.equal(await learning.isChecked(), false);
+    await page.getByLabel("Use my active character").check();
     await page.getByLabel("Use my active character").uncheck();
     await navigate(page, "game");
     await page

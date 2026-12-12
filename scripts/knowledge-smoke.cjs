@@ -578,6 +578,8 @@ function shortPath(target){
     await search.fill('99999999');await page.getByText('No matching quests.',{exact:true}).waitFor();await capture('quest-guide-empty.png');await search.fill('');
 
     await navigate(page, "assistant");
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
     await page.getByLabel("Your question", {exact:true}).fill("Where is Thork?");
     await page.waitForFunction(()=>document.querySelector('.context-preview pre')?.textContent.includes('Thork'));
     const npcPreview = JSON.parse(await page.locator('.context-preview pre').textContent());

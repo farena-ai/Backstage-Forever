@@ -126,7 +126,7 @@ class LivingNow {
       advice.automaticOptions?.trip?"There’s another stop on this trip. Preview it before changing your plan.":
       log.filter(q=>q.complete).length+" of "+log.length+" quests ready to turn in.";
     const expires=leaving?s.stop.until:skill?skill.until:title==="Welcome back"?s.resume.until:title==="Level up"?s.levelAt+90000:null;
-    return {live:true,mapId:here.mapId,expires,resource:title==="Gathering"?resource:null,mode:title,note,quiet:false,stuck:title==="Need a hint?",
+    return {live:true,mapId:here.mapId,expires,...(skill ? {milestone:{skill:skill.name,at:s.lastSkillAt}} : {}),resource:title==="Gathering"?resource:null,mode:title,note,quiet:false,stuck:title==="Need a hint?",
       leaving,resume:title==="Welcome back" && s.resume?{questId:task.questId}:null,focus:leaving?.where||task?.where||null};
   }
 }

@@ -9732,6 +9732,54 @@
           "text": "Keep the trails you want. Choose how many visits to retain per zone in Living Atlas. Recording stays optional and local. Look for painted destination cards, directional trails and labels that adapt to zoom."
         }
       ]
+    },
+    {
+      "version": "2.4.0",
+      "channel": "stable",
+      "source": "docs/releases/2.4.0.md",
+      "title": "Backstage Forever 2.4.0 — Personal Companion",
+      "changes": [
+        {
+          "id": "personal-learning",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Make it yours. Open Personal Companion in Companion to turn on local learning for one character. See the play patterns behind suggestions and a suggested length for new expeditions. Forget patterns at any time."
+        },
+        {
+          "id": "personal-tone",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Set the tone. Choose Quiet, Guide, Adventurer or Veteran. Occasional tips on Now are optional and stay silent during combat."
+        },
+        {
+          "id": "personal-evidence",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Check the source. Answer cards distinguish historical leads from AI suggestions. Jump to a matching NPC observation on World Map and see item icons when available."
+        },
+        {
+          "id": "personal-consent",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Choose what to share again. Character sharing starts off for everyone in 2.4. Enable Use my active character in Companion to include character context for desktop and in-game questions. Learned patterns stay local."
+        }
+      ]
     }
   ],
   "excluded": [

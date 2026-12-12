@@ -50,6 +50,12 @@
      "Connect your game, create a manual character, or start planning without a character.",
      "Try Now and World Map first. You can configure AI and guild services later if you want them."]);
 
+  topic("play", "personal-companion", "assistant", "Personalize your Companion", "learning quiet guide adventurer veteran sharing privacy evidence patterns",
+    ["Open Companion and expand Personal Companion. Choose a tone for this character. Enable occasional tips if you want short notices on Now.",
+     "Turn on Learn locally and play with Live Link. Choose Playing solo this session when appropriate. After ten sampled minutes a new expedition can start with a suggested length. Change it whenever you like.",
+     "Return here for estimates. Switch learning off to pause it or choose Forget patterns to clear them and stop learning. Character sharing is separate.",
+     "To include character context, select Use my active character below your question. This applies to desktop and in-game questions across characters. Re-enable it after upgrading to 2.4."],
+    "Historical map points are clues. Check today's location in game. AI suggestions can be wrong."),
   topic("play", "adventure-trip", "now", "Preview a trip and return after a detour", "this trip follow-up trainer supplies flight return point gathering",
     ["Open Now with your live character and expand This trip under a quest. Check possible follow-ups in WoW. Nearby stops appear only with a reliable point on the same map.",
      "Use Show on map to inspect a stop. Availability, stock and paths can change. A pinned quest or five minutes or less on your expedition keeps optional errands quiet.",
