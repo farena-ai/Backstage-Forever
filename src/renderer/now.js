@@ -219,7 +219,7 @@ window.NowView = (() => {
       ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
       ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p><button type="button" data-now-short-map>Show on map</button></details>` : ""}`;
   }
-  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${advice?.guidance?.evidence && advice.guidance.key === s.key ? ` <small data-guidance-source>${esc(advice.guidance.evidence)}</small>` : ""}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
+  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${advice?.guidance?.evidence && advice.guidance.location !== advice.guidance.quests && advice.guidance.key === s.key ? ` <small data-guidance-source>${esc(advice.guidance.evidence)}</small>` : ""}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
   // Classic rule: at or below this quest/mob level you get no experience.
   const greyAt = (lvl) => (lvl <= 5 ? 0 : lvl <= 39 ? lvl - 5 - Math.floor(lvl / 10) : lvl - 1 - Math.floor(lvl / 5));
@@ -461,6 +461,8 @@ window.NowView = (() => {
       <div class="now-task-stack">
       ${priorityPin && (a.automaticPlan || a.recovery) ? `<article class="now-card now-next">${automaticPlanControls(a.automaticPlan)}${recoveryNote(a.recovery)}${automaticOptions(a)}</article>` : ""}
       ${priorityPin || livingCard(a,first,savedAt,rankedPin && first?.questId === pin?.questId ? pinKey : first?.key)}
+      ${!priorityPin && !window.CommandCenter?.discoveryEnabled?.(activeId()) && a.profileId === activeId()
+        ? window.CampaignView?.beforeLeaving?.(a.preparation, a.profileId, esc) || "" : ""}
       ${priorityPin ? "" : more}
       ${expeditionCard(a)}${loopAction(a)}
       ${showPinAlongsideNext ? objective : ""}
@@ -520,7 +522,10 @@ window.NowView = (() => {
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     const oldMode = b.querySelector?.("[data-living-mode]")?.textContent;
     const tripOwner = b.querySelector?.("[data-living-trip][open]")?.dataset?.livingTrip;
+    const openOwner = b.querySelector?.(".departure details[open]")?.closest("[data-departure-owner]")?.dataset.departureOwner;
     b.innerHTML = body();
+    const secondary = b.querySelector?.(".departure details");
+    if (secondary && openOwner && openOwner === activeId()) secondary.open = true;
     const trip = b.querySelector?.("[data-living-trip]");
     if (tripOwner && tripOwner === trip?.dataset?.livingTrip) trip.open = true;
     if (oldMode !== b.querySelector?.("[data-living-mode]")?.textContent)
@@ -686,7 +691,28 @@ window.NowView = (() => {
         e.stopPropagation();
         return;
       }
-      const shortcut = e.target.closest("[data-living-jump]")?.dataset.livingJump;
+      const departure = e.target.closest("[data-departure-owner]");
+      if (departure && (departure.dataset.departureOwner !== activeId() || root !== mountedFor || window.characterSelectionPending?.())) {
+        e.stopPropagation();
+        return;
+      }
+            const find = e.target.closest("[data-departure-find]");
+      if (departure && find) {
+        const owner = loadedFor;
+        void api.levelingAdvice().then(fresh => {
+          if (window.characterSelectionPending?.() || root !== mountedFor || !find.isConnected || owner !== activeId()) return;
+          const row = fresh.profileId === owner && fresh.preparation?.find(item =>
+            item.kind === "gather" && item.findId === find.dataset.departureFind);
+          if (!row || window.CommandCenter?.discoveryEnabled?.(owner)) {
+            window.toast?.("This stop changed. Check your latest plan.");
+            return;
+          }
+          if (window.WorldMapView?.focus({mapId:row.mapId, findId:row.findId, advisorProfile:owner}))
+            document.querySelector('[data-nav="world-map"]')?.click();
+        }).catch(() => window.toast?.("Could not check your latest plan."));
+        return;
+      }
+            const shortcut = e.target.closest("[data-living-jump]")?.dataset.livingJump;
       if (shortcut) {
         if (window.characterSelectionPending?.() || root !== mountedFor || loadedFor !== activeId()) return;
         const target = root.querySelector(({log:".now-questlog",train:"[data-living-train]",zones:"[data-living-zones]",

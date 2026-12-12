@@ -42,6 +42,16 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 
 ## 2.5 · Character intelligence
 
+In development on the character-intelligence branch
+
+- Now, World Map and local Companion answers use the same next action and distinguish the source of the position from the source of the quest log. Recheck the current stop before navigating.
+- Before you go uses the selected character's stat weights, matching client items, saved bags, quest rewards, profession plan and training outlook. It presents one suggestion first and up to two more on request. No equipment changes or purchases are automatic.
+- Use personal herb and mining finds only on the same map within 0.04 normalized map units of a documented stop. A recorded gathering position is approximate. Its distance is a map comparison and says nothing about walkability or spawn status.
+- For this panel use saves and bag observations under seven days old for gear, profession observations under seven days old for gathering, and recorded finds under thirty days old. Keep optional errands quiet during wrap-up. Require a fresh observation before declaring a shortage resolved.
+- Reproduce the desktop handoff with `node scripts/site-screenshots.cjs work/character25 --shots scripts/character-preparation-shots.cjs --size 1330x870`. The fixture checks a personal find and switches to a different faction.
+
+Remaining work includes complete loadout and crafting comparisons, cross-character controls and in-game verification. The full milestone scope follows.
+
 - Explain gear and loadout comparisons with player weights, class goals, quest rewards, crafting and upcoming options.
 - Connect profession trees, inventory, vendor supplies, recipe progression, trainer timing and shopping lists. Only decrement needs from new observations. Show reputation opportunities alongside existing goals.
 - Opt-in alt inventory and profession comparisons with owner and save age. Build illustrated class sheets and crafting views.

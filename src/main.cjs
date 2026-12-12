@@ -851,7 +851,8 @@ app.whenReady().then(async () => {
     // Quick answers (no model): the same advice as Now. `leveling` is created just below.
     advise: (profileId) => {
       const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
-      return adventureDecision(profileId, advice);
+      const decision = adventureDecision(profileId, advice);
+      return { ...decision, preparation: preparationFor(profileId, decision) };
     },
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: {
@@ -1170,6 +1171,22 @@ app.whenReady().then(async () => {
     const guidance = require("./core/guidance-decision.cjs").guidanceDecision(profileId, decision, frame);
     return { ...decision, living, guidance };
   }
+  const { createComparisons, prepare } = require("./core/character-preparation.cjs");
+  const compareItems = createComparisons();
+  function preparationFor(profileId, advice) {
+    if (!profileId || activeOwner() !== profileId || advice.status !== "ok") return [];
+    const profile = leveling.profile(profileId);
+    const campaign = currentCampaign(profileId);
+    const weights = profileWeights(profile);
+    let items = {};
+    if (profile && !advice.character.dead && !(advice.living?.live && advice.living.quiet)) {
+      try {
+        items = compareItems(profile, advice.nextAction, gameData, weights,
+          id => leveling.reference(profile)?.details(profile, id));
+      } catch { /* Game tables may be unavailable while the client updates. */ }
+    }
+    return prepare(profile, { ...advice, profileId }, campaign, { ...items, custom: !!weights });
+  }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
     const advice = adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
@@ -1177,8 +1194,9 @@ app.whenReady().then(async () => {
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
     const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
-    return { ...advice, profileId, log,
-      campaign: currentCampaign(profileId),
+    const campaign = currentCampaign(profileId);
+    const preparation = preparationFor(profileId, advice);
+    return { ...advice, profileId, log, preparation, campaign,
       cooperative: cooperative && { ...cooperative, stop: partyStop },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });

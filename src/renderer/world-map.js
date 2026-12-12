@@ -1470,7 +1470,12 @@ window.WorldMapView = (() => {
       if (pendingFocus && wanted !== pendingFocus) return;
       if (m.mapId !== model?.mapId || m.profileId !== model?.profileId) { questReveal = null; selected = null; focused = null; stopReplay(); }
       if (m.mapId !== model?.mapId) view = { zoom: 1, cx: 0.5, cy: 0.5 };
-      model = m; mapId = m.mapId; error = "";
+            model = m; mapId = m.mapId; error = "";
+      const find = pendingFocus?.findId && model.pins.find(p => p.kind === "find" && p.id === pendingFocus.findId);
+      if (pendingFocus?.findId && !find) {
+        pendingFocus = null;
+        window.toast?.("This gathering spot is no longer in your records.");
+      }
       if (pendingFocus && pendingFocus.mapId === m.mapId) {
         // An objective area from the quest page: the matching area, else a marked spot.
         const f = pendingFocus;
@@ -1490,7 +1495,7 @@ window.WorldMapView = (() => {
         const f = pendingFocus;
         const quest = questTarget(f, f.goal);
         const automatic = Boolean(f.fitLoop && !questDetailsHidden());
-        const real = f.npcId && !f.advisorKey && !f.opportunityId && !f.upcomingSignature ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null;
+        const real = find || (f.npcId && !f.advisorKey && !f.opportunityId && !f.upcomingSignature ? model.pins.filter((p) => p.npcId === f.npcId && (!f.fitLoop || Math.hypot(p.x - f.x, p.y - f.y) < 0.005)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] : null);
         const pin = real || { id: "focus", kind: f.kind || (f.npcId ? "npc" : "instance"), npcId: f.npcId || undefined, label: f.label, sub: f.sub || null, mapId: m.mapId, x: f.x, y: f.y, source: f.source || (f.kind || f.npcId ? "From your advisor" : "Classic-era baseline (approximate entrance)"),
           ...(quest ? { questId: f.questId || f.goal?.questId, questTitle: f.questTitle } : {}),
           ...(f.objectivePoint ? { objectivePoint: true, source: "From your quest page" } : {}),

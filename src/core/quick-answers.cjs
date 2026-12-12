@@ -201,7 +201,9 @@ function nextAnswer(advice) {
     out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
       expedition?.status === "pinned" ? "Your pinned quest takes priority." : step.choiceReason,
       `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
-    return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
+    const suggestion = advice.preparation?.[0];
+    if (suggestion) out.push("**Before you go · " + suggestion.title + "** " + suggestion.detail);
+        return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
   }
   const steps = recommendSteps(advice).filter(step => step.kind !== "zone").slice(0, 3).map(step => {
     const point = step.where && step.kind !== "turnin" ? ` · ${step.where.mapName || "Map " + step.where.mapId} ${pct(step.where.x)}, ${pct(step.where.y)}` : "";

@@ -218,4 +218,4 @@ function registerKnowledgeHandlers({
     return ai.approvedProfile(p, { knowledge: knowledge.index(p), prompt, reportedLocation });
   });
 }
-module.exports = { registerKnowledgeHandlers };
+module.exports = { registerKnowledgeHandlers, enrichRewards };
