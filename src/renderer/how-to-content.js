@@ -207,7 +207,7 @@
 
   topic("craft", "professions", "preparation", "Plan a recipe and find ingredients", "profession coach workshop recipe book reagents herb mining gather craft materials trainer",
     ["Open Adventure → Professions and choose the profession and recipe you want.",
-     "Set the number of crafts and compare what you carry with the missing reagents. Follow Crafting order from top to bottom. Compare my characters shows local stock and recipes from the past seven days for this visit. Other characters’ supplies never reduce your shopping list.",
+     "Set the number of crafts and compare what you carry with the missing reagents. Follow Crafting order from top to bottom. Compare my characters shows local stock and recipes from the past seven days for this visit. Other characters’ supplies never reduce your shopping list. Expand Ask for materials to review and copy a chat message about missing items.",
      "Open a material’s available source or add the checklist to a plan. Check World Map for dated gathering records."],
     "A historical gathering mark shows where a material was observed. Check the area yourself for current availability.");
   topic("craft", "find-item", "ledger", "Find an item across your characters", "where is my item bags bank mail inventory alt storage search",
@@ -245,7 +245,7 @@
      "Open the related plan or use the Guild page to review an event and sign up."]);
   topic("groups", "party", "party", "Plan and quest with a party", "tank healer dps party board lfg party guide group shared quest",
     ["Open Plans → Party to set a plan, roles or a realm-board listing.",
-     "Open Find a partner to draft an invitation. Choose an activity or available live quest and a time. Copy message leaves sending to you.",
+     "Open Find a partner to draft an invitation. Choose an activity or available live quest and a time. Paste it in game yourself. After agreeing, use Start team-up for a private timed checklist on Party, Now and World Map. It ends when you switch characters or close BF.",
      "Choose your role and turn on the realm party board to see a group that needs your role within five player levels. Review Copy introduction and paste it in WoW yourself.",
      "In WoW, use /bf party guide on to see up to three shared quests. Look under On the horizon on Now or World Map. Use /bf party guide off to stop suggestions.",
      "Use Show shared quest on map from the outlook when BF verifies a point for your current stage."]);

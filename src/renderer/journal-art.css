@@ -304,3 +304,9 @@ body[data-faction="horde"] {
 .bf-forecast progress {width:100%;accent-color:#664583;margin:5px 0}
 .skill-cards > :last-child:nth-child(odd) {grid-column:1 / -1}
 .skill-ledger .shop-list .shop-item > b {color:#62400f}
+
+.bf-material-request {padding:12px 16px; background:#f4e6c6; border:1px solid #96774b; border-radius:6px; margin-block:12px}
+.bf-material-request :is(summary,p,span) {color:#432e1a;text-shadow:none}
+.bf-material-request summary {font-weight:bold;cursor:pointer}
+.bf-material-request > div {display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px}
+.bf-material-request span {user-select:text;flex:1 1 220px;overflow-wrap:anywhere}

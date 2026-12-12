@@ -95,7 +95,20 @@ function shortPath(target) {
       window.dispatchEvent(new Event("bf-live-status"));
     });
     assert.doesNotMatch(await invite.innerText(),/Long|Ready to hand in/);
-    await invite.locator("summary").click();
+    await invite.locator("[data-team-start]").click();
+    const session=page.locator("[data-team-up]");
+    assert.match(await session.innerText(),/15 min left/);
+    await session.locator("[data-team-next]").click();
+    assert.match(await session.innerText(),/materials/);
+    for(const route of ["now","world-map"]){
+      await navigate(page,route);
+      assert.match(await session.innerText(),/materials/);
+    }
+    await session.screenshot({path:path.join(evidence,"team-up.png")});
+    await session.locator("[data-team-end]").click();
+    assert.equal(await session.innerText(),"");
+    await party();
+    if(await invite.evaluate(el=>el.open))await invite.locator("summary").click();
     await page.evaluate(()=>document.querySelector('.main').scrollTo(0,0));
     assert.equal(await page.locator('.party-role-art svg').count(),4,'Each role has its own illustrated insignia');assert.match(await page.locator('[data-party]').innerText(),/Equipment.*Known empty/s);assert.match(await page.locator('.party-source').innerText(),/saved|addon/i);
     assert.equal(await page.getByLabel('Your chosen role',{exact:true}).inputValue(),'unspecified');await capture('alliance-full');

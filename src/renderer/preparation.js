@@ -160,6 +160,35 @@ window.Preparation = (() => {
     window.LedgerView.reviewSavings({profileId, copper, character:model.character.name, recipe:model.selectedRecipe.name, crafts:model.shoppingList.crafts});
     return true;
   }
+  function materialMessages(m) {
+    const list=m?.shoppingList;
+    if(!m?.batchCurrent || !list?.rows?.length || !m.selectedRecipe || list.rows.some(row=>row.projectedPurchase==null))return [];
+    const missing=list.rows.filter(row=>row.projectedPurchase>0 && !row.steps?.length);
+    const limit=240, encoder=new TextEncoder();
+    const safe=value=>typeof value==="string"&&value.trim()&&!/[|\p{C}\p{Zl}\p{Zp}]/u.test(value);
+    if(!safe(m.selectedRecipe.name)||!missing.length||missing.some(row=>!safe(row.name)||!Number.isSafeInteger(row.projectedPurchase)))return [];
+    const prefix="Can anyone help with ", suffix=" for "+m.selectedRecipe.name+"?";
+    const messages=[];
+    let line="";
+    for(const row of missing){
+      const part=row.projectedPurchase+" × "+row.name;
+      if(encoder.encode(prefix+part+suffix).length>limit)return [];
+      const next=line?line+", "+part:part;
+      if(encoder.encode(prefix+next+suffix).length>limit){
+        messages.push(prefix+line+suffix);
+        line=part;
+      }else line=next;
+    }
+    return [...messages,prefix+line+suffix];
+  }
+  function materialRequest(m){
+    const messages=materialMessages(m);
+    if(!messages.length)return "";
+    return `<details class="bf-material-request"><summary>Ask for materials · review message</summary>
+      <p>Based on your saved bag shortfall after planned crafts. Check storage first. Paste in chat yourself.</p>
+      ${messages.map((line,i)=>`<div><span data-material-text>${esc(line)}</span>
+      <button type="button" data-material-copy="${i}">Copy message${messages.length>1?" "+(i+1):""}</button></div>`).join("")}</details>`;
+  }
   function batchPath(m){
     const list=m.shoppingList;
     if(!list?.rows?.length || !m.selectedRecipe)return "";
@@ -208,7 +237,7 @@ window.Preparation = (() => {
       :`<article class="skill-next skill-unknown"><span class="skill-seal" aria-hidden="true">✧</span><div><span class="eyebrow">BEST NEXT RECIPE</span><h3>No skill-up recipe observed</h3><p>Open ${esc(m.profession.name)} in game once, or train new recipes. Grey recipes no longer give skill-ups.</p></div></article>`;
     const count=c?`<article class="skill-countdown skill-${esc(c.color)}"><span class="eyebrow">SKILL-UP COUNTDOWN · ESTIMATE</span><div class="skill-countdown-numbers"><span><b>${c.rank}</b><small>now</small></span><span class="skill-countdown-mid">${c.craftsToCap===null?"—":`≈${c.craftsToCap}`}<small>${c.status==="at-cap"?"at your cap":c.craftsToCap===null?"crafts unknown":`craft${c.craftsToCap===1?"":"s"} to ${c.maxRank}`}</small></span><span><b>${c.maxRank}</b><small>trainer cap</small></span></div><progress class="skill-countdown-track" aria-label="Skill toward your current cap" value="${c.rank}" max="${c.maxRank||1}">${c.rank} / ${c.maxRank}</progress><p>${c.craftsToNextPoint?`Next point in about ${c.craftsToNextPoint} craft${c.craftsToNextPoint===1?"":"s"} (≈${c.craftsPerPoint} per point). `:""}${esc(c.detail)}</p></article>`:"";
     const shop=workshopShopping(m.shoppingList);
-    return `<section class="skill-ledger" data-skill-ledger><div class="workshop-section-heading"><div><span class="eyebrow">SKILL-UP COLOURS · ${esc(m.profession.name.toUpperCase())}</span><h2>Read the colours before you craft.</h2></div><span class="skill-legend"><i class="skill-orange" aria-hidden="true"></i>Orange always <i class="skill-yellow" aria-hidden="true"></i>Yellow usually <i class="skill-green" aria-hidden="true"></i>Green rarely <i class="skill-grey" aria-hidden="true"></i>Grey never</span></div><div class="skill-chips">${shown.map(chip).join("")||'<p class="workshop-caveat">No learned recipes observed for this profession yet.</p>'}${chips.length>shown.length?`<small class="skill-more">${chips.length-shown.length} more in the recipe list above.</small>`:""}</div><div class="skill-cards">${rankCheckpoint(m)}${atCap?"":next}${count}</div>${batchPath(m)}${shop}</section>`;
+    return `<section class="skill-ledger" data-skill-ledger><div class="workshop-section-heading"><div><span class="eyebrow">SKILL-UP COLOURS · ${esc(m.profession.name.toUpperCase())}</span><h2>Read the colours before you craft.</h2></div><span class="skill-legend"><i class="skill-orange" aria-hidden="true"></i>Orange always <i class="skill-yellow" aria-hidden="true"></i>Yellow usually <i class="skill-green" aria-hidden="true"></i>Green rarely <i class="skill-grey" aria-hidden="true"></i>Grey never</span></div><div class="skill-chips">${shown.map(chip).join("")||'<p class="workshop-caveat">No learned recipes observed for this profession yet.</p>'}${chips.length>shown.length?`<small class="skill-more">${chips.length-shown.length} more in the recipe list above.</small>`:""}</div><div class="skill-cards">${rankCheckpoint(m)}${atCap?"":next}${count}</div>${batchPath(m)}${materialRequest(m)}${shop}</section>`;
   }
   function packingEvidence(p, now = Date.now()) {
     const savedAt = p?.source?.kind === "wow-addon" ? Date.parse(p.source.updatedAt) : NaN;
@@ -281,6 +310,17 @@ window.Preparation = (() => {
     // Recipe book, skill path, who can craft it and cooking share this page (recipe-book.js).
     window.RecipeBookView?.init(host.root);
     host.root.addEventListener("click",e=>{
+      const copy=e.target.closest("[data-material-copy]");
+      if(copy){
+        const text=materialMessages(model)[Number(copy.dataset.materialCopy)];
+        if(!active()||host.characterPending?.()||!workshopCurrent()||!model?.character?.id||
+           model.character.id!==host.profileId()||!text||copy.parentElement.querySelector("[data-material-text]")?.textContent!==text){
+          host.notify?.("Your materials changed. Review the new shopping list.");return;
+        }
+        void navigator.clipboard.writeText(text).then(()=>host.notify?.("Copied. Paste in WoW chat when ready."),
+          ()=>host.notify?.("Select the message and copy it manually."));
+        return;
+      }
       if(e.target.closest("[data-compare-roster]")){
         if(!active()||loading||!model||modelSignature!==currentSignature())return;
         compareOwner=model.compareRoster?null:host.profileId();

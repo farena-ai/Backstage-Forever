@@ -82,8 +82,8 @@ window.Party = (() => {
         </select></label>
         <label>Time <select data-invite-time data-party-control="minutes">${durations.map(n=>`<option${n===invite.minutes?" selected":""} value="${n}">${n} min</option>`).join("")}</select></label>
         <p data-invite-preview aria-live="polite">${esc(draftText())}</p>
-        <small>Private draft. Paste into WoW chat yourself. No names or coordinates added.</small>
-      </div><button type="button" data-invite-copy data-party-control="copy-invite">Copy message</button></div></details>`;
+        <small>Private draft. Paste into WoW chat yourself. No names or coordinates added. Once you agree, start a local timer and checklist.</small>
+      </div><button type="button" data-invite-copy data-party-control="copy-invite">Copy message</button><button type="button" data-team-start data-party-control="start-team">Start team-up</button></div></details>`;
   }
   function refreshInvite(){
     const el=host.root.querySelector("[data-party-invite]");
@@ -113,10 +113,16 @@ window.Party = (() => {
       el.querySelector("[data-invite-preview]").textContent=draftText();
     });
     host.root.addEventListener("click",async event=>{
-      if(!active()||!event.target.closest("[data-invite-copy]"))return;
+      if(!active()||!event.target.closest("[data-invite-copy],[data-team-start]"))return;
       const text=draftText();
       if(!text||text!==host.root.querySelector("[data-invite-preview]")?.textContent){
         refreshInvite();host.notify("Your quest changed. Review the message again.");return;
+      }
+      if(event.target.closest("[data-team-start]")){
+        const questId=invite.goal?window.LiveLink.status().frame.questLog?.find(q=>q.complete===false)?.id:null;
+        if(invite.goal&&!questId){host.notify("Check the live quest log first.");return;}
+        window.TeamUp.start(profile(),invite.goal||activities[invite.activity],invite.minutes,questId,invite.activity);
+        return;
       }
       try{await navigator.clipboard.writeText(text);host.notify("Copied. Paste in WoW chat when ready.");}
       catch{host.notify("Select the message and copy it manually.");}

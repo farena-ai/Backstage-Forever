@@ -268,6 +268,12 @@ function shortPath(target) {
     assert.match(await shopping.innerText(), /If buying the whole shortfall: 1 · Estimated cost 42c · Saved AH buyout/);
     assert.match(await shopping.innerText(), /Own storage, last seen: bank 10/);
     assert.doesNotMatch(await shopping.innerText(), /Alt stock/);
+    const request=page.locator(".bf-material-request");
+    await request.locator("summary").click();
+    const message=await request.locator("[data-material-text]").first().innerText();
+    assert.match(message,/1 × Sunleaf/);
+    assert.doesNotMatch(message,/Vaelric|Aeralyn|Synthetic Realm|bank|bags/);
+    await request.locator("summary").click();
     await page.locator("[data-compare-roster]").click();
     await page.locator('[data-compare-roster][aria-pressed="true"]').waitFor();
     assert.match(await shopping.innerText(), /Alt stock, last seen: Vaelric \(Synthetic Realm\) · bags 99/);
