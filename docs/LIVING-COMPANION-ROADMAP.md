@@ -1,6 +1,6 @@
 # Backstage Forever living companion roadmap
 
-This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.2 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.3 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
 
 ## 2.1 · The Living Companion
 
@@ -29,6 +29,8 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 - Adaptive map layers for leveling bands, quests, class trainers, gathering skill, reputation, crafting, exploration and dungeon prerequisites. Retain manual overrides. Distinguish observed objects, personal history, community reports and reference points.
 - Animated route trails and completion, zone transitions, directional connections, zoom-aware labels, illustrated NPC cards and destination previews.
 - Personal world memory and ghost trails. Compare previous, most productive and recommended gathering routes. Offer history deletion and explicit retention controls. No spawn promises.
+
+2.3 highlights visible pins without overriding layer choices. Compare the latest visit with the most nearby recorded finds among the last twelve visits in the zone. Suggested connections use saved skill and map coordinates. They cannot establish terrain, yield or current spawns. History stays opt-in and local.
 
 ## 2.4 · Personal Companion
 

@@ -6,6 +6,7 @@ window.FieldDispatchDesktop = (() => {
     ledger: ["ledger", "Open Ledger", "Inventarbuch öffnen"],
     badges: ["badges", "Open Badges", "Abzeichen öffnen"],
     now: ["now", "Open Now", "Jetzt öffnen"],
+    "world-map": ["world-map", "Open World Map", "Weltkarte öffnen"],
     "guided-route": ["guided-route", "Open Guided Route", "Geführte Route öffnen"],
     atlas: ["dungeons", "Open Instance Atlas", "Instanzatlas öffnen"],
   };

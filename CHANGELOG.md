@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0 - Living World
+
+- Added adaptive map highlights, painted destination previews, directional trails and local visit comparisons. See [2.3.0](docs/releases/2.3.0.md).
+
 ## 2.2.0 - Adventure Intelligence
 
 - Added live trip previews, nearby errands, recovery guidance and return points. See [2.2.0](docs/releases/2.2.0.md).

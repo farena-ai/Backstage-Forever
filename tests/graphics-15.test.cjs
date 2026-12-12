@@ -10,7 +10,8 @@ test("J19: the route to a dialed-in target flows and the target pulses, still un
   assert.match(s, /ctx\.lineDashOffset = -\(flow % 18\)/);
   assert.match(s, /prefers-reduced-motion: reduce/);
   assert.match(s, /const pulse = still\(\) \? 0 :/);
-  assert.match(s, /if \(!focused \|\| !canvas\?\.isConnected \|\| still\(\) \|\| document\.hidden\) return;/, "the loop stops when nothing is dialed in or the page is hidden");
+  assert.match(s, /const hasFlow = \(\) => focused \|\|/, "a dialed-in target enables animation");
+  assert.match(s, /if \(!hasFlow\(\) \|\| !canvas\?\.isConnected \|\| still\(\) \|\| document\.hidden\) return;/, "the loop stops when no route is active or the page is hidden");
   assert.match(s, /ctx\.ellipse\(0, 0, 3\.6, 2, 0, 0, 7\)/, "footprints");
 });
 

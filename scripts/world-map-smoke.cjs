@@ -91,6 +91,17 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     assert.equal(st.mapId, 1413);
     assert.ok(st.counts["quest-turnin"] >= 1, "turn-in pin");
     assert.ok(st.counts["quest-giver"] >= 5 && st.counts.flight >= 1 && st.counts.vendor >= 5);
+    const world=page.locator("[data-wm-world]");
+    await world.waitFor();
+    const lens=world.locator("[data-wm-lens]");
+    await lens.selectOption("quests");
+    assert.equal(await world.locator("[data-wm-preview]").isEnabled(),true);
+    await world.locator("summary").click();
+    await world.screenshot({path:path.join(capture,"living-world.png")});
+    await world.locator("summary").click();
+    await lens.selectOption("off");
+    assert.equal(await world.locator("[data-wm-preview]").isDisabled(),true);
+    await lens.selectOption("auto");
     const legend = page.locator("[data-wm-legend]");
     const layerGroups = {
       Questing: ["quest-turnin", "quest-objective", "objective-area", "quest-giver"],
@@ -298,8 +309,17 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     });
     await page.mouse.move(5, 5);
     await page.waitForFunction(() => window.mapPointerAway && !document.querySelector("[data-card-npc]:hover"));
-    await npcName.hover();
-    await page.locator(".hover-card.hc-kind-npc").waitFor({ timeout: 6000 });
+    // A shell repaint may replace the results row between pointer entry and the delayed tooltip.
+    const tooltip = page.locator(".hover-card.hc-kind-npc");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await npcName.hover();
+      try { await tooltip.waitFor({ timeout: 6000 }); break; }
+      catch (error) {
+        if (attempt || error.name !== "TimeoutError") throw error;
+        await page.mouse.move(5,5);
+        await page.waitForFunction(() => !document.querySelector("[data-card-npc]:hover"));
+      }
+    }
     assert.match(await page.locator(".hover-card.hc-kind-npc").innerText(), /Trainer|skill/i);
     await page.screenshot({ path: path.join(capture, "world-map-npc-hover.png") });
     await page.mouse.move(5, 5);
