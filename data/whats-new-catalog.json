@@ -9780,6 +9780,54 @@
           "text": "Choose what to share again. Character sharing starts off for everyone in 2.4. Enable Use my active character in Companion to include character context for desktop and in-game questions. Learned patterns stay local."
         }
       ]
+    },
+    {
+      "version": "2.4.1",
+      "channel": "stable",
+      "source": "docs/releases/2.4.1.md",
+      "title": "Backstage Forever 2.4.1 — Faction Journals",
+      "changes": [
+        {
+          "id": "faction-journals",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "A journal for each faction. Switch characters to see a mountain citadel for Alliance or a canyon stronghold for Horde. The wide header distinguishes live and saved locations. Ten painted icons mark your main destinations."
+        },
+        {
+          "id": "faction-journal-legibility",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "world-map",
+          "section": "Changes",
+          "text": "Read the fine print. Stronger contrast makes map labels, travel notes, crafting estimates and progress easier to read. Open Quests to see the new illustrated quest ledger."
+        },
+        {
+          "id": "faction-journal-compact",
+          "kind": "fixed",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Keep actions in reach. Compact layouts leave more room for sending a question, copying a quest marker and adding a shopping checklist. Native menus have a solid background in light and dark mode."
+        },
+        {
+          "id": "faction-journal-trim",
+          "kind": "improved",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Bring your colors into the game. The Command Dock and recap frames use faction trim. After the addon updates, reload the WoW interface or log back in to see the changes."
+        }
+      ]
     }
   ],
   "excluded": [
