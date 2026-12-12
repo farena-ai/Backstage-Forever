@@ -520,6 +520,17 @@ const EVENT = (over = {}) => ({ id: "mc7k2m9q", version: 1, creator: BRUNA, edit
       fake.putListing("Thunder Hold", "horde", { id: "cyracyracyra0001", kind: "lfg", who: CYRA, level: 58, class: "mage", roles: ["damage"], place: "sm", note: "Any wing, have the key", need: null, at: iso(Date.now()) });
       fake.putListing("Thunder Hold", "horde", { id: "dorndorndorn0001", kind: "lfm", who: { name: "Dorn", realm: "Thunder Hold" }, level: 60, class: "rogue", roles: ["damage"], place: "ubrs", note: "Need a tank and two healers", need: { tank: 1, healer: 2, damage: 0 }, at: iso(Date.now()) });
       await page.waitForFunction(() => document.querySelectorAll("[data-lg-listing]").length === 2);
+      await page.locator('[data-party-role="tank"]').click();
+      const pick = page.locator("[data-group-pick]");
+      await pick.waitFor({timeout:10000});
+      assert.match(await pick.innerText(), /Dorn/);
+      assert.match(await pick.locator("button").getAttribute("data-text"), /^\/w Dorn Hi! Still looking for tank/);
+      await pick.locator("button").click();
+      await pick.getByText("Copied", { exact:true }).waitFor({timeout:5000});
+      assert.match((await app.evaluate(()=>globalThis.liveFixture.copied)).at(-1), /^\/w Dorn Hi! Still looking for tank/);
+      await shotsOf("group-pick-en", "[data-group-pick]");
+      await page.locator('[data-party-role="damage"]').click();
+      await pick.waitFor({state:"detached",timeout:10000});
       // Post: the first time a card says what others will see.
       await page.locator('[data-lg-board="on"] details[data-lg-details="post"] > summary').click();
       const form = page.locator("[data-lg-listing-form]");

@@ -288,6 +288,8 @@ body[data-faction="horde"] {
   background:linear-gradient(105deg,#0b1019 4%,#10151bf0 46%,#110e1499),url("art/heroes/talents.webp") center 40% / cover;
   box-shadow:inset 0 0 26px #09070b88;
 }
+.bf-path[data-group-pick] {background-image:linear-gradient(95deg,#081423 5%,#081423da 52%,#08142377),url("art/heroes/party.webp")}
+.bf-path[data-group-pick] h3 {color:#ffda91; margin:0}
 .bf-path.bf-batch {background-image:linear-gradient(95deg,#171009 5%,#1b1009c9 50%,#17100a55),url("art/heroes/professions.webp")}
 .bf-path > div {flex:1 1 260px; min-width:0; overflow-wrap:anywhere}
 .bf-path img {filter:drop-shadow(0 3px 6px #000)}

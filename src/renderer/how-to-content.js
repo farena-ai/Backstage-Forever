@@ -245,6 +245,8 @@
      "Open the related plan or use the Guild page to review an event and sign up."]);
   topic("groups", "party", "party", "Plan and quest with a party", "tank healer dps party board lfg party guide group shared quest",
     ["Open Plans → Party to set a plan, roles or a realm-board listing.",
+     "Open Find a partner to draft an invitation. Choose an activity or available live quest and a time. Copy message leaves sending to you.",
+     "Choose your role and turn on the realm party board to see a group that needs your role within five player levels. Review Copy introduction and paste it in WoW yourself.",
      "In WoW, use /bf party guide on if you want shared quest progress with party members who opt in.",
      "Use Show shared quest on map from the outlook when BF verifies a point for your current stage."]);
   topic("groups", "guild", "guild", "Link a guild, sign up, or view a rally", "guild link discord bot invite code /bf guild link permissions sign up rally officer",

@@ -707,3 +707,27 @@ test("a damaged or hostile state file never costs the app: bad rows are dropped 
   assert.deepEqual(empty.view().guilds, []);
   empty.stop();
 });
+
+test("cached listings expire locally and a late browse cannot cross board switches", async () => {
+  const fake = await fakeLive().listen(), d = desktop(fake, { live: false });
+  try {
+    const s = d.service;
+    s.setBoardPlace({ realm:"Thunder Hold", faction:"Horde" });
+    await s.setBoard(true);
+    const now = Date.now();
+    s.now = () => now;
+    for (const [id, offset] of [["valid", 1], ["stale", G.LISTING_LIFE], ["future",-1]]) {
+      s.board.listings.set(id,{ id, at:new Date(now-offset).toISOString() });
+    }
+    assert.deepEqual(s.boardView().listings.map(l=>l.id),["valid"]);
+    let resolve;
+    s.call = () => new Promise(done=>{resolve=done;});
+    const read = s.browse();
+    await s.setBoard(false);
+    await s.setBoard(true);
+    resolve({ listings:[] });
+    assert.equal((await read).status,"stale");
+    assert.deepEqual(s.boardView().listings,[]);
+    assert.equal(s.boardView().loadedAt,null);
+  } finally { d.stop(); await fake.close(); }
+});
