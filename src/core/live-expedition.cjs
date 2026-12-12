@@ -12,6 +12,7 @@ const WRAP_UP_MS = 5 * 60_000;
 const CHOICES = {
   "accepted-detour": "You chose to make this hand-in first. Your previous route is still available.",
   "continue-chain": "The next quest in this chain is in your live quest log.",
+  group: "Following your party leader’s shared quest order.",
   pinned: "Your pinned quest takes priority.",
   "existing-stop": "You’re still on course for this stop.",
   "requested-repair": "You included a repair stop.",
@@ -96,7 +97,7 @@ function repairStop(pack, profile, here) {
   };
 }
 
-function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, repair = null, confirm = null, linkedQuest } = {}) {
+function updateExpedition(session, advice, recommendations, { now = Date.now(), pinnedQuest = null, groupQuest = null, repair = null, confirm = null, linkedQuest } = {}) {
   const { character, log } = advice;
   const deadline = session.automatic ? Infinity : session.endsAt;
   const wrapUp = deadline - now <= WRAP_UP_MS;
@@ -156,9 +157,10 @@ function updateExpedition(session, advice, recommendations, { now = Date.now(), 
   const choices = [
     ["accepted-detour", session.detourQuest && accepted],
     ["pinned", candidates.find(step => step.questId === pinnedQuest)],
+    ["group", groupQuest && candidates.find(step => step.questId === groupQuest && step.source === "live")],
     ["continue-chain", chainStep],
     ["wrap-up", finalHandIn],
-    [["pinned", "wrap-up", null].includes(session.nextChoice) ? "existing-stop" : session.nextChoice, !moved && candidates.find(step => step.key === session.nextKey)],
+    [["group", "pinned", "wrap-up", null].includes(session.nextChoice) ? "existing-stop" : session.nextChoice, !moved && candidates.find(step => step.key === session.nextKey)],
     ["requested-repair", candidates.find(step => step.kind === "repair")],
     ["same-zone", candidates.find(step => step.where.mapId === liveMap)],
     ["shared-priority", candidates[0]],

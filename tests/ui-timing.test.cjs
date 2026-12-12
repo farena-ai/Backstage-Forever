@@ -151,14 +151,18 @@ test("renamed plan focus waits for its current guarded paint after autosave", { 
   await page.getByRole("button", { name: "Create plan", exact: true }).click();
   await page.getByLabel("Plan name").fill("Keyboard transfer title");
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
-  await page.locator("[data-company-journey]").last().getByLabel("Plan title").waitFor();
-  const wrongDelete = page.locator("[data-company-journey]").last().getByRole("button", { name: "Delete plan Keyboard transfer title", exact: true });
+  // Until the second save paints, first() and last() both point to the original plan.
+  const originalCard = page.locator(`[data-company-journey="${id}"]`);
+  const otherCard = page.locator(`[data-company-journey]:not([data-company-journey="${id}"])`);
+  await otherCard.getByLabel("Plan title").waitFor();
+  assert.notEqual(await otherCard.getAttribute("data-company-journey"), id);
+  const wrongDelete = otherCard.getByRole("button", { name: "Delete plan Keyboard transfer title", exact: true });
   await wrongDelete.focus();
   let wrongCompleted = false;
   const scopedOwnership = waitForCompanyTitleFocus(page, id, "Keyboard transfer title").then(value => { wrongCompleted = true; return value; });
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.equal(wrongCompleted, false, "A focused same-name Delete in another plan cannot acknowledge this card");
-  await page.locator("[data-company-journey]").first().getByRole("button", { name: "Delete plan Keyboard transfer title", exact: true }).focus();
+  await originalCard.getByRole("button", { name: "Delete plan Keyboard transfer title", exact: true }).focus();
   assert.equal((await scopedOwnership).focused, true);
 }));
 

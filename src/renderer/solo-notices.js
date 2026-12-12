@@ -21,6 +21,13 @@ window.SoloNoticeView = (() => {
     const consent = section.querySelector("[data-solo-public-consent]");
     const publish = section.querySelector("[data-solo-public-publish]");
     if (!Number.isSafeInteger(questId)) section.querySelector("[data-solo-public-post]").hidden = true;
+    const purpose = section.querySelector("[data-meet-purpose]");
+    purpose?.addEventListener("change", () => { consent.checked=false; syncPublish(); });
+    const caption = row => (row.purpose==="mentor"?"Mentor available · ":row.purpose==="learner"?"Help requested · ":"")+row.title;
+    const watch = section.querySelector("[data-watch-zone]");
+    watch?.addEventListener("click", () => {
+      if (isCurrent()) status.textContent = window.SocialProgress.watch(scope);
+    });
     let pending = false, expiry = null;
 
     function show(view) {
@@ -29,20 +36,20 @@ window.SoloNoticeView = (() => {
       if (view.mine) {
         const mine = el("div", "");
         mine.className = "solo-notice-row";
-        mine.append(el("strong", `Your notice · ${view.mine.title}`),
+        mine.append(el("strong", `Your notice · ${caption(view.mine)}`),
           control("Remove my notice", () => run("remove", { id: view.mine.id })));
         body.append(mine);
       }
       for (const row of view.notices) {
         const panel = el("article", "");
         panel.className = "solo-notice-row";
-        panel.append(el("strong", row.title), el("p", `Whisper ${row.contact} · ${row.realm}`));
+        panel.append(el("strong", caption(row)), el("p", `Whisper ${row.contact} · ${row.realm}`));
         const actions = el("div", "");
         actions.className = "actions";
         actions.append(
           control("Copy whisper", async () => {
             if (!isCurrent()) return;
-            const text = window.SoloHandoffModel.chatText(`Hi, are you still looking for company for ${row.title}?`);
+            const text = window.SoloHandoffModel.chatText(row.purpose==="mentor" ? `Could you show me how to do ${row.title}?` : row.purpose==="learner" ? `Would you like help with ${row.title}?` : `Hi, are you still looking for company for ${row.title}?`);
             if (text) status.textContent = await copy(`/w ${row.contact} ${text}`);
           }),
           control("Hide", () => run("dismiss", { id: row.id }, () =>
@@ -55,6 +62,7 @@ window.SoloNoticeView = (() => {
           reason.append(Object.assign(el("option", title), { value }));
         options.append(el("summary", "Block or report"), control("Block this player", () => run("block", { id: row.id })),
           reason, control("Report to moderators", () => run("report", { id: row.id, reason: reason.value })));
+        if(row.purpose) panel.append(el("p","Once grouped, use /bf mentor Name in WoW. The other player can accept with /bf mentor accept."));
         panel.append(actions, options);
         body.append(panel);
       }
@@ -83,6 +91,7 @@ window.SoloNoticeView = (() => {
         const view = await window.backstage.soloNotice(action, { ...scope, ...extra });
         if (!section.isConnected || !isCurrent()) return;
         if (view.status === "ok") {
+          window.SocialProgress?.refresh(scope,action,view);
           apply(view);
           if (action === "publish") { consent.checked = false; syncPublish(); }
           status.textContent = ({
@@ -105,7 +114,7 @@ window.SoloNoticeView = (() => {
 
     consent.addEventListener("change", syncPublish);
     publish.addEventListener("click", () => {
-      if (consent.checked) run("publish", { consent: true, questId });
+      if (consent.checked) run("publish", { consent: true, questId, ...(purpose?.value ? {purpose:purpose.value} : {}) });
     });
     section.querySelector("[data-solo-public-browse]").addEventListener("click", () => run("browse"));
     syncPublish();

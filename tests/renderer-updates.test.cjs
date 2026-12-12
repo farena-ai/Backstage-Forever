@@ -111,6 +111,11 @@ function harness(overrides = {}) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/guild-run.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/supply-desk.js"), "utf8"), context);
   context.GuildRun = context.window.GuildRun;
+  context.TextEncoder = TextEncoder;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/team-up.js"), "utf8"), context);
+  context.TeamUp = context.window.TeamUp;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/social-progress.js"), "utf8"), context);
+  context.SocialProgress = context.window.SocialProgress;
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/party.js"), "utf8"), context);
   context.Party = context.window.Party;
   for (const [file, name] of [["support", "Support"], ["recovery", "Recovery"], ["character-guidance", "CharacterGuidance"]]) {

@@ -446,6 +446,32 @@ window.LiveGuild = (() => {
       <label class="lg-field lg-wide"><span>Note (optional, 60 characters)</span><input type="text" data-lg-input="ls:note" maxlength="60" value="${esc(f.note)}" placeholder="${esc(T("Cathedral, have the key"))}"></label></div>
       <p class="lg-fine"><span>Posted as</span> ${keep(c?.name || "?")}<span>, level</span> ${c?.level ?? "?"}${c?.className ? `, <span>${esc(c.className)}</span>` : ""}<span>. These come from your saved character and cannot be typed.</span></p>`;
   }
+  function groupPick(rows, context, board, role, now) {
+    if (!board.on || board.error || !context?.usable || !ROLES.includes(role) ||
+        !Number.isInteger(context.level) || !context.realm || !context.faction ||
+        board.where?.realm?.toLowerCase() !== context.realm.toLowerCase() ||
+        board.where.faction !== context.faction) return null;
+    const same = who => who?.realm?.toLowerCase() === context.realm.toLowerCase();
+    const mine = board.mine;
+    if (mine && (mine.kind !== "lfg" || !same(mine.who) || mine.faction !== context.faction ||
+        mine.who.name.toLowerCase() !== context.name.toLowerCase() || !mine.roles.includes(role))) return null;
+    const gap = row => Math.abs(row.level - context.level);
+    return rows.filter(row => row.kind === "lfm" && row.need?.[role] > 0 && same(row.who) &&
+      row.who.name.toLowerCase() !== context.name.toLowerCase() && (!mine || mine.place === row.place) &&
+      gap(row) <= 5 && Date.parse(row.at) <= now && row.expiresAt > now)
+      .sort((a,b) => gap(a) - gap(b) || b.expiresAt - a.expiresAt)[0] || null;
+  }
+
+  function groupCard(row, role) {
+    if (!row) return "";
+    const whisper = `/w ${row.who.name} Hi! Still looking for ${ROLE[role].toLowerCase()} for ${row.placeName}?`;
+    return `<aside class="bf-path" data-group-pick>
+      <div><h3>Looking for your role · ${keep(row.placeName)}</h3>
+      <p>${keep(row.who.name)} · Level ${row.level} · ${row.need[role]} × ${ROLE[role]} requested ·
+      <span data-lg-countdown="${row.expiresAt}">${countdown(row.expiresAt - Date.now())}</span> left</p>
+      <p>Matched on this device by role and player level. Check entry requirements together.</p>
+      <p>${keep(whisper)}</p></div>${copyButton(whisper,"Copy introduction")}</aside>`;
+  }
   function boardCard() {
     const d = S.data;
     if (!d) return `<section class="ldg-card lg-board" data-lg-board><h2>Realm party board</h2><p class="ldg-empty">Opening the board…</p></section>`;
@@ -458,7 +484,10 @@ window.LiveGuild = (() => {
       <div class="lg-actions"><button type="button" class="primary" data-lg="board-on"${c?.realm && c.faction ? busy("board") : " disabled"}>I agree, switch the board on</button></div>${noteLine("board")}</section>`;
     const mine = b.mine, left = mine ? mine.expiresAt - Date.now() : 0;
     const filterPlaces = [...new Map(b.listings.map((l) => [l.place, l.placeName])).entries()];
-    const shown = b.listings.filter((l) => (!S.boardFilter.place || l.place === S.boardFilter.place) && (!S.boardFilter.role || l.roles.includes(S.boardFilter.role) || (l.need && l.need[S.boardFilter.role] > 0)));
+    const shown = b.listings.filter((l) => l.expiresAt > Date.now() && (!S.boardFilter.place || l.place === S.boardFilter.place) && (!S.boardFilter.role || l.roles.includes(S.boardFilter.role) || (l.need && l.need[S.boardFilter.role] > 0)));
+    const role = window.Party?.selectedRole?.(c?.profileId);
+    const pick = S.loadedFor === host.profileId() && c?.profileId === S.loadedFor &&
+      (!S.boardFilter.role || S.boardFilter.role === role) ? groupPick(shown, c, b, role, Date.now()) : null;
     const mineBlock = mine && !S.editing ? `<div class="lg-mine" data-lg-mine><div><strong>${mine.kind === "lfm" ? "Looking for more" : "Looking for a group"}</strong> · ${keep(mine.placeName)} · ${mine.roles.map((r) => `<span>${ROLE[r]}</span>`).join(", ")}${mine.note ? ` · ${keep(mine.note)}` : ""}</div>
         <div class="lg-countdown${left < 5 * 60 * 1000 ? " lg-soon" : ""}"><span>Shown for another</span> <strong data-lg-countdown="${mine.expiresAt}" data-no-translate>${countdown(left)}</strong></div>
         <div class="lg-actions"><button type="button" class="primary" data-lg="board-renew"${busy("board")}>Renew</button><button type="button" data-lg="board-edit">Edit</button><button type="button" data-lg="board-remove"${busy("board")}>Remove</button></div></div>`
@@ -472,6 +501,7 @@ window.LiveGuild = (() => {
       <div class="lg-filters"><label class="ldg-pick"><span>Dungeon</span> <select data-lg-input="bf:place" aria-label="Show listings for"><option value="">All</option>${filterPlaces.map(([id, name]) => `<option value="${esc(id)}"${id === S.boardFilter.place ? " selected" : ""} data-keep>${esc(name)}</option>`).join("")}</select></label>
         <label class="ldg-pick"><span>Role</span> <select data-lg-input="bf:role" aria-label="Show listings with the role"><option value="">All</option>${ROLES.map((r) => `<option value="${r}"${r === S.boardFilter.role ? " selected" : ""}>${ROLE[r]}</option>`).join("")}</select></label>
         <span class="lg-count-line"><strong>${shown.length}</strong> <span>${shown.length === 1 ? "listing" : "listings"}</span></span></div>
+      ${groupCard(pick, role)}
       ${table}
       <div class="lg-actions lg-end"><button type="button" class="subtle" data-lg="board-off"${busy("board")}>Switch the board off</button></div>
       <p class="ldg-note ldg-after">Listings come in live. “Heard in game” ones came through your own game and are not passed on. In game the board is filled at your next /reload.</p>

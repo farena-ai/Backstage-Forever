@@ -33,7 +33,7 @@ function parse(raw) {
   const action = raw?.action;
   if (typeof action !== "string" || !Object.hasOwn(EXTRAS, action)) fail("action", "unknown notice action");
   const keys = ["schema", "installId", "action", "realm", "faction", "mapId", ...EXTRAS[action]];
-  plainObject(raw, "", keys, keys);
+  plainObject(raw, "", action === "publish" ? [...keys, "purpose"] : keys, keys);
   if (raw.schema !== 1) fail("schema", "must be 1");
   if (!matches(raw.realm, REALM)) fail("realm", "has an invalid format");
   if (!Number.isSafeInteger(raw.mapId) || !Object.hasOwn(catalog.zones, raw.mapId)) fail("mapId", "requires a supported outdoor zone");
@@ -45,6 +45,7 @@ function parse(raw) {
       fail("questId", "requires a recorded objective in that zone");
     if (raw.consent !== true) fail("consent", "must be true");
     if (!matches(raw.contact, CHARACTER)) fail("contact", "has an invalid format");
+    if (Object.hasOwn(raw, "purpose")) result.purpose = oneOf(raw.purpose, "purpose", ["mentor", "learner"]);
     Object.assign(result, { questId: raw.questId, contact: raw.contact });
   } else if (action !== "browse") {
     if (!matches(raw.id, ID)) fail("id", "has an invalid format");
@@ -56,7 +57,7 @@ function parse(raw) {
 
 function publicRow(row) {
   if (!row || !catalog.quests[row.quest]?.[1].includes(row.zone)) return null;
-  return { id: row.id, title: catalog.quests[row.quest][0], questId: row.quest,
+  return { ...(row.purpose ? { purpose: row.purpose } : {}), id: row.id, title: catalog.quests[row.quest][0], questId: row.quest,
     mapId: row.zone, realm: row.realm, contact: row.contact, expiresAt: row.expires };
 }
 
@@ -64,6 +65,8 @@ class SoloNotices {
   constructor(store) {
     this.sql = store.guilds;
     store.db.exec(SCHEMA);
+    if (!store.db.prepare("PRAGMA table_info(solo_notices)").all().some(c => c.name === "purpose"))
+      store.db.exec("ALTER TABLE solo_notices ADD COLUMN purpose TEXT");
   }
 
   publish(install, v, now, cap) {
@@ -71,11 +74,11 @@ class SoloNotices {
     const existing = this.sql.get("SELECT id FROM solo_notices WHERE install = ?", install);
     if (!existing && this.sql.get("SELECT count(*) AS n FROM solo_notices").n >= cap) return null;
     const id = randomBytes(12).toString("hex");
-    this.sql.run(`INSERT INTO solo_notices(id, install, realm, realm_key, faction, contact, quest, zone, expires)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(install) DO UPDATE SET
+    this.sql.run(`INSERT INTO solo_notices(id, install, realm, realm_key, faction, contact, quest, zone, expires, purpose)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(install) DO UPDATE SET
       id = excluded.id, realm = excluded.realm, realm_key = excluded.realm_key, faction = excluded.faction,
-      contact = excluded.contact, quest = excluded.quest, zone = excluded.zone, expires = excluded.expires`,
-    id, install, v.realm, realmKey(v.realm), v.faction, v.contact, v.questId, v.mapId, now + TTL);
+      purpose = excluded.purpose, contact = excluded.contact, quest = excluded.quest, zone = excluded.zone, expires = excluded.expires`,
+    id, install, v.realm, realmKey(v.realm), v.faction, v.contact, v.questId, v.mapId, now + TTL, v.purpose ?? null);
     return this.browse(install, v, now);
   }
 

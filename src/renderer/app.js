@@ -803,7 +803,9 @@ async function openSharedQuest(expected, id, control) {
   const advice = await api.levelingAdvice().catch(() => null);
   if (!control.isConnected || characterSelectionPending() || state?.activeProfileId !== id) return;
   const frame = companionCueFrame();
-  const step = advice?.cooperative?.stop;
+  const group = advice?.cooperative;
+  const step = [group, ...(group?.others || [])].find(row => row?.questId === expected.questId &&
+    row.expiresAt > Date.now())?.stop;
   if (!frame || frame.combat || frame.dead || CommandCenter.discoveryEnabled(id) ||
       advice?.profileId !== id || !companionCueMatchesLog(frame, advice.log) ||
       !step || frame.turnedIn?.includes(step.questId) || step.key !== expected.key || step.where.mapId !== expected.where.mapId ||
@@ -834,6 +836,7 @@ function paintAdventureOutlook() {
   const live = Boolean(frame && !frame.combat && !frame.dead && receipt &&
     frame.position?.mapId === outlookReceipt?.mapId && companionCueMatchesLog(frame, receipt.log));
   const view = AdventureOutlook.selection(receipt, { profileId: id, pending, discovery, live, dismissed: outlookDismissals.get(context) });
+  TeamUp.observe(view?.cooperative);
   WorldMapView.reconcileDetour?.(view?.detour, id);
   WorldMapView.setPlanOutlook?.(view ? id : null, view?.campaign?.supplies);
   const outlook = view && receipt?.automaticOptions?.trip && page !== "world-map" ? { ...view, detour: null } : view;
@@ -1133,7 +1136,7 @@ function render() {
   const previousSupplyDesk = root.querySelector("[data-supply-desk]");
   const supplyFocus = previousSupplyDesk?.contains(document.activeElement) ? document.activeElement : null;
   const previousPracticeLab = page === "practice-lab" ? root.querySelector("[data-practice-lab]") : null;
-  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span><small class="journal-place" data-journal-place hidden></small></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option value=\"\">No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${["practice-lab", "how-to"].includes(page) ? "" : setupDock()}${["now", "world-map", "assistant"].includes(page) ? companionCueMarkup() : ""}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, "how-to": () => HowToView.page(), commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div><aside class="update-offer panel" aria-label="Backstage Forever update" data-update-offer hidden></aside>`;
+  root.innerHTML = `<button type="button" class="skip-content" data-shell-control="skip-content" data-action="skip-content">Skip to content</button><div class="shell"><aside class="rail">${brand()}${WorldSearchView.railButton()}${PlayerNavigation.main(page)}<div class="rail-bottom">${PlayerNavigation.secondary(page)}<div class="status"><i class="dot"></i>Local journal · private</div><small><button type="button" class="rail-link" data-link="website" title="Open backstagecoding.com in your browser">BACKSTAGE CODING</button><br>Frank Arena &amp; Jason Babiuch<br>v${esc(version)}${/^0./.test(String(version)) ? " · Desktop preview" : ""}</small></div></aside><main class="main" id="main-content" tabindex="-1" aria-labelledby="page-heading"><header class="topbar"><div class="breadcrumb"><span>Your field journal</span><span>/</span><span id="page-heading" role="heading" aria-level="1">${current.label}${current.label !== current.pageLabel ? " / " + current.pageLabel : ""}</span><small class="journal-place" data-journal-place hidden></small></div><button data-shell-control="connection-status" class="game-status-chip" data-nav="game" aria-label="Review Game Connection"><i class="dot" aria-hidden="true"></i><span><span data-game-connection-label>${LivingSetup.unavailable(gameStatus) ? "Game folder unavailable" : gameStatus.connected ? setupReady() ? "Compass prepared" : "Game connected" : "Connect game"}</span></span></button><div class="active-character-status"><label><span class="sr-only">Active character</span><select data-shell-control="active-character" id="active-character" aria-label="Active character">${state.profiles.length ? state.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? "selected" : ""}>${esc(p.name)} · Level ${p.level}</option>`).join("") : "<option value=\"\">No characters yet</option>"}</select></label><div class="character-freshness-row">${followWoWControl()}<small data-character-freshness hidden></small><button type="button" data-shell-control="fix-character-connection" data-command="fix-character-connection" hidden>Fix connection</button></div><small data-follow-wow-note role="status" hidden></small></div></header><div class="content${["game", "connections", "updates", "assistant"].includes(page) ? " bf-parchment" : ""}">${PlayerNavigation.subtabs(page)}${["practice-lab", "how-to"].includes(page) ? "" : setupDock()}${["now","world-map","party"].includes(page) ? "<div data-team-up></div><div data-team-recap></div>" : ""}${["now","world-map","party","preparation"].includes(page) ? "<div data-social-progress></div>" : ""}${["now", "world-map", "assistant"].includes(page) ? companionCueMarkup() : ""}${{ now: NowView.page, adventure: adventure, company: Company.page, party: Party.page, preparation: Preparation.page, "practice-lab": () => '<div data-practice-lab-host></div>', "world-map": WorldMapView.page, dungeons: DungeonAtlas.page, "quest-guide": QuestGuide.page, characters: characters, assistant: assistant, connections: connections, game: gameConnection, guide: guide, "how-to": () => HowToView.page(), commands: CommandsView.page, coverage: () => CoverageView.page(characterSelectionPending() ? null : profile(), desktopRouteBuild), report: () => DeskView.reportPage(), reports: () => DeskView.inboxPage(), privacy: () => DeskView.privacyPage(), talents: () => TalentsView.academy(characterSelectionPending() ? null : profile()) + TalentsView.page(), journey: JourneyView.page, badges: BadgesView.page, alts: AltsView.page, zones: WorldTrackerView.page, travel: TravelPlannerView.page, "guided-route": GuidedRouteView.page, sheet: SheetView.page, ledger: LedgerView.bags, "ledger-gold": LedgerView.gold, "ledger-crafts": LedgerView.crafts, calendar: EconomyView.calendar, guild: GuildView.page, "guild-guide": () => LiveGuild.guidePage(), "run-history": EconomyView.runs, attunements: AttunementsView.page, "ledger-reputation": LedgerView.reputation, "ledger-cooldowns": LedgerView.cooldowns, updates: updatesPage }[page]()}</div></main></div><aside class="update-offer panel" aria-label="Backstage Forever update" data-update-offer hidden></aside>`;
   if (pendingCharacterSelection) document.getElementById("active-character").value = pendingCharacterSelection.id;
   void NowView.syncDismissals();
   paintCharacterFreshness();
@@ -1205,6 +1208,8 @@ function render() {
   DungeonAtlas.mounted(openAtlasQuestion, { open: openFieldbookPractice, returning: restoreFieldbookPlan, rehearse: openRunRehearsal }, ownsDungeonProgression);
   Preparation.mounted();
   Party.mounted();
+  TeamUp.sync();
+  SocialProgress.sync();
   Director.mounted();
   AdventureCoach.mounted();
   Voice.mounted();
@@ -1963,7 +1968,7 @@ CharacterGuidance.init({
 DesktopViewPresets.init({ root, esc, activeId: () => page === "game" && !setupOpen ? profile()?.id : null });
 window.FieldWatch?.bindWorkshop(root, () => page === "preparation" && !setupOpen && !characterSelectionPending() ? profile()?.id : null);
 Preparation.init({
-  api, root, esc, portrait,
+  api, root, esc, portrait, notify:toast,
   openDraft: openQuestionDraft,
   openMap: point => {
     if (WorldMapView.focus(point, { revealGoal: true })) { page = "world-map"; render(); }
@@ -1998,6 +2003,13 @@ Preparation.init({
     toast("Shopping checklist saved. Check off each step manually in Company.");
   },
 });
+const socialHost = { character:profile,
+  root, esc, notify:toast, profileId:()=>state?.activeProfileId,
+  owner:()=>!state?.onboarded || characterSelectionPending() || !profile()?.id ? null :
+    JSON.stringify([autosaveGeneration,profile().id,profile().source?.id,profile().realm,profile().faction])
+};
+TeamUp.init(socialHost);
+SocialProgress.init(socialHost);
 Party.init({
   api, root, esc, portrait, notify: toast,
   character: () => profile(), profileId: () => state?.activeProfileId,

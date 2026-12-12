@@ -35,3 +35,9 @@
 @media (max-width: 950px) {
   .outlook-decision { align-items: flex-start; flex-direction: column; }
 }
+
+.party-intersections {padding:12px; border-radius:8px; background:linear-gradient(95deg,#0d1621f5,#13151ebf),url("art/heroes/party.webp") center/cover}
+.adventure-outlook .party-intersections p {color:#fff1d1; margin:0 0 10px; line-height:1.5}
+.adventure-outlook .party-intersections strong {color:#ffdb93}
+.adventure-outlook .party-intersections small {display:block; color:#d9e5f4}
+.party-intersections p + p {border-top:1px solid #b48b5355; padding-top:10px}

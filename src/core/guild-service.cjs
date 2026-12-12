@@ -202,6 +202,11 @@ function friendly(code) {
 class GuildError extends Error { constructor(code, message) { super(message || friendly(code)); this.name = "GuildError"; this.code = code; } }
 
 // ---------------------------------------------------------------- service
+function currentListing(listing, now) {
+  const age = now - Date.parse(listing.at);
+  return age >= 0 && age < LISTING_LIFE;
+}
+
 class GuildService extends EventEmitter {
   /**
    * community: the CommunityService (install id and request helper). live: the LiveClient (or null).
@@ -222,7 +227,7 @@ class GuildService extends EventEmitter {
     this.pending = new Set();                                                         // what changed since the game last read the hand-off
     this.gameKnown = new Map();                                                       // event id -> version the game is known to hold
     this.busy = new Set(); this.lastRefresh = new Map(); this.watchUntil = 0; this.lastHandoff = ""; this.lastCharacter = null;
-    this.discordOff = false; this.stopped = false; this.handlers = []; this.boardWhere = null; this.watchTimer = null;
+    this.discordOff = false; this.stopped = false; this.handlers = []; this.boardWhere = null; this.boardEpoch = 0; this.watchTimer = null;
     this.bind();
     this.syncSubs();
   }
@@ -820,7 +825,7 @@ class GuildService extends EventEmitter {
     const f = faction(where?.faction);
     const next = f && typeof where.realm === "string" && REALM_RE.test(where.realm) ? { realm: where.realm, faction: f } : null;
     if (JSON.stringify(next) === JSON.stringify(this.boardWhere || null)) return;
-    this.boardWhere = next; this.board.listings.clear(); this.board.loadedAt = 0;
+    this.boardWhere = next; this.boardEpoch++; this.board.heard.clear(); this.board.listings.clear(); this.board.loadedAt = 0;
     this.syncSubs();
   }
   /** The board's own switch. Off: nothing about the board is asked or sent, and your listing is removed. */
@@ -828,7 +833,7 @@ class GuildService extends EventEmitter {
     if (on === this.state.board.on) return { on };
     if (!on && this.state.board.listing) await this.removeListing().catch(() => {});
     this.state.board.on = on === true;
-    if (!on) { this.state.board.postConsent = false; this.state.board.listing = null; this.board.listings.clear(); this.watchUntil = 0; }
+    if (!on) { this.boardEpoch++; this.board.heard.clear(); this.state.board.postConsent = false; this.state.board.listing = null; this.board.listings.clear(); this.watchUntil = 0; }
     this.save(); this.syncSubs(); this.updateHandoff(); this.changed("board");
     return { on: this.state.board.on };
   }
@@ -846,7 +851,11 @@ class GuildService extends EventEmitter {
     if (this.busy.has("board")) return { status: "busy" };
     this.busy.add("board");
     try {
+      const epoch = this.boardEpoch;
       const j = await this.call("GET", `/v1/lfg?${new URLSearchParams({ realm: where.realm, faction: where.faction })}`);
+      const current = this.boardPlace();
+      if (epoch !== this.boardEpoch || !this.state.board.on || where.realm !== current?.realm ||
+          where.faction !== current?.faction) return { status: "stale" };
       this.board.listings = new Map((Array.isArray(j.listings) ? j.listings : []).map(listingShape).filter(Boolean).slice(0, LIMITS.listings).map((l) => [l.id, l]));
       this.board.loadedAt = this.now(); this.board.error = null;
       this.updateHandoff(); this.changed("board");
@@ -890,8 +899,8 @@ class GuildService extends EventEmitter {
     const b = this.state.board, now = this.now(), mine = b.listing;
     if (mine && !this.listingLive()) { b.listing = null; this.save(); }
     const rows = new Map();
-    for (const l of this.board.heard.values()) if (now - Date.parse(l.at) < LISTING_LIFE) rows.set(l.id, { ...l, source: "game" });
-    for (const l of this.board.listings.values()) rows.set(l.id, { ...l, source: "service" });
+    for (const l of this.board.heard.values()) if (currentListing(l, now)) rows.set(l.id, { ...l, expiresAt: Date.parse(l.at) + LISTING_LIFE, source: "game" });
+    for (const l of this.board.listings.values()) if (currentListing(l, now)) rows.set(l.id, { ...l, expiresAt: Date.parse(l.at) + LISTING_LIFE, source: "service" });
     const listings = [...rows.values()].filter((l) => !(b.listing && l.id === b.listing.listing.id)).sort((a, b2) => b2.at.localeCompare(a.at)).slice(0, LIMITS.listings);
     return { on: b.on, postConsent: b.postConsent, where: this.boardWhere || null, loadedAt: this.board.loadedAt || null, error: this.board.error,
       mine: b.listing ? { ...b.listing.listing, realm: b.listing.realm, faction: b.listing.faction, postedAt: b.listing.postedAt, expiresAt: b.listing.postedAt + LISTING_LIFE } : null, listings };
@@ -1062,7 +1071,7 @@ class GuildService extends EventEmitter {
       out.guild = { id: g.guildId, guildName: g.guildName, realm: g.realm, events, signups, discord: g.discord.state };
     }
     if (this.state.board.on) {
-      const rows = [...this.board.listings.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, LIMITS.handoffListings);
+      const rows = [...this.board.listings.values()].filter(l => currentListing(l, this.now())).sort((a, b) => b.at.localeCompare(a.at)).slice(0, LIMITS.handoffListings);
       const where = this.boardPlace();
       if (rows.length && where) out.lfg = { realm: where.realm, faction: where.faction, rows };
     }
@@ -1119,7 +1128,7 @@ class GuildService extends EventEmitter {
   /** After "Forget me" or a local reset: the service already removed this install from every guild. */
   wipe() {
     this.state = { schemaVersion: 1, guilds: [], offers: [], never: [], queue: [], board: { on: false, postConsent: false, listing: null } };
-    this.board.listings.clear(); this.board.heard.clear(); this.pending.clear(); this.party = null; this.watchUntil = 0;
+    this.boardEpoch++; this.board.listings.clear(); this.board.heard.clear(); this.pending.clear(); this.party = null; this.watchUntil = 0;
     this.save(); this.syncSubs(); this.updateHandoff(); this.changed("guilds");
   }
   /**

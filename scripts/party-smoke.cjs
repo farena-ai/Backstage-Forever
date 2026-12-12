@@ -70,6 +70,50 @@ function shortPath(target) {
       }
     });
     await navigate(page,'party');assert.equal(await page.getByRole('button',{name:'Party',exact:true}).count(),1,'Party navigation exists');await party();
+    const invite = page.locator("[data-party-invite]");
+    await invite.locator("summary").click();
+    await invite.locator("[data-invite-activity]").selectOption("1");
+    await invite.locator("[data-invite-time]").selectOption("15");
+    assert.equal(await invite.locator("[data-invite-preview]").innerText(),"Anyone up for gathering? I have about 15 minutes.");
+    await page.evaluate(()=>{
+      window.beforeInviteLink=window.LiveLink;
+      window.LiveLink={...window.LiveLink,status:()=>({signal:"live",liveProfileId:state.activeProfileId,
+        frame:{combat:false,dead:false},questPreview:{entries:[
+          {title:"Ready to hand in",complete:true},{title:"The <Long> Road",complete:false}
+        ]}})};
+      window.dispatchEvent(new Event("bf-live-status"));
+    });
+    await invite.locator("[data-invite-activity]").selectOption("quest",{timeout:6000});
+    assert.equal(await invite.locator("[data-invite-preview]").innerText(),"Anyone up for the quest “The <Long> Road”? I have about 15 minutes.");
+    assert.equal(await invite.locator("long").count(),0);
+    await invite.evaluate(el=>el.scrollIntoView({block:"center"}));
+    assert.equal(await invite.locator("summary").evaluate(n=>getComputedStyle(n).color),"rgb(82, 52, 20)");
+    await invite.screenshot({path:path.join(evidence,"partner-invitation.png")});
+    await page.evaluate(()=>{
+      window.LiveLink=window.beforeInviteLink;
+      delete window.beforeInviteLink;
+      window.dispatchEvent(new Event("bf-live-status"));
+    });
+    assert.doesNotMatch(await invite.innerText(),/Long|Ready to hand in/);
+    await invite.locator("[data-team-start]").click();
+    const session=page.locator("[data-team-up]");
+    assert.match(await session.innerText(),/15 min left/);
+    await session.locator("[data-team-next]").click();
+    assert.match(await session.innerText(),/materials/);
+    for(const route of ["now","world-map"]){
+      await navigate(page,route);
+      assert.match(await session.innerText(),/materials/);
+    }
+    await session.screenshot({path:path.join(evidence,"team-up.png")});
+    await session.locator("[data-team-end]").click();
+    assert.equal(await session.innerText(),"");
+    const recap=page.locator("[data-team-recap]");
+    assert.match(await recap.innerText(),/Team-up recap/);
+    await recap.locator("[data-dismiss-recap]").click();
+    assert.equal(await recap.innerText(),"");
+    await party();
+    if(await invite.evaluate(el=>el.open))await invite.locator("summary").click();
+    await page.evaluate(()=>document.querySelector('.main').scrollTo(0,0));
     assert.equal(await page.locator('.party-role-art svg').count(),4,'Each role has its own illustrated insignia');assert.match(await page.locator('[data-party]').innerText(),/Equipment.*Known empty/s);assert.match(await page.locator('.party-source').innerText(),/saved|addon/i);
     assert.equal(await page.getByLabel('Your chosen role',{exact:true}).inputValue(),'unspecified');await capture('alliance-full');
     const helpInk = await page.locator(".party-cooperation-help summary").evaluate(node =>

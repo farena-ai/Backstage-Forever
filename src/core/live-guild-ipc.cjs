@@ -287,7 +287,20 @@ function registerLiveGuildHandlers({ handle, hub, service, group, openExternal =
     if (args[0].forget === true) group.forget(c); else { need(str(args[0].note, 2000)); group.setNote(c, args[0].note); }
     return hub.regulars(null);
   }, { privateOnly: true });
-  handle("liveCopy", (...args) => { need(args.length === 1 && typeof args[0] === "string" && COPYABLE.test(args[0])); copyText(args[0]); return true; }, { privateOnly: true });
+  function currentIntroduction(text) {
+    if (!text.startsWith("/w ") || Buffer.byteLength(text) > 240 || /[|\p{C}\p{Zl}\p{Zp}]/u.test(text)) return false;
+    const { board, context } = snapshot();
+    if (!board.on || board.error || !context?.usable || !context.realm || !context.faction ||
+        board.where?.realm !== context.realm || board.where.faction !== context.faction) return false;
+    return board.listings.some(row => row.kind === "lfm" && row.who.realm === context.realm &&
+      row.who.name !== context.name && ["tank","healer","damage"].some(role => row.need?.[role] > 0 &&
+        text === "/w " + row.who.name + " Hi! Still looking for " + role + " for " + row.placeName + "?"));
+  }
+  handle("liveCopy", (...args) => {
+    need(args.length === 1 && typeof args[0] === "string" && (COPYABLE.test(args[0]) || currentIntroduction(args[0])));
+    copyText(args[0]);
+    return true;
+  }, { privateOnly: true });
   handle("livePanel", (...args) => {
     need(args.length === 1 && only(args[0], ["action", "tab"]) && ["open", "close", "status"].includes(args[0].action) && (args[0].tab === undefined || ["events", "party", "board"].includes(args[0].tab)));
     if (!panel) return { open: false, available: false };

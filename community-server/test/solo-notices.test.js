@@ -20,6 +20,11 @@ test("quest meetup notices share a confirmed zone and explicit contact until rem
   assert.equal((await api(owner, "publish", { ...posting, consent: false })).status, 400);
   assert.equal((await api(owner, "publish", { ...posting, x: 0.5 })).status, 400);
   assert.equal((await api(owner, "publish", { ...posting, mapId: 1454 })).status, 400);
+  assert.equal((await api(owner,"publish",{...posting,purpose:"other"})).status,400);
+  for (const purpose of ["mentor","learner"]) {
+    assert.equal((await api(owner,"publish",{...posting,purpose})).status,201);
+    assert.equal((await api(reader,"browse")).body.notices[0].purpose,purpose);
+  }
   const post = await api(owner, "publish", posting);
   assert.equal(post.status, 201);
   const row = post.body.mine;

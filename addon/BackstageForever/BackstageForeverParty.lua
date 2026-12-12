@@ -173,6 +173,22 @@ local function now() return call(GetTime) or 0 end
 local GUIDE_FRESH, GUIDE_RECHECK, GUIDE_SEND_GAP = 85, 40, 2
 local guideText, guideSentAt, guideQueryAt, guidePending=nil,0,0,false
 
+-- Routes last for one party. Only the current, unambiguous leader can order shared IDs.
+local routeOn,route,lastRoute,lastRouteAt=false,nil,nil,0
+local function leaderName()
+    if call(UnitIsGroupLeader,'player')==true then return me() end
+    local names,leader={}
+    for i=1,4 do
+        local unit='party'..i
+        local name=shortName(call(UnitName,unit))
+        if name then
+            names[name]=(names[name] or 0)+1
+            if call(UnitIsGroupLeader,unit)==true and call(UnitIsConnected,unit)~=false then leader=name end
+        end
+    end
+    if leader and names[leader]==1 then return leader end
+end
+
 local function guidePeers(at)
     local roster,peers={},{}
     for i=1,4 do
@@ -218,19 +234,53 @@ local function partyGuide()
             end
         end
     end
-    local best
+    local shared={}
     for _,candidate in pairs(candidates) do
-        local size=#candidate.members
-        if size>0 and (not best or size>#best.members or (size==#best.members and candidate.id<best.id)) then best=candidate end
+        if #candidate.members>0 then shared[#shared+1]=candidate end
     end
-    return best
+    table.sort(shared,function(a,b)
+        if #a.members==#b.members then return a.id<b.id end
+        return #a.members>#b.members
+    end)
+    if routeOn and route and route.leader==leaderName() and now()>=route.at and now()-route.at<=65 then
+        local ordered={}
+        for _,id in ipairs(route.ids) do
+            local q=candidates[id]
+            if q then
+                for _,member in ipairs(q.members) do
+                    if member.name==route.leader then ordered[#ordered+1]=q;break end
+                end
+            end
+        end
+        if #ordered>0 then return ordered[1],ordered,true end
+    end
+    return shared[1],shared
+end
+
+local function guideSummary()
+    local first,shared,following=partyGuide()
+    if routeOn and settings.enabled and settings.guide and inParty() and call(UnitIsGroupLeader,'player')==true then
+        local ids={}
+        for i=1,math.min(3,#(shared or {})) do ids[i]=tostring(shared[i].id) end
+        local body='Z|'..(#ids>0 and table.concat(ids,';') or '-')
+        if not lastRoute or now()-lastRouteAt>=GUIDE_RECHECK or (lastRoute~=body and now()-lastRouteAt>=GUIDE_SEND_GAP) then
+            if send('Z',body) then lastRoute=body;lastRouteAt=now() end
+        end
+        following=lastRoute==body
+    end
+    if not first then return 'J1|-' end
+    local rows={}
+    for i=1,math.min(3,#shared) do
+        local q=shared[i]
+        rows[i]=('%d|%d|%d|%d'):format(q.id,q.mine.complete and 1 or 0,q.ready,q.active)
+    end
+    return (following and 'J3|' or #rows==1 and 'J1|' or 'J2|')..table.concat(rows,';')
 end
 
 local function publishGuide(force)
     if call(InCombatLockdown)==true then guidePending=true return end
     local at=now()
-    local suggestion=partyGuide()
-    local value=suggestion and ('J1|%d|%d|%d|%d'):format(suggestion.id,suggestion.mine.complete and 1 or 0,suggestion.ready,suggestion.active) or 'J1|-'
+    local value=guideSummary()
     if value=='J1|-' and (not guideText or guideText==value) then guidePending=false return end
     if not force and (at-guideSentAt<GUIDE_SEND_GAP or (value==guideText and at-guideSentAt<GUIDE_RECHECK)) then return end
     local fn=BackstageForeverLiveSignal
@@ -315,6 +365,20 @@ local function onMessage(prefix,message,channel,sender)
     if channel~='PARTY' or not settings.enabled then return end
     sender=shortName(sender)
     if not sender or sender==me() or type(message)~='string' or #message>255 then return end
+    if message:sub(1,2)=='Z|' then
+        if not routeOn or not settings.guide or not inParty() or sender~=leaderName() or call(InCombatLockdown)==true then return end
+        local body,ids,seen=message:sub(3),{},{}
+        if body~='-' then
+            for token in body:gmatch('[^;]+') do
+                local id=int(tonumber(token),1,2147483647)
+                if not id or tostring(id)~=token or seen[id] or #ids>=3 then return end
+                ids[#ids+1]=id;seen[id]=true
+            end
+            if #ids==0 or table.concat(ids,';')~=body then return end
+        end
+        route={leader=sender,ids=ids,at=now()}
+        guidePending=true;publishGuide(false);return
+    end
     if message=='R' then lastBody=nil;broadcast(false);return end
     local handler=handlers.PARTY[message:sub(1,1)]
     if handler then pcall(handler,sender,message) return end
@@ -358,6 +422,15 @@ function BackstageForeverPartyCommand(message)
     if rest:sub(1,4)=='live' and type(BackstageForeverPartyLiveCommand)=='function' then
         local ok,handled=pcall(BackstageForeverPartyLiveCommand,rest)
         if ok and handled then return end
+    end
+    if rest=='route off' or rest=='off' or rest=='guide off' then
+        if routeOn and lastRoute and inParty() and call(InCombatLockdown)~=true then send('Z','-') end
+        routeOn,route,lastRoute=false,nil,nil
+        if rest=='route off' then publishGuide(true);return say('Group route off.') end
+    elseif rest=='route on' then
+        if not settings.enabled or not inParty() then return say('Join a party and enable /bf party on first.') end
+        routeOn=true;rest='guide on'
+        say('Group route on. The leader shares up to three shared quest IDs. /bf party route off to stop.')
     end
     if rest=='on' or rest=='off' then
         settings.enabled=rest=='on'
@@ -440,8 +513,9 @@ if type(CreateFrame)=='function' then
             elseif event=='GROUP_ROSTER_UPDATE' then
                 local p=inParty()
                 if p and not wasInParty and settings.enabled then send('R','R');lastBody=nil;pcall(broadcast,true) end
-                if not p then state.members={} state.pending={} end
+                if not p then routeOn,route,lastRoute=false,nil,nil;state.members={} state.pending={} end
                 wasInParty=p
+                if route and route.leader~=leaderName() then route=nil end
                 pcall(forgetLeavers)
                 if settings.guide then pcall(publishGuide,true) end
             elseif event=='QUEST_LOG_UPDATE' then

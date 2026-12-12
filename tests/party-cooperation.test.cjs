@@ -6,6 +6,15 @@ const { createPartyCooperation } = require("../src/core/party-cooperation.cjs");
 const { GameGuildFeed } = require("../src/core/game-guild-feed.cjs");
 const { identityHash, rememberLiveKey, LiveBridge, encodeSignalPages, encodeQuestionPages, parseQuestionPage } = require("../src/core/live-bridge.cjs");
 
+test("ordered routes keep only current matches and reject malformed stops",()=>{
+  const {signal,profile,service}=fixture();
+  assert.equal(signal("J3|3700|1|2|0;3700|1|2|0"),false);
+  assert.equal(signal("J3|3700|1|2|0"),true);
+  assert.equal(service.read(profile).route,true);
+  assert.equal(signal("J1|-"),true);
+  assert.equal(service.read(profile),null);
+});
+
 function fixture() {
   let now = 10000;
   const sourceId = "cooperative-quest-local";
@@ -74,12 +83,39 @@ test("party summaries use the existing signal pages without consuming guild sign
   bridge.subscribeQuestions(({ text }) => questions.push(text));
   for (const frame of [
     ...encodeSignalPages(1, "J1|3700|1|2|1", hash),
+    ...encodeSignalPages(4, "J2|3700|1|2|0;3701|0|0|2", hash),
     ...encodeSignalPages(2, "P1|Mine-Forever|-|-|0|-|0", hash),
     ...encodeQuestionPages(3, "Where is my trainer?", hash),
   ]) bridge.questionPage(parseQuestionPage(frame));
-  assert.deepEqual(signals, ["J1|3700|1|2|1", "P1|Mine-Forever|-|-|0|-|0"]);
+  assert.deepEqual(signals, ["J1|3700|1|2|1", "J2|3700|1|2|0;3701|0|0|2", "P1|Mine-Forever|-|-|0|-|0"]);
   assert.deepEqual(questions, ["Where is my trainer?"]);
   assert.equal(parties.length, 1);
   assert.equal(feed.stats.refused, 0);
   assert.equal(service.read(profile).questId, 3700);
+});
+
+test("a three-quest report retires individual changed rows and cannot survive a character switch", () => {
+  const { service, signal, profile, status, time } = fixture();
+  profile.quests.push({id:3701,title:"Meet"}, {id:3702,title:"Gather"});
+  status.frame.questLog.push({id:3701,complete:false},{id:3702,complete:false});
+  const report="J2|3700|1|2|0;3701|0|1|2;3702|0|0|2";
+  assert.ok(signal(report));
+  const first=service.read(profile);
+  assert.equal(first.stage,"turn-in");
+  assert.deepEqual(first.others.map(q=>q.stage),["catch-up","work-together"]);
+  status.frame.turnedIn=[3700];
+  assert.equal(service.read(profile).questId,3701);
+  status.frame.questLog[1].complete=true;
+  assert.equal(service.read(profile).questId,3702);
+  assert.equal(service.read({...profile,source:{...profile.source,id:"other"}}),null);
+  status.frame.combat=true;
+  assert.equal(service.read(profile),null);
+  status.frame.combat=false;
+  assert.ok(signal("J1|-"));
+  assert.equal(service.read(profile),null);
+  for(const bad of ["J2|3700|1|2|0",report+";3703|0|0|2",report.replace("3701","3700"),
+    report.replace("3701","Player"),report.replace("3702|0|0|2","-"),report+"\n"])assert.equal(signal(bad),false);
+  assert.ok(signal(report));
+  time(76001);
+  assert.equal(service.read(profile),null);
 });

@@ -42,7 +42,7 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 
 ## 2.5 · Character intelligence
 
-In development on the character-intelligence branch
+2.5.0 · Character Intelligence
 
 - Now, World Map and local Companion answers use the same next action and distinguish the source of the position from the source of the quest log. Recheck the current stop before navigating.
 - Before you go uses the selected character's stat weights, matching client items, saved bags, quest rewards, profession plan and training outlook. It presents one suggestion first and up to two more on request. No equipment changes or purchases are automatic.
@@ -59,6 +59,21 @@ Windows candidate scope below. Verify live character switching, trainer observat
 - Opt-in alt inventory and profession comparisons with owner and save age. Build illustrated class sheets and crafting views.
 
 ## 2.6 · Social intelligence
+
+2.6.0 release candidate
+
+- Plans → Party offers a private invitation for 15, 30, 45 or 60 minutes. The player chooses an activity or explicitly selects an unfinished quest from the live preview. The quest drops out on loss of the current character’s live log. Copying never sends chat.
+- The existing opt-in board suggests one group requesting the player’s chosen role within five player levels. It favors the closest level, then the freshest opening. This compares players and does not verify dungeon access. Review the whisper before copying it.
+- The existing opt-in Party Guide can share up to three overlapping quests with the desktop using only quest IDs, completion flags and counts. Now and World Map recheck each stop against the live log. A member who is ready waits for the others before group turn-in guidance appears.
+- Start team-up keeps an agreed activity, timer and personal checklist in memory across Party, Now and World Map. Mentor and learner prompts differ. Each player controls their own checklist. Leaving the character ends the reminder.
+- Workshop can draft a request for exact shortfalls after planned crafts. Each line fits 240 UTF-8 bytes. No request goes to the board or another player automatically.
+- Keep discovery within existing consent boundaries. No new network calls or public profiles for local matching.
+
+- The party leader can share an ordered route of up to three locally verifiable quests with /bf party route on. Followers must opt in. Membership changes, stale reports and personal pins take precedence.
+- Mentor offers and requests use the moderated 20-minute board. Optional zone watching compares results against the active live log locally. Material tracking compares complete saved counts for 30 minutes. The private recap counts observed progress only.
+- Deploy the backward-compatible community-server update before distributing the desktop. Test a two-client party, leader transfer, mixed addon versions and a real trade before claiming field verification.
+
+Future extensions
 
 - Opt-in matching by quest, approximate area, level, activity and available time. Temporary partnerships for new players, mentors, dungeon runs, exploration and gathering.
 - Shared objective intersections, cooperative crafting requests and voluntary shared routes. Include expiration, revocation, blocking and reporting before discovery opens. Keep precise location private by default.

@@ -116,6 +116,9 @@ test("a known shared hand-in adds a reason without replacing the character's exp
   const { advice, context } = fixture();
   const group = { stage: "turn-in", questId: advice.recommendations[1].questId, ownReady: true, ready: 2 };
   const proposal = buildLiveDetour(advice, { ...context, cooperative: group });
+  const second = buildLiveDetour(advice, { ...context, cooperative: {questId:99,stage:"catch-up",others:[group]} });
+  assert.equal(second.key,proposal.key);
+  assert.equal(second.why,proposal.why);
   assert.match(proposal.why, /Your party is ready for one of these hand-ins/);
   assert.equal(proposal.original.key, advice.nextAction.key);
 });
@@ -123,6 +126,7 @@ test("a known shared hand-in adds a reason without replacing the character's exp
 test("a shared quest can map its verified live stop without changing the pinned expedition", () => {
   const { advice, context } = fixture();
   const group = { questId: 3701, ownReady: true, ready: 2, active: 0 };
+  assert.equal(sharedQuestStop(advice, { ...group, active:1 }, context.liveStatus.frame), null);
   assert.deepEqual(sharedQuestStop(advice, group, context.liveStatus.frame), advice.recommendations[1]);
   assert.equal(advice.nextAction.questId, 3700);
   assert.equal(sharedQuestStop(advice, { ...group, ownReady: false }, context.liveStatus.frame), null);

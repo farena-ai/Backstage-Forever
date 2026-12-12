@@ -1011,7 +1011,19 @@ app.whenReady().then(async () => {
         ? [session.detourQuest, ...session.outline] : session.outline;
       recommendations = outlineChoices(ids, advice, recommendations).stops;
     }
-    const expedition = updateExpedition(session, advice, recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+    const group = !session.outline && !session.detourQuest && options.pinnedQuest == null &&
+      partyCooperation.read(leveling.profile(id));
+    const route = group?.route ? [group,...(group.others || [])] : [];
+    const groupStop = route.length && sharedQuestStop({ ...advice, ...plan }, group, liveBridge.status()?.frame);
+    if (route.length) {
+      // Apply the same restriction to the fallback used when an expedition has no mapped stops.
+      const allowed = step => !route.some(q => q.active && q.ownReady &&
+        q.questId === step?.questId && step.kind === "turnin");
+      recommendations = recommendations.filter(allowed);
+      plan.recommendations = recommendations;
+      if (!allowed(plan.nextAction)) plan.nextAction = null;
+    }
+    const expedition = updateExpedition(session, advice, recommendations, { groupQuest:groupStop?.questId, pinnedQuest: options.pinnedQuest, repair, confirm });
     return { ...expedition, reusable: Boolean(exportOutline(expedition)), ...(session.outline && { fromOutline: true }) };
   }
   function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id), confirm = null) {
@@ -1198,11 +1210,12 @@ app.whenReady().then(async () => {
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
-    const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
+    const partyFrame = liveBridge.status().frame;
+    const withStop = group => ({ ...group, stop: sharedQuestStop(advice, group, partyFrame) });
     const campaign = currentCampaign(profileId);
     const preparation = preparationFor(profileId, advice);
     return { ...advice, profileId, log, preparation, campaign,
-      cooperative: cooperative && { ...cooperative, stop: partyStop },
+      cooperative: cooperative && { ...withStop(cooperative), others: (cooperative.others || []).map(withStop) },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
   handle("questLoop", async (...args) => {
