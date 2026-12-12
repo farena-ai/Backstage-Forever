@@ -485,7 +485,7 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     await page.locator(".cmd-row.cmd-found .cmd-name").getByText("/bf way").waitFor();
     await page.keyboard.press("Control+k");
     await wsInput.fill("bazzalan");
-    await ws.locator('[data-ws-row]:has(.ws-name:text-is("Bazzalan"))').first().click();
+    await ws.locator('[data-ws-row]:has(.ws-ico-boss):has(.ws-name:text-is("Bazzalan"))').first().click();
     await page.locator('[data-atlas-card="rfc"] .atlas-bosses li.atlas-found').getByText("Bazzalan").waitFor();
     await page.keyboard.press("Control+k");
     await wsInput.waitFor();
