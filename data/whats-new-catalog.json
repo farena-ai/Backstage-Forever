@@ -9656,6 +9656,44 @@
           "text": "Keep the map and Companion in step. Look for an accent around a relevant visible map pin and a short local observation in Companion. Guidance uses the matching live character and never sends a question for you."
         }
       ]
+    },
+    {
+      "version": "2.2.0",
+      "channel": "stable",
+      "source": "docs/releases/2.2.0.md",
+      "title": "Backstage Forever 2.2.0 — Adventure Intelligence",
+      "changes": [
+        {
+          "id": "adventure-trip",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "See what comes next. Open This trip under your live quest to check a possible follow-up, reputation progress and nearby stops. Pins and short sessions keep side trips out of your way."
+        },
+        {
+          "id": "adventure-return",
+          "kind": "new",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Get back on track. Look for a return point after wandering away from a live objective. Check recent gathering activity, shared quest progress and guidance after repeated deaths."
+        },
+        {
+          "id": "adventure-errands",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "companion",
+          "section": "Changes",
+          "text": "Catch missed errands. Before you leave, BF can remind you to check a quest pickup, class trainer or supply vendor. Confirm availability in game."
+        }
+      ]
     }
   ],
   "excluded": [

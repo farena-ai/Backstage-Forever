@@ -572,7 +572,10 @@ const repo = path.resolve(__dirname, ".."),
             [width, height],
           );
           await page.waitForFunction(([w, h]) => Math.abs(innerWidth - w) <= 1 && Math.abs(innerHeight - h) <= 1, viewport);
+          await page.evaluate(() => document.fonts.ready.then(() => true));
           await facts().evaluate(node => node.scrollIntoView({ block: "nearest", behavior: "instant" }));
+          // Windows can deliver the new viewport before Chromium finishes reflowing the shell.
+          await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, {timeout: 5000});
           assert.equal(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -585,7 +588,7 @@ const repo = path.resolve(__dirname, ".."),
                 (e) => parseFloat(getComputedStyle(e).fontSize) >= 12,
               ),
             ),
-            true,
+            true, `${name} insight text must be at least 12px`,
           );
           await page.screenshot({ path: path.join(evidence, `${name}.png`) });
         }

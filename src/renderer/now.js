@@ -341,6 +341,46 @@ window.NowView = (() => {
     setTimeout(() => el.classList.add("out"), 4200);
     setTimeout(() => el.remove(), 5000);
   }
+  function tripPanel(trip, first) {
+    if (!trip || trip.questId !== first?.questId) return "";
+    const rows = [];
+    function row(icon, text, where, label, id) {
+      rows.push(`<li><img alt="" width="30" height="30" src="art/steps/${icon}.png"><span>${esc(text)}</span>${where ? mapBtn(where,label,text,id) : ""}</li>`);
+    }
+    if (trip.back) row("zone","Return to where you left the quest area",trip.back,"Return point");
+    if (session?.active && session.deaths >= 2) row("death","Several deaths this session. Check gear durability and quest difficulty before trying again.");
+    const previous = session?.active && history?.sessions?.find(s => s.endedAt < session.startedAt);
+    if (previous && Date.now()-session.startedAt<600000) {
+      const days = Math.floor((session.startedAt-previous.endedAt)/86400000);
+      row("rested",(days>=7 ? "Back after "+days+" days. Review your gear and training. " : "Welcome back. ")+
+        "Last session · "+previous.minutes+" min"+(previous.level ? " · Level "+previous.level : ""));
+    }
+    row("quest",trip.outlook);
+    if (trip.party) row("hand-in","Shared quest · "+trip.party.ready+" ready, "+trip.party.active+" in progress.");
+    if (trip.gathering) row("train","Recent saved finds · "+trip.gathering+". Check your map for recorded spots.");
+    const seen = new Set();
+    for (const stop of trip.stops) {
+      if (stop.npcId) seen.add(stop.npcId);
+      row(stop.kind==="turnin"?"hand-in":stop.kind==="training"?"train":"quest",
+        (stop.kind==="turnin"?"":"Check availability · ")+stop.title+(stop.kind==="supply"?" · "+stop.detail:""),
+        stop.where,stop.destination || stop.title,stop.npcId);
+    }
+    if (trip.optional && trip.anchor && zone?.live && zone.mapId===trip.anchor.mapId) {
+      const spot = trip.gathering && zone.gathering?.find(p=>p.eligible === true &&
+        p.method === (trip.gathering==="Mining" ? "ore" : "herb") && Math.hypot(p.x-trip.anchor.x,p.y-trip.anchor.y)<.04);
+      if (spot) row("zone","Recorded spot · "+spot.label+" · Spawn unconfirmed",{mapId:zone.mapId,x:spot.x,y:spot.y},spot.label);
+      const services = [["repairs","repair","Repair"],["professionTrainers","train","Profession trainer"],["flights","flight","Check flight access"]];
+      for (const [key,icon,label] of services) {
+        const p = zone[key]?.find(p=>!seen.has(p.npcId) && Math.hypot(p.x-trip.anchor.x,p.y-trip.anchor.y)<.04);
+        if (p) {
+          seen.add(p.npcId);
+          row(icon,label+" · "+p.label,{mapId:zone.mapId,x:p.x,y:p.y},p.label,p.npcId);
+        }
+      }
+    }
+    const summary = trip.back ? "Return point saved" : trip.party ? "Shared quest" : trip.gathering || "After this quest";
+    return `<details class="living-trip" data-living-trip="${esc(activeId())}"><summary>This trip <span>${esc(summary)}${trip.minutes==null?"":" · "+trip.minutes+" min left"}</span></summary><ul>${rows.join("")}</ul></details>`;
+  }
   function livingCard(a, first, savedAt, dismissKey) {
     const c = a.character;
     const hidden = window.CommandCenter?.discoveryEnabled?.(activeId());
@@ -363,10 +403,11 @@ window.NowView = (() => {
         ${nextHeading}${primary}
       </div>
       ${note ? `<div class="living-note"><strong>✧ Companion</strong> ${esc(note)}
-        ${stop && stop.questId !== first?.questId ? mapBtn(stop.where,stop.destination || stop.title,stop.detail,stop.npcId,mapTarget(stop)?.goal) : ""}
+        ${stop && stop.key !== first?.key ? mapBtn(stop.where,stop.destination || stop.title,stop.detail,stop.npcId,mapTarget(stop)?.goal) : ""}
         ${scene.resume && first?.where ? '<button type="button" data-living-jump="resume">Resume on map</button>' : ""}
         ${scene.stuck && first?.questId ? '<button type="button" data-living-jump="hint">Review objective</button>' : ""}
       </div>` : ""}
+      ${!hidden ? tripPanel(scene?.trip,first) : ""}
       <nav aria-label="Jump to your journal" class="living-path">${labels.map(key => {
         const [icon,title,sub] = jump[key];
         return `<button type="button" data-living-jump="${key}"><img src="art/steps/${icon}.png" width="34" height="34" alt=""><span>${title}<small>${esc(hidden ? "" : sub)}</small></span></button>`;
@@ -477,7 +518,10 @@ window.NowView = (() => {
     const oldSuggestion = displayedDismissal?.key;
     // The view templates escape dynamic text and serialized action attributes before interpolation.
     const oldMode = b.querySelector?.("[data-living-mode]")?.textContent;
+    const tripOwner = b.querySelector?.("[data-living-trip][open]")?.dataset?.livingTrip;
     b.innerHTML = body();
+    const trip = b.querySelector?.("[data-living-trip]");
+    if (tripOwner && tripOwner === trip?.dataset?.livingTrip) trip.open = true;
     if (oldMode !== b.querySelector?.("[data-living-mode]")?.textContent)
       b.querySelector?.("[data-living-now]")?.classList.add("living-change");
     const short = shortOpen && b.querySelector("[data-now-short-finish]");

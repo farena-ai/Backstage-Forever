@@ -420,3 +420,12 @@
 @container(max-width:490px){.now-page .living-path button{flex-direction:column;align-items:center;text-align:center}.living-now .living-scene{padding:14px}.living-now .now-ico{display:none}}
 @media(prefers-reduced-motion:no-preference){.living-change [data-living-mode]{animation:living-light .65s ease-out}}
 @keyframes living-light {from {box-shadow:0 0 18px #e0af55aa} to {box-shadow:0 0 0 transparent}}
+
+.now-page .living-trip {background:linear-gradient(118deg,#183339,#0d1a23 80%);border-block:1px solid #b5965666;color:#fff0d2;overflow-wrap:anywhere}
+.now-page .living-trip summary {padding:11px 18px;color:#ffdc94;font-weight:700;cursor:pointer;letter-spacing:.02em}
+.now-page .living-trip summary:hover,.now-page .living-trip summary:focus-visible {background:#30504d}
+.now-page .living-trip summary span {margin-left:12px;color:#b7e3d6;font-weight:500;font-size:14px}
+.now-page .living-trip ul {margin:0 16px 12px;padding:0;list-style:none}
+.now-page .living-trip li {display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #d0b88036;color:#fff2d7;line-height:1.5}
+.now-page .living-trip img {filter:drop-shadow(0 2px 3px #060e14)}
+@container(max-width:490px){.now-page .living-trip li button{grid-column:2;justify-self:start}.now-page .living-trip li{grid-template-columns:32px minmax(0,1fr)}}

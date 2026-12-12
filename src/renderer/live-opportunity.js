@@ -135,7 +135,9 @@ window.LiveOpportunityView = (() => {
         frame.resting || frame.inInstance || !live.questPreview || !Array.isArray(frame.questLog) ||
         frame.position?.mapId !== scene.mapId) return null;
     const id = scene.leaving?.questId;
-    if (id && (frame.turnedIn?.includes(id) || !frame.questLog.some(q => q.id === id && q.complete))) return null;
+    if (scene.trip && (!frame.questLog.some(q=>q.id===scene.trip.questId && q.complete===scene.trip.ready) || frame.turnedIn?.includes(scene.trip.questId))) return null;
+    if (id && (frame.turnedIn?.includes(id) || (scene.leaving.kind==="pickup"
+      ? frame.questLog.some(q=>q.id===id) : !frame.questLog.some(q => q.id === id && q.complete)))) return null;
     return scene;
   }
 
