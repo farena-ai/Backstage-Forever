@@ -57,6 +57,8 @@ const { defaultState } = require("../src/core/validation.cjs");
     await page.evaluate(() => localStorage.setItem("bf-setup-v4", "complete"));
     await page.reload();
     await navigate(page, "assistant");
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
     const status = page.locator('[data-character-freshness]');
     const recovery = page.getByRole('button', { name: 'Fix connection', exact: true });
     assert.match(await status.innerText(), /Last saved \d+ min ago/);

@@ -458,4 +458,7 @@
 .companion-grid .panel .pc-panel :is(summary,strong),.companion-grid .message .pc-evidence strong { color:#ffdf98; text-shadow:none; }
 .companion-grid .panel .pc-panel small,.companion-grid .message .pc-evidence small { display:block; font:500 .89rem/1.45 system-ui,sans-serif; color:#bde4dc; text-shadow:none; }
 .pc-symbol { position:relative; width:44px; height:44px; overflow:hidden; border-radius:50%; border:2px solid #c6a35a; box-shadow:0 0 12px #54cbc342; }
+.pc-art { position:absolute; inset:0; background:center/cover url("art/steps/quest.png"); }
+.pc-art.pc-repair { background-image:url("art/steps/repair.png"); }
+.pc-art.pc-hand-in { background-image:url("art/steps/hand-in.png"); }
 .pc-symbol img,.pc-symbol canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }

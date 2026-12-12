@@ -167,6 +167,8 @@ const { testWindow, launch: launchElectron } = require("./test-window.cjs");
     );
     assert.equal(catalog.models[0].id, "fixture");
     await navigate(page, "assistant");
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
     await page
       .getByLabel("Your question")
       .fill("Which dungeon should I try next? A delayed fixture question");

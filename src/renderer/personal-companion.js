@@ -185,13 +185,14 @@
     if(c.cue(id,live,scene.mode+"-"+a.nextAction?.key)) root.toast?.(comment(id,scene));
   }
   function card(m,index) {
-    if(m.role!=="assistant" || m.kind==="scope") return "";
+    // Travel has its own source card and keeps its route choices above the fold.
+    if(m.role!=="assistant" || m.kind==="scope" || m.kind==="travel") return "";
     const spot=point(m);
     const item=m.kind==="intent" && Number.isSafeInteger(m.itemId) && m.itemId>0 ? m.itemId : null;
-    const icon=m.kind==="travel"?"zone":item?"repair":spot?"hand-in":"quest";
+    const icon=item?"repair":spot?"hand-in":"quest";
     const portrait=spot && new Map([["cairne bloodhoof","tauren-male-warrior"],["thrall","orc-male-shaman"],["lady jaina proudmoore","human-female-mage"]]).get(spot.label.toLowerCase());
     const image=portrait?`<img alt="Illustrative archetype" title="Illustrative archetype" src="art/portraits/${portrait}.webp">`:
-       `<img alt="" src="art/steps/${icon}.png">`;
+       `<span class="pc-art pc-${icon}" aria-hidden="true"></span>`;
     return `<div class="pc-evidence" ${spot?'data-zone-art="'+spot.mapId+'"':""}>
       <div class="pc-symbol">${image}${item?'<span data-pc-item="'+item+'"></span>':""}</div>
       <div><strong>${esc(evidence(m))}</strong>${spot?`<small>${esc(spot.label)} · ${esc(m.npc.entities[0].positions[0].mapLabel || "Map "+spot.mapId)} · ${(100*spot.x).toFixed(1)}, ${(100*spot.y).toFixed(1)}</small>`:""}

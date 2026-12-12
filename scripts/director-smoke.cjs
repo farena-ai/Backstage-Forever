@@ -42,7 +42,10 @@ function shortPath(target) {
       await page.evaluate(()=>localStorage.setItem("bf-setup-v4","complete"));
     };
     await launch();await page.evaluate(root=>window.backstage.prepareGame(root),game);await page.reload();
-    await page.getByRole("heading",{name:"Aeralyn",exact:true}).waitFor();await navigate(page,"adventure");
+    await page.getByRole("heading",{name:"Aeralyn",exact:true}).waitFor();await navigate(page,"assistant");
+    await page.locator("#share-profile").check();
+    await page.waitForFunction(()=>localStorage.getItem("bf-share-character")==="true");
+    await navigate(page,"adventure");
     await page.locator(".companion-dock").waitFor({state:"hidden"});
     const evidence=path.resolve(process.env.BF_SMOKE_CAPTURE_ROOT || "work/v09-ui-evidence");await fs.mkdir(evidence,{recursive:true});
     const capture=async name=>page.screenshot({path:path.join(evidence,`${process.argv.includes("--short-path")?"short-":""}${name}.png`)});
