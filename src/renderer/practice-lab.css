@@ -44,3 +44,5 @@
 .practice-lab #drill-options { display: grid; gap: .375rem; margin-top: .75rem; }
 .practice-lab #drill-result { margin-top: 1rem; border-top: 1px solid var(--practice-border); padding-top: .875rem; }
 .practice-lab #drill-retry { margin-top: .25rem; font-weight: 700; }
+
+.practice-lab > header { padding:18px; background:linear-gradient(95deg,#16110cfa,#16110cd9 65%,#16110c70),url("art/heroes/talents.webp") center/cover; border:1px solid var(--practice-border); border-radius:6px; }

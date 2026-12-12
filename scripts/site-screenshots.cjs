@@ -162,6 +162,8 @@ async function ogPicture([png]) {
     const failed = [];
     const extra = { talents: ["Characters", "Talents"], badges: ["Characters", "Badges"], commands: ["Help", "Commands"], coverage: ["Help", "Data coverage"] };
     const list = explore ? [...Object.keys(require("./player-navigation.cjs").routes).map((id) => [id, id]), ...Object.entries(extra)].flatMap(([id, route]) => ["Aelora", "Thessaly"].map((who) => ({ name: `explore-${who}-${id}`, who, route, frame: true }))) : SHOTS;
+    // Run the complete visual audit for one character before switching.
+    if (explore) list.sort((a,b)=>a.who.localeCompare(b.who));
     for (const shot of list) {
       if (only.length && !only.some((o) => shot.name.includes(o))) continue;
       try {
@@ -196,6 +198,12 @@ async function ogPicture([png]) {
           }
         });
         if (shot.dump && process.env.BF_SITE_DUMP) await fs.writeFile(path.join(out, `${shot.name}.html`), await page.locator(shot.dump).first().evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll("img,svg,style,script").forEach((x) => x.remove()); return c.outerHTML.replace(/ (style|src|title|aria-[a-z]+)="[^"]*"/g, "").slice(0, 60000); }));
+        if (explore) {
+          const report = await page.evaluate(require("./journal-visual-audit.cjs"));
+          await fs.writeFile(path.join(out, shot.name+".json"),JSON.stringify(report,null,2));
+          if (report.faction !== characters.find(c=>c.name===shot.who)?.faction.toLowerCase())
+            throw Error("Character theme mismatch on "+shot.name);
+        }
         const file = path.join(out, `${shot.name}.png`);
         if (shot.clip) await page.locator(shot.clip).first().screenshot({ path: file });
         else if (shot.frame || shot.fullPage) await page.screenshot({ path: file, ...(shot.fullPage ? { fullPage: true } : {}) });

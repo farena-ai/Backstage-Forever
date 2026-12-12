@@ -32,6 +32,16 @@ function BackstageForeverFactionPalette(faction)
     return PALETTES.Neutral,'Neutral'
 end
 
+-- Use the frame's existing faction colors and keep decoration below interactive controls.
+local function trim(parent,anchor,x,y,width,height,color)
+    local t=method(parent,'CreateTexture',nil,'BORDER')
+    if not t then return end
+    method(t,'SetPoint',anchor,parent,anchor,x,y)
+    method(t,'SetWidth',width)
+    method(t,'SetHeight',height)
+    method(t,'SetColorTexture',color[1],color[2],color[3],0.9)
+end
+
 -- Applies a crisp 2.0 obsidian-parchment + faction-accented skin to a frame.
 function BackstageForeverSkinFrame(frame,titleText)
     if not frame then return nil end
@@ -58,6 +68,13 @@ function BackstageForeverSkinFrame(frame,titleText)
     edge('BOTTOMLEFT','BOTTOMRIGHT',nil,2)
     edge('TOPLEFT','BOTTOMLEFT',2,nil)
     edge('TOPRIGHT','BOTTOMRIGHT',2,nil)
+    for _,edgeName in ipairs({'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'}) do
+        local x=edgeName:find('LEFT') and 3 or -3
+        local y=edgeName:find('TOP') and -3 or 3
+        trim(frame,edgeName,x,y,12,1,pal.border)
+        trim(frame,edgeName,x,y,1,12,pal.border)
+        trim(frame,edgeName,x*2,y*2,3,3,pal.accent)
+    end
     local title
     if type(titleText)=='string' then
         title=method(frame,'CreateFontString',nil,'OVERLAY','GameFontNormal')
@@ -75,6 +92,8 @@ function BackstageForeverSkinButton(btn,labelText)
     local pal=BackstageForeverFactionPalette()
     local bg=method(btn,'CreateTexture',nil,'BACKGROUND')
     if bg then method(bg,'SetAllPoints',btn);method(bg,'SetColorTexture',pal.btn[1],pal.btn[2],pal.btn[3],pal.btn[4]) end
+    trim(btn,'TOPLEFT',1,-1,2,8,pal.accent)
+    trim(btn,'BOTTOMRIGHT',-1,1,2,8,pal.border)
     local hi=method(btn,'CreateTexture',nil,'HIGHLIGHT')
     if hi then method(hi,'SetAllPoints',btn);method(hi,'SetColorTexture',pal.btnHi[1],pal.btnHi[2],pal.btnHi[3],0.45) end
     local fs=method(btn,'CreateFontString',nil,'OVERLAY','GameFontNormalSmall')

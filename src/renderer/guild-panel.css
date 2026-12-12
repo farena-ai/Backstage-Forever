@@ -106,3 +106,8 @@ html, body { margin: 0; height: 100%; background: transparent; font: 13px/1.4 "S
 :where(button, select, input):focus-visible { outline: 2px solid #f4cf72; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .gp-meter-bar span { transition: none; } }
 @media (forced-colors: active) { .gp-shell, .gp-card, .gp-listing { border-color: CanvasText; } }
+
+.gp-shell .gp-bar {
+  background:linear-gradient(95deg,#100d0af7 12%,#161311b8 64%,#110c0afa), url("art/heroes/party.webp") center 41%/cover;
+  box-shadow:inset 0 -1px #dfb66782; text-shadow:0 1px 2px #000;
+}
