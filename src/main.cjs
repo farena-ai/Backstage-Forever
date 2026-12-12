@@ -1167,7 +1167,8 @@ app.whenReady().then(async () => {
       });
       livingNow.trip(living, trip, frame, group);
     }
-    return { ...decision, living };
+    const guidance = require("./core/guidance-decision.cjs").guidanceDecision(profileId, decision, frame);
+    return { ...decision, living, guidance };
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
@@ -1192,7 +1193,7 @@ app.whenReady().then(async () => {
       if (profileId !== activeOwner()) return { profileId: null, nextAction: null };
       advice = read();
     }
-    return { profileId, reputationQuests: (advice.recommendations || []).filter(s=>s.reputation).map(s=>s.questId),
+    return { profileId, guidance: advice.guidance, reputationQuests: (advice.recommendations || []).filter(s=>s.reputation).map(s=>s.questId),
       living: advice.living, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
       ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
       recovery: advice.recovery, automaticOptions: advice.automaticOptions,

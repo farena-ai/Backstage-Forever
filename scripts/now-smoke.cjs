@@ -327,9 +327,14 @@ const { defaultState, validateState } = require("../src/core/validation.cjs");
       const now = await backstage.levelingAdvice();
       const map = await backstage.questLoop();
       const companion = await backstage.askCompanion({ provider: "ollama", prompt: "What should I do next?", profileId: "Alpha", shareProfile: true, memoryIds: [] });
-      return { now: now.nextAction, map: map.nextAction, companion };
+      return { now: now.nextAction, map: map.nextAction, companion, nowDecision: now.guidance, mapDecision: map.guidance };
     });
     assert.deepEqual(shared.now, shared.map);
+    assert.equal(shared.nowDecision.key, shared.now.key);
+    assert.equal(shared.nowDecision.revision, shared.mapDecision.revision);
+    assert.equal(shared.nowDecision.location, "Live");
+    assert.equal(shared.nowDecision.evidence, shared.mapDecision.evidence);
+    assert.ok(shared.nowDecision.evidence && shared.companion.text.includes(shared.nowDecision.evidence));
     assert.equal(shared.now.kind, "turnin");
     assert.equal(shared.companion.characterContext.kind, "live");
     for (const text of [shared.now.title, shared.now.destination, shared.now.where.mapName]) {

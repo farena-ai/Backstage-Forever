@@ -219,7 +219,7 @@ window.NowView = (() => {
       ${preparation && !trip && !a.opportunity ? `<div class="now-plan-note" data-now-prepare><p><strong>${esc(preparation.title)}</strong> · ${esc(preparation.name)}. ${esc(preparation.detail)} <small>${esc(preparation.evidence)}</small></p><button type="button" data-nav="${esc(preparation.page)}">Review preparation</button></div>` : ""}
       ${shortFinish && a.automaticPlan ? `<details class="now-short-finish" data-now-short-finish><summary>Only have a few minutes?</summary><p><strong>${esc(shortFinish.title)}</strong> ${esc(shortFinish.detail)}</p><button type="button" data-now-short-map>Show on map</button></details>` : ""}`;
   }
-  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
+  const stepRow = (s, primary = false, savedAt = null, dismissKey = s.key) => `<li class="now-step now-${s.kind}${primary ? " now-step-priority" : ""}"><span class="now-ico now-ico-art" aria-hidden="true">${crest(s.kind)}</span><div><h3>${s.title}</h3><p>${s.detail}</p>${s.evidence ? `<small class="now-evidence" data-now-evidence="${esc(s.evidence)}">${esc(EVIDENCE[s.evidence])}</small>` : ""}${primary ? `<p class="now-reason"><strong>Why this?</strong> ${esc(s.reason)}${advice?.guidance?.evidence && advice.guidance.key === s.key ? ` <small data-guidance-source>${esc(advice.guidance.evidence)}</small>` : ""}${savedAt ? ` <small>Saved ${esc(savedAt)}.</small>` : ""}</p>` : ""}<div class="now-actions">${primary ? s.actions.replace("<button ", "<button class=\"primary\" ") + (advice?.loopStep?.key === s.key || s.expeditionEndsAt || ["death", "rally"].includes(s.kind) ? "" : dismissButton(dismissKey)) : s.actions}</div></div></li>`;
 
   // Classic rule: at or below this quest/mob level you get no experience.
   const greyAt = (lvl) => (lvl <= 5 ? 0 : lvl <= 39 ? lvl - 5 - Math.floor(lvl / 10) : lvl - 1 - Math.floor(lvl / 5));
@@ -735,9 +735,14 @@ window.NowView = (() => {
           return;
         }
         try {
-          const opened = m.hasAttribute("data-now-map-next")
-            ? window.WorldMapView?.focusNextAction(advice?.nextAction, loadedFor)
-            : window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true });
+          if (m.hasAttribute("data-now-map-next")) {
+            const id = loadedFor;
+            void window.WorldMapView?.focusCurrentAction(advice?.nextAction, id, advice?.guidance,
+              () => root === mountedFor && m.isConnected && activeId() === id)
+              .then(opened => { if (opened) document.querySelector('[data-nav="world-map"]')?.click(); });
+            return;
+          }
+          const opened = window.WorldMapView?.focus(JSON.parse(m.dataset.nowMap), { revealGoal: true });
           if (opened) document.querySelector('[data-nav="world-map"]')?.click();
         } catch {}
         return;

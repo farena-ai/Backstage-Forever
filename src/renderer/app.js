@@ -936,7 +936,8 @@ function refreshCompanionGuidance() {
     const prep = reveal && !receipt.opportunity && !trip && receipt.automaticOptions?.preparation;
     if ((!stop && !expedition?.progress && !recovery && !prep) || (expedition?.status === "paused" && !receipt.nextAction)) { card?.remove(); return; }
     const display = card || document.createElement("section");
-    const label = stop?.source === "guild" ? "Guild meeting point" : stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
+    const guidance = stop && receipt.guidance?.key === stop.key ? receipt.guidance : null;
+    const label = guidance?.evidence ? esc(guidance.evidence) : stop?.source === "guild" ? "Guild meeting point" : stop?.source === "live" ? "Live" : stop?.source === "saved" ? "Last saved" : "Forever reference";
     const held = expedition?.status === "held";
     const progress = !held && reveal ? expedition?.progress : null;
     const why = pinned ? "Your pinned quest takes priority." : stop?.choiceReason;
@@ -945,7 +946,7 @@ function refreshCompanionGuidance() {
     });
     const commentary = window.PersonalCompanion?.comment(id,living) ?? living?.note;
     const observation = living && commentary ? `<div class="living-note" data-living-companion><strong>${esc(living.mode)}</strong> ${esc(commentary)}${living.trip && living.trip.outlook !== living.note ? "<br>"+esc(living.trip.outlook) : ""}</div>` : "";
-    const signature = JSON.stringify([observation,stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
+    const signature = JSON.stringify([guidance?.revision,observation,stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";
     display.dataset.expeditionSignature = signature;
@@ -965,7 +966,8 @@ function refreshCompanionGuidance() {
           .then(opened => { if (opened) root.querySelector('[data-nav="world-map"]')?.click(); });
         return;
       }
-      if (WorldMapView.focusNextAction(stop, id)) root.querySelector('[data-nav="world-map"]')?.click();
+      void WorldMapView.focusCurrentAction(stop, id, guidance, () => button.isConnected && state.activeProfileId === id)
+        .then(opened => { if (opened) root.querySelector('[data-nav="world-map"]')?.click(); });
     };
     if (!card) preview.before(display);
   }).catch(() => {

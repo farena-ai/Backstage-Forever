@@ -176,7 +176,7 @@ function questAnswer(question, { tools, live }) {
 function nextAnswer(advice) {
   if (!advice || advice.status !== "ok") return null;
   const c = advice.character, log = advice.log || {}, out = [`**Next for ${c.name}** (level ${c.level}${c.className ? ` ${c.className}` : ""})`];
-  const freshness = `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
+  const freshness = advice.guidance?.evidence || `${c.live ? "Live position" : "Saved position when available"} · ${log.live ? "Live quest log" : log.known === false ? "Quest log unavailable" : "Last saved quest log"}`;
   if (Object.hasOwn(advice, "nextAction")) {
     const step = advice.nextAction;
     const expedition = advice.expedition;
