@@ -1,6 +1,6 @@
 # Backstage Forever living companion roadmap
 
-This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.6 are planning targets. See the [Living Guide walkthrough](LIVING-GUIDE.md) for the current development build. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.7 are planning targets. See the [Living Guide walkthrough](LIVING-GUIDE.md) for 2.7.0. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
 
 ## 2.1 · The Living Companion
 
