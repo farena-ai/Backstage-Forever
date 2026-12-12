@@ -50,6 +50,11 @@
      "Connect your game, create a manual character, or start planning without a character.",
      "Try Now and World Map first. You can configure AI and guild services later if you want them."]);
 
+  topic("play", "adventure-trip", "now", "Preview a trip and return after a detour", "this trip follow-up trainer supplies flight return point gathering",
+    ["Open Now with your live character and expand This trip under a quest. Check possible follow-ups in WoW. Nearby stops appear only with a reliable point on the same map.",
+     "Use Show on map to inspect a stop. Availability, stock and paths can change. A pinned quest or five minutes or less on your expedition keeps optional errands quiet.",
+     "Visit the quest point, then explore. For up to 30 minutes, look for the return marker in This trip if you move away with the same task active. The marker clears when you switch characters or lose the link."],
+    "No preview? Wait for a complete live quest log outside combat and instances. Turn off Discovery if you want quest details."),
   topic("play", "living-now", "now", "Use the Living Companion", "before you leave return hand in quiet combat stuck hints resume shortcuts",
     ["Choose Now. Check the activity above your next step. Use Quest log, Where to level or Class training to jump to the relevant part of the page.",
      "Keep the live link on. After combat or rest, use Resume on map if the same quest is still active and has a location.",

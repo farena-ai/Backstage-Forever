@@ -1074,7 +1074,14 @@ app.whenReady().then(async () => {
   // jitter or a repeat frame needs no fresh leveling lookup.
   function readLivingNow(profile, frame, advice) {
     const owner = profile && JSON.stringify([profile.id, expeditionOwner(profile)]);
-    return livingNow.read(owner, frame, advice);
+    if (!frame || !advice?.log?.live) return livingNow.read(owner, frame, advice);
+    const { hidden, pinnedQuest } = stepOptions(profile.id);
+    const dismissed = dismissedTrips.get(profile.id);
+    const end = advice.expedition?.endsAt ?? advice.automaticPlan?.endsAt;
+    const allowErrands = pinnedQuest == null && (end == null || end - Date.now() > 300000) &&
+      dismissed?.day !== new Date().toDateString() && require("./core/live-detour.cjs").completeQuestLog(frame,advice.log);
+    return livingNow.read(owner, frame, { ...advice, allowErrands: Boolean(allowErrands),
+      supplyLeads: allowErrands && currentCampaign(profile.id)?.supplyStops?.filter(s=>!hidden.includes(s.key)) || [] });
   }
   let lastOpportunityObservation = null;
   liveBridge.subscribe((liveStatus) => {
@@ -1135,7 +1142,19 @@ app.whenReady().then(async () => {
       detour: tripDismissed || deadline ? null : detour, recovery, automaticOptions: options,
       opportunity: deadline ? null : currentOpportunity(profileId, advice),
     }, guildService?.rallyPlan(profile), pinnedQuest);
-    return { ...decision, living: readLivingNow(profile, matchingLiveFrame(profile, liveStatus), decision) };
+    const frame = matchingLiveFrame(profile, liveStatus);
+    const living = readLivingNow(profile, frame, decision);
+    if (!living.quiet && decision.status === "ok") {
+      const reference = leveling.reference(profile);
+      const group = partyCooperation.read(profile);
+      const trip = require("./core/adventure-intelligence.cjs").preview(frame, decision, {
+        ...stepOptions(profileId), dismissed: tripDismissed, stuck: living.stuck,
+        details: id => reference?.details(profile, id), creatures: reference?.pack?.creatures,
+        supplies: currentCampaign(profileId)?.supplyStops, records: profile.gathering?.records,
+      });
+      livingNow.trip(living, trip, frame, group);
+    }
+    return { ...decision, living };
   }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();

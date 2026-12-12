@@ -1,6 +1,6 @@
 # Backstage Forever living companion roadmap
 
-This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.1 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.2 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
 
 ## 2.1 · The Living Companion
 
@@ -21,6 +21,8 @@ This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions afte
 - Extend departure checks to pickups, stock and training. Offer a saved route back, estimated time and backtracking avoided only when measured. Account for time left, dismissals and explicit pins.
 - Recognize sustained gathering from actual gathering evidence, group changes and changing activities. Save a return point for arbitrary diversions, and support a next-login and long-absence briefing.
 - Extend stuck hints to repeat deaths, verified prerequisites, creature sources and wrong destinations. Test interrupted logs, mixed goals and no evidence. No automatic route hijacking.
+
+2.2 ships a conditional quest outlook, proximity checks, session return points and an optional stops preview. Travel time and backtracking savings remain deferred until there are measured routes. Shared progress requires the cooperation signal. Saved gathering records cannot confirm live spawns.
 
 ## 2.3 · Living World
 

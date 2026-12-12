@@ -2,12 +2,29 @@
 
 // Session only. Inputs are matched to the selected imported character by the caller.
 // Distances are fractions of one map, never yards, path lengths or travel times.
-const distance = (a,b) => a?.mapId && a.mapId === b?.mapId ? Math.hypot(a.x-b.x,a.y-b.y) : Infinity;
+const { distance, errand } = require("./adventure-intelligence.cjs");
 const nearTurnIn = (s,log,here) => s?.kind === "turnin" &&
   ["verified-turn-in","game-waypoint"].includes(s.evidence) &&
   log.some(q=>q.id===s.questId && q.complete===true) && distance(here,s.where)<.13;
 
 class LivingNow {
+  trip(scene, trip, frame, group, now=Date.now()) {
+    const s=this.session;
+    if (!s) return;
+    if (!trip) { s.returnPoint=null; return; }
+    const view={...trip};
+    if (s.returnPoint?.questId!==trip.questId || !trip.anchor ||
+        distance(s.returnPoint?.anchor,trip.anchor)>.001 || now-s.returnPoint.at>1800000) s.returnPoint=null;
+    if (trip.anchor && distance(frame.position,trip.anchor)<.025)
+      s.returnPoint={questId:trip.questId,anchor:trip.anchor,where:{...frame.position},at:now};
+    if (s.returnPoint && distance(frame.position,trip.anchor)>.08) view.back=s.returnPoint.where;
+    if (group?.questId===trip.questId) view.party={ready:group.ready,active:group.active};
+    if (trip.hint) scene.note=trip.hint;
+    if (scene.leaving && !trip.optional && scene.leaving.key!==s.task) {
+      scene.leaving=null;scene.focus=trip.anchor;scene.mode="On task";scene.note=trip.outlook;
+    }
+    scene.trip=view;
+  }
   clear() { this.session=null; }
   profession(owner,moment,now=Date.now()) {
     const s=this.session;
@@ -28,6 +45,7 @@ class LivingNow {
     const mode=frame.dead?"Recovery":frame.combat?"In combat":frame.afk?"Away":
       frame.inInstance?"In an instance":frame.resting?"Resting":null;
     if (mode) {
+      if (!frame.questLog) s.returnPoint=null;
       s.paused ||= s.task;
       s.watch=s.stop=s.resume=null;
       return {mode,quiet:true,live:true,note:frame.dead?"Recover first. Your route will be checked again after revival.":
@@ -36,7 +54,7 @@ class LivingNow {
     const here=frame.position, log=frame.questLog, task=advice?.nextAction;
     if (!here || !advice?.log?.live || !Array.isArray(log) || advice.automaticPlan?.status==="held" ||
         ["paused","parked"].includes(advice.expedition?.status)) {
-      s.watch=s.stop=null;
+      s.watch=s.stop=s.returnPoint=null;
       return {mode:!here?"Location unavailable":!advice?.log?.live || !Array.isArray(log)?"Last saved quest log":"Plan paused",
         live:true,quiet:true,note:"No live route changes until location, quest log and plan are ready."};
     }
@@ -69,7 +87,9 @@ class LivingNow {
     const stuck=Boolean(s.watch && s.watch.moves>=6 && now-s.watch.at>=300000);
     const prep=advice.automaticOptions?.preparation;
     const deadline=prep?.page==="guild" || task?.kind==="rally";
-    const choices=[task,...(advice.recommendations||[])].filter(a=>nearTurnIn(a,log,here) && !frame.turnedIn?.includes(a.questId));
+    const choices=[task,...(advice.recommendations||[]),...(advice.supplyLeads||[])].filter(a=>
+      nearTurnIn(a,log,here) && !frame.turnedIn?.includes(a.questId) ||
+      advice.allowErrands && distance(here,a?.where)<.13 && errand(a,frame,advice));
     const previous=choices.find(a=>a.key===s.stop?.key);
     const candidate=previous || choices.sort((a,b)=>distance(here,a.where)-distance(here,b.where))[0];
     if (!candidate) s.stop=null;
@@ -94,6 +114,7 @@ class LivingNow {
       skill?(resource?"Gathering":"Profession milestone"):stuck?"Need a hint?":s.resume?"Welcome back":now-s.levelAt<90000?"Level up":
       frame.freeBagSlots===0?"Bags full":city?"In town":frame.mounted?"Traveling":tracked?"Questing":"Exploring";
     const note=deadline?(prep?.title||task.title):leaving?
+      leaving.kind!=="turnin" ? "Leaving the area? "+leaving.title+". Check availability in game." :
       "Moving away from a ready hand-in on this map. "+leaving.title+" before heading farther?":
       ready?"Your live quest log confirms the hand-in is ready.":
       skill?skill.name+" reached "+skill.rank+". "+(resource?"Nearby map results favor recorded spots. Spawns are unconfirmed.":"Review the next rank in your professions."):

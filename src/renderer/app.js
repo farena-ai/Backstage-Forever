@@ -934,7 +934,7 @@ function refreshCompanionGuidance() {
     const living = window.LiveOpportunityView?.living?.(receipt, {
       profileId:id, pending:characterSelectionPending(), discovery:!reveal, live:window.LiveLink?.status?.()
     });
-    const observation = living ? `<div class="living-note" data-living-companion><strong>${esc(living.mode)}</strong> ${esc(living.note)}</div>` : "";
+    const observation = living ? `<div class="living-note" data-living-companion><strong>${esc(living.mode)}</strong> ${esc(living.note)}${living.trip && living.trip.outlook !== living.note ? "<br>"+esc(living.trip.outlook) : ""}</div>` : "";
     const signature = JSON.stringify([observation,stop, label, progress, why, expedition?.restored, expedition?.automatic, held, recovery, trip, prep]);
     if (display.dataset.expeditionSignature === signature) return;
     display.dataset.companionExpedition = "";

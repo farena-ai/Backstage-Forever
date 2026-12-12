@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**2.2.0** adds [Adventure Intelligence](docs/releases/2.2.0.md). Open **This trip** on Now with a live quest to preview what follows and return after a diversion.
+
 **2.1.0** brings the Living Companion to Now, World Map and Companion. See the [release notes](docs/releases/2.1.0.md) and [development roadmap](docs/LIVING-COMPANION-ROADMAP.md).
 
 **1.40.0:** live-streaming AI companion replies in the in-game overlay, an instant `Alt+Shift+A` hotkey, a live status ribbon with one-click character context toggle, faster local AI prompts, reusable screen-capture buffers, and cached multi-alt addon serialization. See the [1.40.0 notes](docs/releases/1.40.0.md).
