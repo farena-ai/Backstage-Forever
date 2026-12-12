@@ -55,14 +55,19 @@
     function observe(id,status,now=Date.now(),advice) {
       if(!rows.get(id)?.learning || !valid(id,status)) {
         if(last && (last.id!==id || status?.liveProfileId!==id || status?.signal!=="live")) last=null;
-        else if(last) last.pause=true;
+        else if(last && !last.pause) {
+          // Keep completed play fragments, but never bridge missing telemetry.
+          const elapsed=now-last.at;
+          if(elapsed>=0 && elapsed<60000) last.elapsed+=elapsed;
+          last.pause=true;
+        }
         return;
       }
       const f=status.frame, map=f.position.mapId;
       if(!Number.isSafeInteger(map) || map<1) return;
       const r=read(id);
-      const fresh=!last || id!==last.id || now<last.at || now-last.at>=1800000;
-      if(fresh) last={id,at:now,map,minutes:0};
+      const fresh=!last || id!==last.id || now<last.at || now-last.at>=120000;
+      if(fresh) last={id,at:now,map,minutes:0,elapsed:0};
       const s=last;
       let changed=false;
       if(advice?.profileId===id) {
@@ -74,20 +79,28 @@
       }
       if(!fresh && !s.pause && now-s.at<120000 && s.map!==map) {r.zones++;changed=true;}
       s.map=map;
-      if(fresh || s.pause || now-s.at>=60000) {
-        const xp=Number.isFinite(f.xpPercent) && Number.isInteger(f.level) ? f.level*100+f.xpPercent : null;
-        if(!fresh && !s.pause && now-s.at<120000){
-          s.minutes=Math.min(720,s.minutes+1);
-          if(s.minutes===1) r.sessions.push(1);else r.sessions[r.sessions.length-1]=s.minutes;
-          r.active++;
+      const xp=Number.isFinite(f.xpPercent) && Number.isInteger(f.level) ? f.level*100+f.xpPercent : null;
+      if(fresh || s.pause) {
+        Object.assign(s,{xp,log:f.questLogHash,sampleMap:map});
+      } else {
+        s.elapsed+=now-s.at;
+        const whole=Math.floor(s.elapsed/60000);
+        if(whole) {
+          s.elapsed%=60000;
+          if(!s.minutes) r.sessions.push(0);
+          s.minutes=Math.min(720,s.minutes+whole);
+          r.sessions[r.sessions.length-1]=s.minutes;
+          r.active+=whole;
           if(xp!==null && s.xp!==null && xp>s.xp){
             r.progress++;
             if(s.sampleMap===map && Number.isInteger(f.questLogHash) && f.questLogHash===s.log) r.grind++;
           }
+          Object.assign(s,{xp,log:f.questLogHash,sampleMap:map});
           changed=true;
         }
-        Object.assign(s,{at:now,xp,log:f.questLogHash,sampleMap:map,pause:false});
       }
+      s.at=now;
+      s.pause=false;
       if(changed) save(id,r);
     }
     function skill(id,status,m,now=Date.now()){
@@ -124,7 +137,7 @@
   function evidence(m){
     if(m.kind==="ai") return "AI prediction · check in game";
     if(m.kind==="npc") return point(m) ? m.npc.entities[0].build && m.npc.entities[0].sourceCommit
-      ? "Verified reference · historical community observation" : "Community observations · historical NPC location" : "Local NPC lookup";
+      ? "Last observed · historical community location" : "Last observed · approximate NPC location" : "Local NPC lookup";
     if(m.kind==="travel") return "Local travel reference · check conditions";
     if(m.kind==="intent" && m.itemId) return "Community observations · stock and drops may change";
     if(m.kind==="intent") return "Local Forever reference";

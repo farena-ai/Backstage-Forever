@@ -30,7 +30,9 @@ module.exports = function inspectJournal() {
     const bg=background(e), fg=color(getComputedStyle(e).color);
     if(!bg || !fg)continue;
     const ratio=brightness(bg)/brightness(fg);
-    if(Math.max(ratio,1/ratio)<3.5) review.add(label(e)+" "+fg.slice(0,3)+" on "+bg.slice(0,3));
+    const style=getComputedStyle(e), size=parseFloat(style.fontSize);
+    const large=size>=24 || (size>=18.67 && Number(style.fontWeight)>=700);
+    if(Math.max(ratio,1/ratio)<(large?3:4.5)) review.add(label(e)+" "+fg.slice(0,3)+" on "+bg.slice(0,3));
   }
   const artwork=[...document.querySelectorAll(".rail nav .glyph")].map(node=>getComputedStyle(node));
   if(!matchMedia("(forced-colors:active)").matches &&

@@ -41,3 +41,28 @@ test("route cards require a resolved historical point, AI text cannot create a l
  assert.match(evidence({kind:"ai",text:"verified"}),/AI/);
  assert.doesNotMatch(evidence({kind:"ai",text:"verified"}),/Verified/);
 });
+
+test("interrupted play accumulates eligible time without counting paused XP",()=>{
+ for(const pause of ["combat","dead","afk"]){
+  const c=create(storage()); c.set("A","learning",true);
+  for(let t=0;t<=1200;t++){
+   const f=live(Math.floor(t/60));f.frame[pause]=t%60>=50;
+   c.observe("A",f,t*1000);
+  }
+  assert.deepEqual(c.read("A").sessions,[16]);
+  assert.equal(c.read("A").progress,0);
+  assert.equal(c.minutes("A"),15);
+ }
+});
+test("gaps and switching characters discard partial intervals",()=>{
+ const c=create(storage());c.set("A","learning",true);
+ c.observe("A",live(),0);c.observe("A",live(),45000);
+ c.observe("A",live(),200000);c.observe("A",live(),245000);
+ c.observe("B",live(),250000);c.observe("A",live(),260000);
+ c.observe("A",live(),280000);assert.equal(c.read("A").active,0);
+});
+test("build metadata never implies an NPC is currently present",()=>{
+ const msg={kind:"npc",npc:{status:"found",entities:[{name:"Cairne",id:1,build:"1",sourceCommit:"a",positions:[{mapId:1,x:.5,y:.4}]}]}};
+ assert.match(evidence(msg),/^Last observed/);
+ assert.doesNotMatch(evidence(msg),/verified/i);
+});

@@ -138,7 +138,8 @@ window.NowView = (() => {
   function expeditionCard(a) {
     if (!api.changeExpedition) return "";
     const id = activeId(), e = a.expedition;
-    if (expeditionDraft?.id !== id) expeditionDraft = { id, minutes: window.PersonalCompanion?.minutes(id) || 30, repairs: false, outlineText: "", outline: null, outlineMessage: "" };
+    if (expeditionDraft?.id !== id) expeditionDraft = { id, timeChosen: false, repairs: false, outlineText: "", outline: null, outlineMessage: "" };
+    if (!expeditionDraft.timeChosen) expeditionDraft.minutes = window.PersonalCompanion?.minutes(id) || 30;
     const status = {
       waiting: "Waiting for a mapped quest or service stop.",
       complete: "No more verified stops in the current plan.",
@@ -676,7 +677,7 @@ window.NowView = (() => {
     root.addEventListener("change", event => {
       const field = event.target.dataset.expeditionField;
       if (expeditionDraft?.id !== activeId()) return;
-      if (field === "minutes") expeditionDraft.minutes = Number(event.target.value);
+      if (field === "minutes") { expeditionDraft.minutes = Number(event.target.value); expeditionDraft.timeChosen = true; }
       if (field === "repairs") expeditionDraft.repairs = event.target.checked;
     });
     root.addEventListener("click", (e) => {
