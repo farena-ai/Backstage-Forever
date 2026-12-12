@@ -1,0 +1,252 @@
+/* Journal materials. The citadels share one 3:1 painting, the icons a 5×2 atlas. */
+body {
+  --realm-night:#111a1c;
+  --realm-metal:#dbb66e;
+  --realm-tint:#42351d;
+  --realm-glint:#ffdf94;
+  --realm-sky:url("art/hero-help.webp");
+  --sky-line:48%;
+}
+body[data-faction="alliance"] {
+  --realm-night:#091526;
+  --realm-metal:#98bddd;
+  --realm-tint:#173b64;
+  --realm-glint:#bdeaff;
+  --realm-sky:url("art/factions/citadels.webp");
+  --sky-line:23%;
+}
+body[data-faction="horde"] {
+  --realm-night:#1d0d0c;
+  --realm-metal:#d99455;
+  --realm-tint:#69241b;
+  --realm-glint:#ffbf8b;
+  --realm-sky:url("art/factions/citadels.webp");
+  --sky-line:77%;
+}
+.shell .topbar {
+  position:relative; isolation:isolate;
+  background:var(--realm-night);
+  border-bottom:1px solid var(--realm-metal);
+  box-shadow:inset 0 -3px #090b0edb, 0 3px 16px #0009;
+}
+.shell .topbar::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  /* At least three header heights keep both halves of the atlas isolated on wrap. */
+  background:
+    linear-gradient(90deg,var(--realm-night) 5%,color-mix(in srgb,var(--realm-night) 76%, transparent) 20%,transparent 39%,var(--realm-night) 70%),
+    linear-gradient(0deg,var(--realm-night),#080d151a 46%,#0b121c50),
+    var(--realm-sky) center var(--sky-line)/100% max(320%, 26vw) no-repeat;
+}
+.shell .topbar .breadcrumb {
+  color:#f1debb;
+  display:grid;
+  gap:3px; line-height:1.32;
+  text-shadow:0 1px 3px #000;
+  max-width:min(32%, 28rem);
+}
+.shell .breadcrumb > span:nth-child(2) { display:none; }
+.shell .breadcrumb > span:first-child {
+  font:700 11px/1.35 Cinzel, Georgia, serif; letter-spacing:.16em; color:var(--realm-glint);
+}
+.topbar #page-heading { color:#fff3d7; font:700 19px/1.2 Cinzel,Georgia,serif; }
+.topbar .journal-place { font-size:13px; color:#ffefcd; }
+.shell .topbar .active-character-status select {
+  border-color:var(--realm-metal); color:#fff1d0;
+  background:var(--realm-night) linear-gradient(115deg,var(--realm-tint),var(--realm-night));
+  font-weight:600;
+}
+.topbar .character-freshness-row [data-character-freshness=saved] { color:#ffe1a1; }
+.topbar .character-freshness-row [data-character-freshness=saved]::before {
+  content:""; display:inline-block; width:7px; height:7px; margin-right:5px;
+  border:1px solid currentColor; transform:rotate(45deg);
+}
+.shell .rail {
+  border-right:1px solid var(--realm-metal);
+  background:
+    linear-gradient(90deg,#0004,transparent 16% 88%,#0005),
+    repeating-linear-gradient(120deg,#ffffff03 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at top,var(--realm-tint),transparent 65%),
+    var(--realm-night);
+}
+.shell .rail .brand { gap:7px; }
+.rail .brand .eyebrow { color:#e6c797; letter-spacing:.045em; font-size:11px; }
+.shell .rail nav button[data-nav] {
+  display:flex; align-items:center; text-align:start; justify-content:flex-start;
+  padding:6px 9px; gap:10px; width:100%;
+  color:#f7e7c7; text-shadow:0 1px 1px #070707;
+  background:linear-gradient(110deg,#89724726,transparent 62%),linear-gradient(#24262685,#100f0e99);
+  border:1px solid #a48652a1; border-radius:5px;
+  box-shadow:inset 0 1px #ffeda41f, inset 0 0 0 2px #100d0a88,0 2px 4px #0006;
+}
+.shell .rail nav button[data-nav]::before,
+.shell .rail nav button[data-nav]::after,
+.shell .player-subtabs button[data-nav]::before,
+.shell .player-subtabs button[data-nav]::after,
+.shell .topbar .character-freshness-row button::before,
+.shell .topbar .character-freshness-row button::after { content:none; }
+.shell .rail nav button[data-nav].active,
+.shell .player-subtabs button[data-nav].active {
+  border-color:#eed094; color:#fff2c7;
+  background:linear-gradient(110deg,#ffe28c22,transparent 80%),linear-gradient(110deg,var(--realm-tint),var(--realm-night));
+  box-shadow:inset 3px 0 #f3cd77,inset 0 0 0 2px #140f0888,0 0 14px #0007;
+}
+.shell .rail nav button[data-nav]:hover,
+.shell .player-subtabs button[data-nav]:hover {
+  border-color:var(--realm-glint); color:white; transform:none;
+  background-color:var(--realm-tint); box-shadow:inset 0 0 12px #fff1ad24,0 0 7px #050506;
+}
+.shell .rail nav .glyph {
+  flex:none; width:33px; height:33px; border-radius:5px;
+  border:1px solid #c6a369; box-shadow:0 0 0 1px #0e0906, inset 0 0 4px #0009;
+  background:#141718 url("art/icons/journal.webp") var(--tile-x) var(--tile-y,0%)/500% 200% no-repeat;
+  font-size:0; color:transparent; text-shadow:none;
+}
+.rail [data-nav="now"] { --tile-x:0%; }
+.rail [data-nav="adventure"] { --tile-x:25%; }
+.rail [data-nav="world-map"] { --tile-x:50%; }
+.rail [data-nav="quest-guide"] { --tile-x:75%; }
+.rail [data-nav="assistant"] { --tile-x:100%; }
+.rail [data-nav="characters"] { --tile-x:0%; --tile-y:100%; }
+.rail [data-nav="ledger"] { --tile-x:25%; --tile-y:100%; }
+.rail [data-nav="company"] { --tile-x:50%; --tile-y:100%; }
+.rail [data-nav="game"] { --tile-x:75%; --tile-y:100%; }
+.rail [data-nav="guide"] { --tile-x:100%; --tile-y:100%; }
+.shell .rail nav :is(.active, :hover, :focus-visible) > .glyph { border-color:#ffde9f; box-shadow:0 0 7px #efb75455; }
+.shell .player-subtabs button[data-nav] { border-radius:4px; min-height:36px; padding:7px 13px; }
+.shell .player-section { background:linear-gradient(105deg,var(--realm-night),#0e1115dc); border-color:#a787505e; }
+.shell .page-hero::after {
+  background:linear-gradient(90deg,var(--realm-night),color-mix(in srgb,var(--realm-night) 77%,transparent) 36%,transparent 72%,#080b1066),
+             linear-gradient(0deg,#0e0c0fd4,transparent 76%);
+  box-shadow:inset 0 0 0 3px #0b09096b,inset 0 0 0 4px #f2c57c36;
+}
+.shell .page-hero .ph-faction { opacity:.75; }
+.shell .page-hero .ph-identity-faction { letter-spacing:.12em; }
+.shell .page-hero h1 { text-shadow:0 2px 3px #080807; }
+.shell .page-hero .ph-portrait { border-color:var(--realm-metal); }
+.shell .bf-parchment .panel :is(input,textarea)::placeholder { color:#746249; opacity:1; }
+.shell .panel :is(input,textarea):focus-visible { outline:2px solid #b97826; outline-offset:2px; }
+.shell .panel input[type=checkbox] { accent-color:#735316; }
+.shell .panel [data-memory-selection-summary] { display:block; margin-top:6px; font-weight:600; }
+.shell .panel .context-selection { line-height:1.55; }
+.shell .panel .context-selection small, .shell #chat-form > small { font-size:13px; }
+.shell .panel .pc-panel { background-color:var(--realm-night); }
+.shell .pc-panel .pc-controls { background:linear-gradient(145deg,var(--realm-night),#101b22); }
+.shell .pc-panel .pc-controls label:has(input) { cursor:pointer; }
+.shell .pc-panel .pc-controls label:has(input):hover { color:#fff; }
+.shell .pc-panel .pc-controls input { accent-color:#e5c17d; }
+.shell .pc-panel > summary { background:linear-gradient(95deg,var(--realm-tint),transparent); }
+.shell .pc-panel > summary:hover { background-color:#e4bf7e20; }
+.shell .rail-bottom small,.shell .rail-bottom .status { color:#e2ceab; }
+@media (max-width:1180px), (max-height:790px) {
+  .shell .rail nav .glyph { width:27px; height:27px; }
+  .shell .rail nav button[data-nav] { gap:7px; min-height:40px; padding:5px 7px; }
+  .shell .rail nav.primary-navigation { gap:5px; }
+  .topbar #page-heading { font-size:16px; }
+  .shell .topbar .breadcrumb > span:first-child { display:none; }
+}
+@media (max-width:1060px) {
+  .shell .topbar .breadcrumb { max-width:24%; }
+  .shell .topbar .journal-place { display:none; }
+  .shell .topbar::before { opacity:.55; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .shell .rail nav .glyph { transition:box-shadow .16s,filter .16s; }
+  .shell .rail nav button:hover .glyph { filter:brightness(1.18); }
+}
+@media (forced-colors:active) {
+  .shell .rail nav .glyph { display:none; }
+  .shell .rail nav button.active { outline:2px solid Highlight; }
+}
+
+/* Keep the lettering on a fixed scrim when the artwork drifts underneath it. */
+.shell .page-hero::after { animation:none; background-position:center; }
+.shell :is(.now-card:not(.living-now),.wm-card,.jr-card,.command-plan) :is(.check-label,summary,label:not(:has(button))) {
+  color:#4a3218; text-shadow:none;
+}
+.shell .wm-card :is(small,.wm-zone),.shell .wm-search input::placeholder { color:#614321; opacity:1; }
+.shell .now-plan-lv { background:radial-gradient(circle at 35% 30%,#7845b1,#401767); }
+
+.shell .quest-guide .quest-detail-empty::before {
+  opacity:1;
+  background:linear-gradient(0deg,#eddbae 0%,#f6eacaf7 48%,#edd7a5c7 65%,#4228150d),url("art/heroes/quests.webp") center top/auto 64% no-repeat;
+}
+.shell .quest-guide .ledger-compass {
+  border-radius:50%; background:#271b11 url("art/icons/journal.webp") 25% 0/500% 200% no-repeat;
+  border:2px solid #f9dc92; box-shadow:0 0 0 3px #593412,0 4px 10px #2e190c88;
+}
+.shell .quest-guide .ledger-compass svg { opacity:0; }
+.shell .quest-guide .quest-detail-empty .eyebrow { color:#57310e; }
+.shell .quest-guide .quest-detail-empty h2 { font-weight:700; }
+.shell .quest-guide .quest-detail-heading {
+  background:linear-gradient(90deg,#fff4d9 25%,#fff4d9ed 68%,#ffedbe99),url("art/reference/quest.webp") right center/auto 100% no-repeat;
+}
+.shell .how-to-index { background:linear-gradient(150deg,var(--realm-tint),var(--realm-night) 35%); }
+.shell .how-to-index li button[aria-current=true] { box-shadow:inset 3px 0 var(--realm-glint); }
+.shell .now-session > h2:first-child,.shell .now-questlog > h2:first-child,
+.shell .now-card[data-living-zones] > h2:first-child,.shell .now-card[data-living-train] > h2:first-child {
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+}
+.now-session { --stamp:url("art/badge-level.webp"); }
+.now-questlog { --stamp:url("art/steps/quest.png"); }
+[data-living-zones] { --stamp:url("art/steps/zone.png"); }
+[data-living-train] { --stamp:url("art/steps/train.png"); }
+.shell :is(.now-session,.now-questlog,[data-living-zones],[data-living-train]) > h2:first-child::before {
+  content:""; flex:none; width:30px; height:30px; background:var(--stamp) center/contain no-repeat;
+  filter:drop-shadow(0 2px 2px #34130155);
+}
+.shell .now-session,.shell .jr-card,.shell .wm-card,.shell .how-to-article {
+  box-shadow:inset 0 0 0 3px #fbefcb70,inset 0 0 0 4px #85633363,inset 0 0 20px #82591930,0 4px 10px #0005;
+}
+
+@media (max-height:740px) {
+  .shell .rail .brand .eyebrow { display:none; }
+  .shell .rail nav.primary-navigation { gap:2px; }
+  .shell .rail nav.primary-navigation button[data-nav] { padding-block:3px; min-height:32px; }
+  .shell .rail nav .glyph { width:24px; height:24px; }
+  .shell .rail .rail-bottom nav.secondary-navigation button[data-nav] { min-height:32px; padding-block:3px; }
+}
+
+/* Recessed dark inserts on otherwise light journal pages. */
+.shell .panel .adventure-outlook :is(h2,strong,summary,small) { color:#ffdfa1; }
+.shell .panel .adventure-outlook :is(li,p) { color:#f8eacc; }
+.shell .panel .model-status > span { color:#503415; }
+.shell .atlas-card .atlas-score.none, .shell .re-list .re-step > .re-grip { color:#543919; }
+.shell .atlas-card .atlas-diff { color:#582d0c; }
+.shell .atlas-card.d-impossible .atlas-diff { color:#7a1711; }
+.shell .atlas-card.d-easy .atlas-diff { color:#21511c; }
+.shell .d-impossible .atlas-ribbon { background:linear-gradient(#ff9b7c,#e56d58); }
+.shell .wt-legend li { background:color-mix(in srgb,var(--band),#101114 32%); box-shadow:none; }
+.shell .memory-seal { --seal:50% 100%; }
+.shell .community-seal { --seal:50% 0%; }
+.shell .recovery-seal { --seal:25% 0%; }
+.shell :is(.memory-seal,.community-seal,.recovery-seal) {
+  display:block; flex:none; width:40px; height:40px; font-size:0;
+  background:#261708 url("art/icons/journal.webp") var(--seal)/500% 200% no-repeat;
+  border:1px solid #ffe0a0; border-radius:50%; box-shadow:0 0 0 2px #815723,0 3px 6px #3a200b55;
+}
+.shell .now-session .living-tally progress {
+  appearance:none; border:0; background:#070e14; overflow:hidden; border-radius:4px;
+}
+.shell .now-session progress::-webkit-progress-bar { background:#293b40; }
+.shell .now-session progress::-webkit-progress-value { background:linear-gradient(#b5f1c8,#64bf9a); }
+.shell .now-xp-line .now-rested { color:#174b83; }
+.shell .cov-none :is(.cov-label,.cov-n) { color:#5c4027; }
+
+@media (max-height:740px) {
+  .shell #chat-form > small { font-size:12px; line-height:1.3; }
+  .shell #chat-form [data-memory-selection-summary] { display:inline; margin-inline-start:.65em; }
+  .shell #chat-form { line-height:1.35; }
+  .shell .companion-conversation #chat-form .button-row button { min-height:36px; padding-block:7px; }
+}
+
+/* Keep controls and saved-state chips above the decorative crest. */
+.shell .page-hero .ph-aside { position:relative; z-index:1; }
+.shell .ph-aside .ph-chip { background-color:#f2e3bf; }
+@media (max-width:1100px) {
+  .shell .content:has(> .workshop) { padding-top:8px; }
+  .shell .content:has(> .workshop) .player-section { padding-block:3px; margin-bottom:6px; }
+  .shell .workshop { gap:8px; }
+  .shell .workshop .page-hero { min-height:94px; padding-block:7px; }
+  .shell .workshop .workshop-formula { padding-top:10px; }
+  .shell .workshop .workshop-formula button.primary { min-height:36px; padding-block:7px; }
+}

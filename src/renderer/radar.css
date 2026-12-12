@@ -10,3 +10,8 @@ canvas { width: 100%; max-width: 260px; aspect-ratio: 1; -webkit-app-region: no-
 .radar-target { width: 100%; min-height: 34px; text-align: center; color: #f1dfb2; font-size: 13px; line-height: 1.3; }
 .radar-target strong { display: block; font: 700 14px Cinzel, Georgia, serif; color: #ffe08a; }
 .radar-target.combat { color: #ff9a8a; }
+
+.radar-shell .radar-bar {
+  background:linear-gradient(95deg,#100d0af7 12%,#161311b8 64%,#110c0afa), url("art/heroes/adventure.webp") center 41%/cover;
+  box-shadow:inset 0 -1px #dfb66782; text-shadow:0 1px 2px #000;
+}
