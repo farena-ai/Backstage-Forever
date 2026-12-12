@@ -30,8 +30,13 @@ window.SoloHandoff = (() => {
         <p>Watching checks this zone once a minute while you play here. Each check sends your installation ID, realm, faction and zone. Nothing is posted.</p>
         <button type="button" data-watch-zone>Watch this zone for 20 min</button>
         <div data-solo-public-post>
-          <label>Public meetup type <select data-meet-purpose><option value="">Quest together</option><option value="mentor">I can mentor</option><option value="learner">I want a mentor</option></select></label>
-          <label><input type="checkbox" data-solo-public-consent> Share my character name, realm, quest, and zone for 20 minutes. Publishing replaces my previous notice.</label>
+          <label>Public meetup type <select data-meet-purpose><option value="">Quest together</option><option value="mentor">I can mentor</option><option value="learner">I want a mentor</option><option value="bounty">Post a quest bounty</option><option value="volunteer">Offer to help</option></select></label>
+          <div data-bounty-options hidden>
+            <p>Find someone working on this quest. Bounties are volunteer requests. No rewards, purchases or payment.</p>
+            <label>Activity <select data-meet-activity><option value="quest">Quest objectives</option><option value="elite">Elite objective</option><option value="explore">Explore together</option><option value="dungeon">Dungeon quest</option><option value="gather">Gather materials</option><option value="craft">Crafting help</option></select></label>
+            <label>Available for <select data-meet-duration><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20" selected>20 minutes</option></select></label>
+          </div>
+          <label><input type="checkbox" data-solo-public-consent> <span data-meet-consent>Share my character name, realm, faction, quest, zone and meetup type for 20 minutes.</span> Publishing replaces my previous notice.</label>
           <div class="actions"><button type="button" data-solo-public-publish disabled>Publish quest meetup</button></div>
         </div>
         <div data-solo-public-list></div>

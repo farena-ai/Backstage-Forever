@@ -49,7 +49,7 @@ function registerJourneyExtras({ handle, getState, journey, economy = null, sess
     if (!p) return null;
     let ref = null;
     try { ref = chains(); } catch { /* Without the quest reference the story has no quest chapter. */ }
-    return { ...S.story(p, { sessions: sessionsOf(p), deaths: journey.deaths(p.id), runs: runsOf(p), chains: ref, zonesDone: zonesDone(p), mapName }), character: character(p), hasQuestReference: !!ref };
+    return { questBook: require("./quest-chapters.cjs").questChapters(p,leveling?.reference?.(p)), ...S.story(p, { sessions: sessionsOf(p), deaths: journey.deaths(p.id), runs: runsOf(p), chains: ref, zonesDone: zonesDone(p), mapName }), character: character(p), hasQuestReference: !!ref };
   });
 
   // The timeline: saved events plus the game's own screenshots, read where the game left them.

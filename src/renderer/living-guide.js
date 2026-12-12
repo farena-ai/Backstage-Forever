@@ -82,7 +82,7 @@ window.LivingGuide=(function create(){
     const trace=frame.inInstance?null:trail(window.LivingAtlas,profileId,frame.position,now);
     const choices=order(model.choices||[],preferences);
     if(preferences?.learning)window.PersonalCompanion.recordSession(profileId,window.LiveLink?.status?.(),model,now);
-    const key=JSON.stringify([context,model.key,model.mapId,model.minutes,rows,route,j,mode,surface,choices,trace]);
+    const key=JSON.stringify([context,model.key,model.mapId,model.minutes,rows,route,model.evidence,j,mode,surface,choices,trace]);
     if(host.guideKey===key)return;
     const opened=[...host.querySelectorAll("details[open]")].map(d=>d.dataset.lgFold);
     const focus=host.contains(document.activeElement)?document.activeElement?.dataset.lgFocus:null;
@@ -107,11 +107,12 @@ window.LivingGuide=(function create(){
       <div class="lg-actions">${link(head.page)}
       <button type="button" data-lg-focus="skip" data-lg-skip>Skip this tip</button>
       <button type="button" data-lg-focus="mute" data-lg-mute>Quiet for 10 min</button></div>
-      ${route?fold("road","Walking directions · "+esc(route.title),'<ol>'+route.steps.map(t=>"<li>"+esc(t)+"</li>").join("")+"</ol><p>Published route · "+esc(route.date)+". Check current landmarks in WoW.</p>"):""}
+      ${model.evidence?.notes.length?fold("evidence","Check the sources",model.evidence.notes.map(n=>"<p>"+esc(n)+"</p>").join("")):""}
+      ${route?fold("road","Walking directions · "+esc(route.title),'<p>'+(route.zones||[]).map(esc).join(' → ')+'</p><ol>'+route.steps.map(t=>"<li>"+esc(t)+"</li>").join("")+"</ol><p>Walking reference · "+esc(route.date)+". Check current landmarks in WoW.</p>"):""}
       ${compare?fold("compare","What if I change plans?",'<p>Compare your options. Your current goal stays in place.</p><div class="lg-options">'+compare+'</div>'):""}
       ${trace?fold("trail","Retrace my steps",sketch(trace)+link("world-map")):""}
       ${actions?fold("ideas","Other options · "+(rows.length-1),'<ul>'+actions+'</ul>'):""}
-      ${journal?fold("journal","This session · "+j.minutes+" min · "+j.done+" turned in",journal+card+'<small>Session details stay in memory. Local learning can remember your best counts.</small>'):""}
+      ${journal?fold("journal","This session · "+j.minutes+" min · "+j.done+" turned in",journal+card+'<small>Titles stay in memory. Local learning can remember session dates and counts.</small>'):""}
       </div></details>`;
     if(same)for(const d of host.querySelectorAll("details"))d.open=opened.includes(d.dataset.lgFold);
     if(same&&focus) [...host.querySelectorAll("[data-lg-focus]")].find(n=>n.dataset.lgFocus===focus)?.focus({preventScroll:true});
@@ -132,5 +133,14 @@ window.LivingGuide=(function create(){
       quietUntil=Date.now()+600000;refresh();
     };
   }
-  return {paint,choose,trail,create,order,recap};
+  function chronicle(profile,esc) {
+    const r=profile?.id && window.PersonalCompanion?.read(profile.id);
+    if (!r?.learning || !r.chapters?.length) return "";
+    const pages=r.chapters.slice().reverse().map(c=>
+      '<article><img src="art/heroes/journey.webp" alt="" loading="lazy"><div><small>'+esc(new Date(c.at).toLocaleString())+
+      '</small><strong>'+c.done+' hand-ins · '+c.zones+' areas</strong><p>'+c.levels+' levels gained</p></div></article>');
+    return '<details class="jr-card lg-book"><summary>Campfire journal · '+pages.length+
+      '</summary><p>Last observed milestones from sessions with local learning on. Forget patterns clears this journal.</p><div class="lg-pages">'+pages.join("")+'</div></details>';
+  }
+  return {chronicle,paint,choose,trail,create,order,recap};
 })();

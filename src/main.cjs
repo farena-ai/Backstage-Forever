@@ -1220,7 +1220,8 @@ app.whenReady().then(async () => {
     const campaign=currentCampaign(profileId);
     const guide=fieldSession.read(JSON.stringify([profileId,loopOwner(profileId)]),profile,
       {...advice,profileId,preparation,cooperative,campaign},frame,
-      {travel:travelReference,hidden:stepOptions(profileId).hidden,pinned:stepOptions(profileId).pinnedQuest});
+      {travel:travelReference,pack:leveling.reference(profile)?.pack,community:community?.index(),
+        hidden:stepOptions(profileId).hidden,pinned:stepOptions(profileId).pinnedQuest});
     return {...advice,preparation,guide};
   }
   function currentGuideAdvice() {

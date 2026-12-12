@@ -12,6 +12,8 @@
       sessions:Array.isArray(r.sessions)?r.sessions.filter(n=>Number.isInteger(n)&&n>0&&n<=720).slice(-12):[],
       skills:Object.fromEntries(professions.filter(k=>count(r.skills?.[k])).map(k=>[k,count(r.skills[k])])),
       solo:count(r.solo),group:count(r.group),detours:count(r.detours),grind:count(r.grind),zones:count(r.zones),
+      chapters:Array.isArray(r.chapters)?r.chapters.slice(-12).filter(c=>Number.isSafeInteger(c?.at)&&c.at>0&&c.at<=8640000000000000)
+        .map(c=>({at:c.at,done:count(c.done),zones:count(c.zones),levels:count(c.levels)})):[],
       bestHandIns:count(r.bestHandIns),bestAreas:count(r.bestAreas),progress:count(r.progress),active:count(r.active)};
   }
   function create(storage) {
@@ -53,7 +55,15 @@
       if(!r.learning)return false;
       const best=Math.max(r.bestHandIns,count(guide.journal.done));
       const areas=Math.max(r.bestAreas,count(guide.journal.zones));
-      return (best>r.bestHandIns || areas>r.bestAreas) && save(id,{...r,bestHandIns:best,bestAreas:areas});
+      const j=guide.journal, chapters=r.chapters, previous=chapters.at(-1);
+      const changed=Number.isSafeInteger(j.startedAt) && j.startedAt>0 && j.startedAt<=now &&
+        (!previous || j.startedAt>=previous.at) && (j.done || j.levels || j.zones>1) &&
+        (previous?.at!==j.startedAt || previous.done!==j.done || previous.levels!==j.levels || previous.zones!==j.zones);
+      if(changed){
+        if(previous?.at===j.startedAt)chapters.pop();
+        chapters.push({at:j.startedAt,done:j.done,zones:j.zones,levels:j.levels});
+      }
+      return !!(changed || best>r.bestHandIns || areas>r.bestAreas) && save(id,{...r,chapters,bestHandIns:best,bestAreas:areas});
     }
     function minutes(id) {
       const r=read(id), times=r.sessions.filter(n=>n>=10).sort((a,b)=>a-b);
@@ -182,7 +192,7 @@
       <small>Quiet hides commentary. Guide gives practical hints. Adventurer adds ideas. Veteran keeps it short. Your in-game mode stays unchanged.</small>
       <label><input type="checkbox" data-pc="interrupt" ${r.interrupt?"checked":""} ${r.mode==="Quiet"?"disabled":""}> Show occasional tips on Now</label>
       <label><input type="checkbox" data-pc="learning" ${r.learning?"checked":""}> Learn locally for ${esc(p.name)}</label>
-      <small>Uses active minutes, XP changes, zone changes, session records, profession milestones and plan choices. No chat or coordinates saved here. These patterns stay on this device.</small>
+      <small>Uses active minutes, XP changes, zone changes, dates and counts from up to 12 sessions, profession milestones and plan choices. No chat or coordinates saved here. These patterns stay on this device.</small>
       ${r.learning?`<strong>Personal estimates</strong><ul>${lines.length?lines.map(l=>"<li>"+esc(l)+"</li>").join(""):"<li>Learning as you play with Live Link.</li>"}</ul>
       <button type="button" data-pc-solo>Playing solo this session</button>`:""}
       <button type="button" data-pc-reset>Forget patterns and stop learning</button></div></details>`;

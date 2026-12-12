@@ -15,13 +15,22 @@ const supportedMap = (id) => Number.isSafeInteger(id) && id >= 1411 && id <= 145
 const positiveId = n => Number.isSafeInteger(n) && n > 0;
 const matches = (value, pattern) => typeof value === "string" && pattern.test(value);
 
+const bounty=p=>p==="bounty" || p==="volunteer";
+const activity=a=>["quest","elite","explore","dungeon","gather","craft"].includes(a);
+const duration=m=>[10,15,20].includes(m);
 function row(value, at) {
   if (!matches(value?.id, ID) || !positiveId(value.questId) || !supportedMap(value.mapId) ||
       !matches(value.contact, NAME) || !matches(value.realm, REALM) ||
       !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= at || value.expiresAt > at + 25 * 60_000 ||
       typeof value.title !== "string" || !value.title || value.title.length > 160) return null;
   const { id, questId, title, mapId, contact, realm, expiresAt } = value;
-  return { ...(["mentor","learner"].includes(value.purpose) ? { purpose:value.purpose } : {}), id, questId, title, mapId, contact, realm, expiresAt };
+  const common={id,questId,title,mapId,contact,realm,expiresAt};
+  if(bounty(value.purpose)){
+    const {purpose,activity:goal,minutes,band}=value;
+    if(!activity(goal) || !duration(minutes) || !Number.isInteger(band) || band<1 || band>56 || band%5!==1)return null;
+    return {...common,purpose,activity:goal,minutes,band};
+  }
+  return { ...(["mentor","learner"].includes(value.purpose) ? { purpose:value.purpose } : {}), ...common };
 }
 
 function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, now = Date.now }) {
@@ -33,6 +42,7 @@ function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, 
     if (community.settings.blocked) return { status: "blocked" };
     const purpose = action === "publish" && Object.hasOwn(input ?? {}, "purpose");
     const additional = purpose ? [...ACTIONS.get(action), "purpose"] : ACTIONS.get(action);
+    if(purpose && bounty(input.purpose))additional.push("activity","minutes");
     const profile = getProfile();
     const faction = profile?.faction?.toLowerCase();
     if (!additional || extra.length || !input || typeof input !== "object" || Array.isArray(input) ||
@@ -47,7 +57,10 @@ function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, 
     const body = { schema: 1, installId, action, realm: profile.realm, faction, mapId: input.mapId };
     if (action === "publish") {
       if (input.consent !== true || !positiveId(input.questId) || !matches(profile.name, NAME) || !getQuestIds(profile)?.has(input.questId)) return { status: "invalid" };
-      if (purpose && !["mentor","learner"].includes(input.purpose)) return {status:"invalid"};
+      if(purpose && bounty(input.purpose)){
+        if(!duration(input.minutes) || !activity(input.activity) || !Number.isInteger(profile.level) || profile.level<1 || profile.level>60)return {status:"invalid"};
+        Object.assign(body,{activity:input.activity,minutes:input.minutes,band:1+5*Math.floor((profile.level-1)/5)});
+      } else if (purpose && !["mentor","learner"].includes(input.purpose)) return {status:"invalid"};
       if (purpose) body.purpose = input.purpose;
       Object.assign(body, { consent: true, contact: profile.name, questId: input.questId });
     } else if (action !== "browse") {

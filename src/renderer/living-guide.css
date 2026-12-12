@@ -34,3 +34,14 @@ body[data-faction="alliance" i] .lg-panel{--lg-edge:#8db7d0;--lg-glow:#12385c}
 .lg-medal-card.earned span{color:#e7f7c7}
 .lg-history li{padding-left:9px;border-left:2px solid var(--lg-edge)}
 .lg-body .lg-recap [role=status]{color:#fbe2ae}
+
+.lg-book { margin-block: 14px; }
+.lg-book > summary { cursor:pointer; font-weight:700; padding-block:.55rem; }
+.lg-pages { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr)); gap:12px; }
+.lg-pages article { display:grid; grid-template-columns:26% 1fr; overflow:hidden; border:1px solid #957142;
+  border-radius:8px; background:linear-gradient(125deg,#343027,#151d20); color:#fff2cd; }
+.lg-pages article img { width:100%; height:100%; min-height:100px; object-fit:cover; }
+.lg-pages article div { padding:12px; overflow-wrap:anywhere; }
+.lg-pages article strong { display:block; font-size:1.08em; color:#fff2cd; margin-block:.35em; }
+.lg-pages article p { border-top:1px solid #776447; padding-top:.45em; margin:.45em 0 0; color:#ffefd5; }
+.lg-pages article small { color:#eac889; }

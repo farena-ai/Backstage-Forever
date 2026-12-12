@@ -22,8 +22,18 @@ window.SoloNoticeView = (() => {
     const publish = section.querySelector("[data-solo-public-publish]");
     if (!Number.isSafeInteger(questId)) section.querySelector("[data-solo-public-post]").hidden = true;
     const purpose = section.querySelector("[data-meet-purpose]");
-    purpose?.addEventListener("change", () => { consent.checked=false; syncPublish(); });
-    const caption = row => (row.purpose==="mentor"?"Mentor available · ":row.purpose==="learner"?"Help requested · ":"")+row.title;
+    const options=section.querySelector("[data-bounty-options]");
+    const activity=section.querySelector("[data-meet-activity]");
+    const duration=section.querySelector("[data-meet-duration]");
+    const bounty=()=>["bounty","volunteer"].includes(purpose?.value);
+    for(const input of [purpose,activity,duration])input?.addEventListener("change",()=>{
+      consent.checked=false;
+      options.hidden=!bounty();
+      section.querySelector("[data-meet-consent]").textContent="Share my character name, realm, faction, quest, zone and meetup type"+
+        (bounty()?", activity and five-level range for "+duration.value:" for 20")+" minutes.";
+      syncPublish();
+    });
+    const caption = row => row.activity?window.SocialProgress.caption(row)+" · "+row.title:(row.purpose==="mentor"?"Mentor available · ":row.purpose==="learner"?"Help requested · ":"")+row.title;
     const watch = section.querySelector("[data-watch-zone]");
     watch?.addEventListener("click", () => {
       if (isCurrent()) status.textContent = window.SocialProgress.watch(scope);
@@ -48,8 +58,8 @@ window.SoloNoticeView = (() => {
         actions.className = "actions";
         actions.append(
           control("Copy whisper", async () => {
-            if (!isCurrent()) return;
-            const text = window.SoloHandoffModel.chatText(row.purpose==="mentor" ? `Could you show me how to do ${row.title}?` : row.purpose==="learner" ? `Would you like help with ${row.title}?` : `Hi, are you still looking for company for ${row.title}?`);
+            if (!isCurrent() || row.expiresAt<=Date.now()) return;
+            const text = window.SoloHandoffModel.chatText(row.activity?window.SocialProgress.invitation(row):row.purpose==="mentor" ? `Could you show me how to do ${row.title}?` : row.purpose==="learner" ? `Would you like help with ${row.title}?` : `Hi, are you still looking for company for ${row.title}?`);
             if (text) status.textContent = await copy(`/w ${row.contact} ${text}`);
           }),
           control("Hide", () => run("dismiss", { id: row.id }, () =>
@@ -62,7 +72,7 @@ window.SoloNoticeView = (() => {
           reason.append(Object.assign(el("option", title), { value }));
         options.append(el("summary", "Block or report"), control("Block this player", () => run("block", { id: row.id })),
           reason, control("Report to moderators", () => run("report", { id: row.id, reason: reason.value })));
-        if(row.purpose) panel.append(el("p","Once grouped, use /bf mentor Name in WoW. The other player can accept with /bf mentor accept."));
+        if(row.purpose && !row.activity) panel.append(el("p","Once grouped, use /bf mentor Name in WoW. The other player can accept with /bf mentor accept."));
         panel.append(actions, options);
         body.append(panel);
       }
@@ -95,7 +105,7 @@ window.SoloNoticeView = (() => {
           apply(view);
           if (action === "publish") { consent.checked = false; syncPublish(); }
           status.textContent = ({
-            publish: "Your notice is visible for 20 minutes.", remove: "Your notice was removed.",
+            publish: "Your notice is visible for "+(extra.minutes||20)+" minutes.", remove: "Your notice was removed.",
             block: "Future notices from this player are hidden.", report: "Report sent to moderators.",
             dismiss: "Notice hidden on this PC.", browse: "Meetups refreshed.",
           })[action];
@@ -114,7 +124,7 @@ window.SoloNoticeView = (() => {
 
     consent.addEventListener("change", syncPublish);
     publish.addEventListener("click", () => {
-      if (consent.checked) run("publish", { consent: true, questId, ...(purpose?.value ? {purpose:purpose.value} : {}) });
+      if (consent.checked) run("publish", { consent: true, questId, ...(purpose?.value ? {purpose:purpose.value} : {}), ...(bounty()?{activity:activity.value,minutes:Number(duration.value)}:{}) });
     });
     section.querySelector("[data-solo-public-browse]").addEventListener("click", () => run("browse"));
     syncPublish();

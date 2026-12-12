@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.0 - Living Guide
+
+- Added shared live guidance, walking corridors, private in-game reminders, volunteer bounties, illustrated quest chapters and compact navigation. See [2.7.0](docs/releases/2.7.0.md).
+
 ## 2.6.0 - Social Intelligence
 
 - Added shared routes, mentor meetups, zone watching, material tracking and private team-up recaps. See [2.6.0](docs/releases/2.6.0.md).

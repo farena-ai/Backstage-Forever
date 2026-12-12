@@ -20,12 +20,25 @@ window.JourneyExtras = (() => {
   const wait = (text) => `<p class="jr-empty" role="status">${esc(text)}</p>`;
 
   // ---- The story so far ----
+  function questBook(rows) {
+    if (!rows?.length) return "";
+    return `<details class="lg-book"><summary>Quest chapters · ${rows.length} recent hand-ins</summary>
+      <p>From your last save. Related quests are reference links. Check availability in WoW.</p>
+      <div class="lg-pages">${rows.map(row=>{
+        const art = row.mapId && window.ZoneArt?.url(row.mapId);
+        const when = new Date(row.at).toLocaleDateString();
+        return `<article><img alt="" loading="lazy" src="${esc(art||"art/reference/quest.webp")}">
+          <div><small>Turned in · ${esc(when)}</small><strong data-no-translate>${esc(row.title)}</strong>
+          ${row.links.map(l=>`<p>${l.kind==="next"?"Then":"Earlier"} · <span data-no-translate>${esc(l.title)}</span><br><small>${esc(l.status)}</small></p>`).join("")}</div></article>`;
+      }).join("")}</div></details>`;
+  }
   function story(d) {
     if (!d) return wait("Choose a character in Characters.");
     const lead = d.cards.find((c) => c.kind === "story");
     const chapters = d.chapters.map((c, i) => `<article class="jx-chapter" data-story-chapter="${esc(c.key)}"><h3><span class="jx-num" aria-hidden="true">${ROMAN[i] || i + 1}</span>${esc(c.title)}</h3><ul>${c.sentences.map((s) => `<li data-no-translate>${esc(s)}</li>`).join("")}</ul></article>`).join("");
     const pictures = d.cards.filter((c) => c.kind !== "story");
     return `<section class="jr-card jx-story" data-journey-story><div class="jx-head"><div><h2>The story so far</h2><p class="jx-lead">Written only from what was saved for <span data-no-translate>${esc(d.name)}</span>. Nothing is filled in.</p></div>${lead ? share("story", lead.data, "Share picture") : ""}</div>
+      ${questBook(d.questBook)}
       ${d.enough ? `<div class="jx-chapters">${chapters}</div>` : `<p class="jr-empty">There is no story to tell yet. Play with the addon on, then type <code>/reload</code> or log out: levels, quests picked up and firsts are saved from then on.</p>`}
       ${d.notSaved.length ? `<aside class="jx-missing" aria-labelledby="jx-missing-title"><h3 id="jx-missing-title">Not saved</h3><ul>${d.notSaved.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></aside>` : ""}
       ${d.hasQuestReference ? "" : `<p class="jx-foot">The quest reference is not loaded, so finished quest stories cannot be named.</p>`}

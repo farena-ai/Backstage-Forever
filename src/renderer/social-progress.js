@@ -35,14 +35,29 @@ window.SocialProgress = (() => {
     } catch { view = {status:"offline"}; }
     if (zone===z && z.request===token) refresh(z,"browse",view);
   }
+  const goals={quest:"Quest objectives",elite:"Elite objective",explore:"Exploration",dungeon:"Dungeon quest",gather:"Gathering",craft:"Crafting"};
+  const caption=row=>(row.purpose==="bounty"?"Bounty":"Volunteer")+" · "+goals[row.activity]+" · Lv "+row.band+"–"+(row.band+4)+" · "+Math.max(1,Math.ceil((row.expiresAt-Date.now())/minute))+" min left";
+  const invitation=row=>"Hi, "+(row.purpose==="bounty"?"can I help with ":"could you help with ")+row.title+" ("+goals[row.activity]+")?";
   function match(z, live) {
     if (!live || live.position?.mapId!==z.mapId || !window.LiveLink.status()?.questPreview) return;
     const eligible = z.rows.filter(row => row.expiresAt>Date.now() && row.mapId===z.mapId &&
       live.questLog?.some(q=>q.id===row.questId) && !live.turnedIn?.includes(row.questId));
     const mine = z.mine;
     const role = mine?.expiresAt>Date.now() && mine.mapId===z.mapId && mine.purpose;
-    return (role && eligible.find(r=>r.questId===mine.questId && r.purpose && r.purpose!==role)) ||
-      eligible.find(r=>!role || r.purpose!==role || r.questId!==mine.questId);
+    const level=live.level||host.character()?.level;
+    if(role && mine.activity){
+      const compatible=eligible.filter(r=>r.questId===mine.questId && r.activity===mine.activity &&
+        r.purpose===(role==="bounty"?"volunteer":"bounty") && Math.abs(mine.band-r.band)<=5);
+      return compatible.sort((a,b)=>Math.abs(a.band-mine.band)-Math.abs(b.band-mine.band) || b.expiresAt-a.expiresAt)[0];
+    }
+    if(!role && Number.isInteger(level)){
+      const band=1+5*Math.floor((level-1)/5);
+      const close=eligible.filter(r=>r.activity && Math.abs(band-r.band)<=5)
+        .sort((a,b)=>Math.abs(a.band-band)-Math.abs(b.band-band) || b.expiresAt-a.expiresAt);
+      if(close.length)return close[0];
+    }
+    return (role && eligible.find(r=>r.questId===mine.questId && !r.activity && r.purpose && r.purpose!==role)) ||
+      eligible.find(r=>!r.activity && (!role || r.purpose!==role || r.questId!==mine.questId));
   }
   function bag() {
     const materials=host.character()?.readiness?.workshop?.materials;
@@ -86,9 +101,9 @@ window.SocialProgress = (() => {
         const here=live?.position?.mapId===zone.mapId;
         if (here && now>=zone.next && !zone.request) void check(zone);
         const row=match(zone,live);
-        const title=row ? (row.purpose==="mentor"?"Mentor available":row.purpose==="learner"?"Help requested":"Quest together") :
+        const title=row ? (row.activity?caption(row):row.purpose==="mentor"?"Mentor available":row.purpose==="learner"?"Help requested":"Quest together") :
           !here?"Waiting for live location":zone.paused?"Meetups offline · retrying":"Watching for shared quests";
-        html='<section class="bf-path team-up"><div><h3>'+title+' · '+Math.ceil((zone.until-now)/minute)+' min left</h3>'+
+        html='<section class="bf-path team-up"><div><h3>'+title+(row?.activity?"":" · "+Math.ceil((zone.until-now)/minute)+" min left")+'</h3>'+
           (row?'<p>'+host.esc(row.title)+' · '+host.esc(row.contact)+'</p></div><button data-zone-copy="'+host.esc(row.id)+'">Copy whisper</button>':'</div>')+
           '<button class="subtle" data-zone-end>Stop watching</button></section>';
       }
@@ -109,9 +124,9 @@ window.SocialProgress = (() => {
       if (!zone || !button.dataset.zoneCopy) return;
       const row=match(zone,frame(zone.profileId));
       if (row?.id!==button.dataset.zoneCopy) return;
-      const text=window.SoloHandoffModel.chatText("Hi, want to team up for "+row.title+"?");
+      const text=window.SoloHandoffModel.chatText(row.activity?invitation(row):"Hi, want to team up for "+row.title+"?");
       if (text) navigator.clipboard.writeText("/w "+row.contact+" "+text).then(()=>host.notify("Copied. Paste in WoW when ready."),()=>host.notify("Couldn’t copy the whisper."));
     });
   }
-  return {init,watch,track,refresh,sync};
+  return {init,watch,track,refresh,sync,caption,invitation};
 })();

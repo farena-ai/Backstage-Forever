@@ -214,3 +214,80 @@ assert(asked==1 and #lines>n)
 `});
   assert.equal(r.status,0,r.stderr);assert.equal(r.stderr,"");
 });
+
+test("the same corridor replans on each map, respects faction and does not reverse undocumented roads",()=>{
+  const {read,frame,profile,a}=example();
+  const {network}=require("../src/core/walking-network.cjs");
+  assert.equal(Object.values(network(travel)).reduce((n,rows)=>n+Object.keys(rows).length,0),29);
+  for (const [mapId,count] of [[1454,5],[1411,4],[1413,3],[1412,1]]) {
+    frame.position.mapId=mapId;
+    assert.equal(read().route.steps.length,count);
+  }
+  frame.position.mapId=1454;a.nextAction.where.mapId=1442;
+  assert.deepEqual(read().route.zones,["Orgrimmar","Durotar","The Barrens","Stonetalon Mountains"]);
+  assert.equal(road(profile,1442,1454,travel),null);
+  profile.faction="Alliance";assert.equal(read().route,null);
+});
+test("marker checks require fresh corroboration and never send the player to a conflicting receiver",()=>{
+  const {read,frame,profile,a}=example();
+  const {guideTopic,reply}=require("../src/core/living-guide.cjs");
+  frame.questLog[0].complete=true;
+  a.log.ready=a.log.active;a.log.active=[];
+  Object.assign(a.nextAction,{kind:"turnin",npcId:123,evidence:"verified-turn-in"});
+  const now=Date.parse("2026-12-12T12:30Z"),spot={mapId:1456,x:.61,y:.52,lastSeen:"2026-12-10",installs:2};
+  const o={pack:{build:profile.clientBuild},community:{npcPositions:new Map([[123,[spot]]])}};
+  const topic=guideTopic("Can I trust this marker?");
+  assert.equal(topic,"evidence");assert.match(reply(topic,read(o,now)),/2 installs/);
+  spot.x=.3;
+  assert.equal(read(o,now).route,null);assert.equal(read(o,now).evidence.conflict,true);
+  for(const stamp of ["2026-11-01","2026-12-13","2026-11-31",null]){
+    spot.lastSeen=stamp;assert.ok(read(o,now).route);
+  }
+  spot.lastSeen="2026-12-10";spot.installs=1;assert.ok(read(o,now).route);
+  o.pack.build="1.60.1.1";assert.equal(read(o,now).evidence.build,"carried");
+  o.pack.build="1.59.0.1";assert.equal(read(o,now).evidence.build,"mismatch");
+});
+test("community material tips stay within this character, skill, map, recent dates and need",()=>{
+  const {read,profile,a}=example();
+  const now=Date.parse("2026-12-12T12:30Z");
+  const node={kind:"herb",name:"Earthroot",x:.30,y:.54,lastSeen:"2026-12-04",installs:3,items:[{itemId:30,installs:2}]};
+  const o={pack:{build:profile.clientBuild},community:{nodesByMap:new Map([[1454,[node]]])}};
+  const skill={skillLineId:182,rank:15};
+  profile.readiness={workshop:{professions:{items:[skill]}}};
+  a.campaign={profileId:"a",supplies:[{itemId:30,shortfall:2,name:"Earthroot"}]};
+  assert.match(read(o,now).evidence.supply,/Past gathering spot/);
+  for(const options of [{...o,pinned:7},{...o,community:null}])assert.equal(read(options,now).evidence.supply,null);
+  skill.rank=14;assert.equal(read(o,now).evidence.supply,null);
+  skill.rank=15;a.campaign.profileId="b";assert.equal(read(o,now).evidence.supply,null);
+});
+test("saved chapters separate related quests from actual progress and ignore cycles and future dates",()=>{
+  const {questChapters}=require("../src/core/quest-chapters.cjs");
+  const {profile}=example();
+  profile.history={recent:[{id:12,completedAt:100},{id:12,completedAt:90},{id:44,completedAt:400}],
+    completedIdsKnown:true,completedIds:[2]};
+  profile.quests=[{id:13,title:"Next"}];
+  const warnings=[];
+  const ref={pack:{build:profile.clientBuild},details:()=>({status:"match",record:{title:"Quest"},
+    turnIns:[{positions:[{mapId:12}]}],warnings,links:{previous:[{id:1,title:"Possible"},{id:2,title:"Done"}],
+      next:[{id:13,title:"Next"}]}})};
+  const chapters=questChapters(profile,ref,200000);
+  assert.equal(chapters.length,1);assert.equal(chapters[0].at,100000);assert.equal(chapters[0].mapId,12);
+  assert.deepEqual(chapters[0].links.map(l=>l.status),["In saved log","Progress unknown","Turned in"]);
+  warnings.push("Reported chain cycle detected.");assert.deepEqual(questChapters(profile,ref,200000)[0].links,[]);
+  profile.clientBuild="1.58.1.1";assert.deepEqual(questChapters(profile,ref),[]);
+});
+test("opt-in Campfire records persist only bounded counts, coalesce repeated frames and reset per alt",()=>{
+  const data={getItem(){return this.value;},setItem(k,v){this.value=v;}};
+  const {create}=require("../src/renderer/personal-companion.js");
+  const c=create(data);c.set("a","learning",true);
+  const status={liveProfileId:"a",signal:"live",frame:{position:{mapId:5}}};
+  const g={profileId:"a",mapId:5,expiresAt:500,journal:{done:2,levels:0,zones:1,entries:[{title:"Private"}]}};
+  for(let i=1;i<=14;i++) {
+    g.journal.startedAt=i;
+    assert.ok(c.recordSession("a",status,g,100));
+    assert.equal(c.recordSession("a",status,g,101),false);
+  }
+  const reload=create(data); assert.equal(reload.read("a").chapters.length,12);
+  assert.equal(reload.read("a").chapters[0].at,3);assert.deepEqual(reload.read("b").chapters,[]);
+  assert.doesNotMatch(data.value,/Private|mapId|position/);reload.reset("a");assert.deepEqual(reload.read("a").chapters,[]);
+});

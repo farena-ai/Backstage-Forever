@@ -1,6 +1,7 @@
 "use strict";
 
-const { originForMap } = require("./travel.cjs");
+const { fieldEvidence } = require("./field-evidence.cjs");
+const { network } = require("./walking-network.cjs");
 const { MAP_NAMES } = require("./map-names.cjs");
 const { BUILD } = require("./travel-sources.cjs");
 const { usable } = require("./build-compat.cjs");
@@ -23,12 +24,10 @@ const blocked = (frame,a) => !frame || frame.combat || frame.afk || frame.dead |
 function road(profile, from, to, reference) {
   if (!reference || !from || !to || from===to || profile.source?.kind!=="wow-addon" ||
       !Number.isFinite(Date.parse(profile.source.updatedAt)) || !usable(BUILD,profile.clientBuild)) return null;
-  const start=originForMap(from), end=originForMap(to);
-  if (!start || !end) return null;
-  const route=reference.itineraries.find(r=>r.from===start.id && r.to===end.id &&
-    (r.faction==="neutral" || r.faction===profile.faction));
-  if (!route) return null;
-  return {title:MAP_NAMES[from]+" → "+MAP_NAMES[to],steps:route.steps.slice(0,12),date:reference.reviewedOn};
+  const route=network(reference)[from]?.[to];
+  if(!route || (route.side!=="neutral" && route.side!==profile.faction))return null;
+  return {title:MAP_NAMES[from]+" → "+MAP_NAMES[to],steps:route.steps.slice(0,12),date:reference.reviewedOn,
+    zones:route.via.map(id=>MAP_NAMES[id]),source:route.source};
 }
 
 // Forecast only from the player's own evidence. No implied path, XP estimate or quest acceptance.
@@ -108,7 +107,7 @@ class FieldSession {
       if(Array.isArray(frame.turnedIn))s.oldTurns=new Set(frame.turnedIn);
       s.previous=log;
     }
-    return {minutes:Math.floor((now-s.start)/minute),zones:s.zones.size,levels:s.levels,
+    return {startedAt:s.start,minutes:Math.floor((now-s.start)/minute),zones:s.zones.size,levels:s.levels,
       ready:s.ready.size,done:s.done.size,entries:s.entries.slice()};
   }
   read(owner,profile,a,frame,options={},now=Date.now()) {
@@ -138,12 +137,13 @@ class FieldSession {
       add(110,"group","Inside an instance",d?.title||"Review your dungeon quests and the instance atlas. Outdoor guidance is on hold.","dungeons","Live instance · saved plan");
     } else if(!log) return null;
     const matched=step?.source==="live" && ["objective","turnin"].includes(step.kind) && step.questId && log?.has(step.questId) && log.get(step.questId)===(step.kind==="turnin");
+    const evidence=fieldEvidence(profile,matched?step:null,here,!wrap && !frame.inInstance && !options.pinned?campaign:null,options,now);
     const target=matched && known.has(step.evidence) && position(step.where) ? step.where:null;
     const shared=[a.cooperative,...(a.cooperative?.others||[])].filter(g=>g?.expiresAt>now &&
       log?.has(g.questId) && log.get(g.questId)===g.ownReady);
     const waiting=shared.find(g=>g.titleKnown && g.ownReady && g.active>0 && g.questId===step?.questId && (!options.pinned || g.questId===options.pinned));
     const waitingHere=waiting && waiting.questId===step?.questId;
-    const route=!wrap && !frame.inInstance && !frame.resting && !waitingHere && target && road(profile,here.mapId,target.mapId,options.travel);
+    const route=!evidence.conflict && !wrap && !frame.inInstance && !frame.resting && !waitingHere && target && road(profile,here.mapId,target.mapId,options.travel);
     const nearby=target && distance(here,target)<.023;
     if (!frame.inInstance) {
       if (!waitingHere && matched && step.kind==="turnin" && npc>0 && npc===step.npcId &&
@@ -157,7 +157,8 @@ class FieldSession {
         (matched && step.kind==="turnin" && nearby && !waitingHere?"A ready hand-in is close on the map. Finish it if accessible.":"Keep the current goal for next time. Optional errands are paused."),"now","Session clock");
       if (!wrap && a.living?.leaving && !options.pinned) add(96,"travel","Before you leave",a.living.note,"world-map","Live movement");
       if (!wrap && !frame.resting && matched && !waitingHere) {
-        if (route) add(93,"travel",route.title,route.steps[0],"travel","Documented road");
+        if (evidence.conflict) add(94,"quest","Double-check the receiver","Recent sightings differ from this marker. Check the quest text and NPC before setting out.","quest-guide","Community · past reports");
+        else if (route) add(93,"travel",route.title,route.steps[0],"travel","Documented road");
         else if (target && target.mapId!==here.mapId)
           add(92,"travel","Your destination is in "+label(target),"Check Travel for a connection. The marker alone cannot establish a walking route.","travel","Quest destination");
         else if (nearby) add(90,"quest",step.kind==="turnin"?"Check the receiver":"At the marked area",
@@ -177,6 +178,7 @@ class FieldSession {
         add(74,row.kind,row.title,row.detail,row.kind==="craft"?"preparation":row.kind==="gather"?"world-map":"sheet","Preparation");
       }
       if(!wrap && deadline?.page==="dungeons") add(73,"group",deadline.title,deadline.detail||deadline.name,"dungeons","Dungeon plan");
+      if(evidence.supply) add(72,"supply","Gather for your shopping list",evidence.supply,"world-map","Community · past reports");
       if(!wrap && campaign) {
         for(const s of campaign.supplies||[]) {
           if(!(s.shortfall>0))continue;
@@ -200,12 +202,13 @@ class FieldSession {
     return {profileId:profile.id,mapId:here.mapId,key:step?.key||"",mode:a.living?.mode||"Adventure",
       signal:JSON.stringify([frame.quest?.id,frame.quest?.objectivesDone,frame.target?.npcId,!!frame.inInstance,!!frame.resting,frame.freeBagSlots]),
       choices:log && !wrap && !frame.inInstance ? comparePlans(a,log,here,campaign,shared,options):[],
-      minutes,journal,party,route:route||null,rows:rows.slice(0,8),expiresAt:Math.min(now+15000,...shared.map(g=>g.expiresAt))};
+      minutes,journal,party,evidence,route:route||null,rows:rows.slice(0,8),expiresAt:Math.min(now+15000,...shared.map(g=>g.expiresAt))};
   }
 }
 // These questions are private to this session, even with a cloud model selected.
 function guideTopic(question) {
   const q=String(question).toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  if(/^(?:can i trust (?:my|the|this) (?:marker|pin)|how accurate is (?:my|the|this) (?:marker|pin)|check my marker)$/.test(q))return "evidence";
   if(/^(?:what (?:have i|did i) (?:do|done|achieve|accomplish|finish|turn in) (?:this session|so far)|(?:recap|summarize) (?:my|this) session|session recap)$/.test(q))return "recap";
   if(/^(?:what if i change plans|what else (?:can|could|should) i do(?: nearby| here| right now)?|compare my (?:plans|options)|what are my options(?: here| right now))$/.test(q))return "options";
   if(/^(?:which|what) (?:materials|reagents|items) (?:do i need to|should i|must i) (?:save|keep|hold onto)(?: for crafting)?$/.test(q))return "supplies";
@@ -215,11 +218,12 @@ function guideTopic(question) {
 }
 function reply(topic,guide) {
   const j=guide.journal;
+  if(topic==="evidence")return guide.evidence?.notes.join("\n") || "No verified marker for the current step. Check the quest text in WoW.";
   if(topic==="recap")return [`**This session · ${j.minutes} min**`,`${j.zones} areas · ${j.levels} levels gained · ${j.done} confirmed hand-ins`,
     ...j.entries.slice(0,6).map(e=>"• "+e.title)].join("\n");
   if(topic==="approach") {
     const first=guide.rows[0];
-    if(first?.rank>=95)return first.title+". "+first.detail;
+    if(first?.rank>=95 || guide.evidence?.conflict)return first.title+". "+first.detail;
     if(guide.route)return ["**"+guide.route.title+"**",...guide.route.steps.map((s,i)=>(i+1)+". "+s),
       "Walking reference reviewed "+guide.route.date+". Check the landmarks in WoW."].join("\n");
     const marker=guide.rows.find(r=>r.source==="Map proximity" || r.source==="Quest destination");

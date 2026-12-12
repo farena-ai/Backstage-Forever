@@ -81,13 +81,24 @@
      "Open On the horizon for later options, or Recent moments to choose which live moments pop up."]);
   topic("play", "living-guide", "now", "Read the Living Guide", "what if comparison plans clear log party retrace ghost trail session compass directions /bf here",
     ["Open Now with your live character selected. When a suggestion is available, expand Living Guide for the reason and the next step.",
+     "Choose Check the sources for build and sighting details. A past gathering spot can be empty. If reports disagree, check the quest text in WoW.",
      "Look for walking directions when your marked quest is in another zone. In WoW, type /bf here or bind the Living Guide key for a private reminder. Repeat within 15 seconds for more detail on that quest.",
      "Open What if I change plans? to compare opportunities. Open This session for challenges, recent progress and a copy preview. Copy recap includes counts only. Paste it yourself if you want to share it.",
      "For a trail, enable personal trail recording on World Map and move around. Retrace my steps appears for a recent trail in your current area."],
     "This session resets on a character change or a long signal gap. Combat, an incomplete live quest log, and Quiet mode can hide the ribbon. Saved supply counts can change.");
+  topic("play", "campfire-journal", "now", "Read your quest chapters", "illustrated story stages branching campfire journal learning",
+    ["Open Journey and choose the story view. Look for Quest chapters after saving a hand-in with /reload or logout.",
+     "Read related quests below each entry. Progress unknown means the saved character cannot confirm it.",
+     "For a Campfire journal, enable local learning in Personal Companion. Journey can keep dates and counts from up to 12 sessions. Forget patterns clears them."],
+    "Chapters need a compatible quest reference. Only saved hand-ins appear.");
+  topic("play", "volunteer-bounty", "world-map", "Ask for a quest volunteer", "bounty activity elite craft gather help expiry level band",
+    ["Select a World Map quest. Open Ask in WoW Chat, then Community quest meetups.",
+     "Choose Post a quest bounty or Offer to help. Pick an activity and a time limit. Check your public name, realm, faction, quest, zone and level range before consenting.",
+     "Watch your zone for a match. Copy a whisper and send it in WoW yourself. Remove your post early or let it expire."],
+    "Posts are public volunteer requests. Use Block or Report on an unwanted listing.");
   topic("ai", "guide-questions", "assistant", "Ask about your current session", "what if recap my session who are we waiting for materials walking plans",
     ["With Use my active character on and Live Link connected, ask “Recap my session” or “Compare my options”.",
-     "Try “What materials should I keep?”, “Who are we waiting for?” or “How do I walk to my next stop?”.",
+     "Try “Can I trust this marker?”, “What materials should I keep?”, “Who are we waiting for?” or “How do I walk to my next stop?”.",
      "Look for the local answer. If your session changes, ask again for the newest information."],
     "These specific questions use the local guide. Their answers are kept out of later model requests.");
   topic("play", "simple-sidebar", "now", "Simplify the sidebar", "five sections navigation world character community shortcuts",

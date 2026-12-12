@@ -48,18 +48,8 @@ function compile(t = loadTransportPack(), tr = loadTrainerPack()) {
     train[name] = rows.filter((r) => r.level > 0).map((r) => { const p = priceOf(r); const row = [r.id, r.level, p.copper === null ? -1 : p.copper, r.name, r.rank || ""]; if (KIND[r.from]) row.push(KIND[r.from]); return row; });
   }
   // Only complete map-to-map endpoints. A subzone cannot stand in for the entire zone.
-  const {originForMap}=require("../src/core/travel.cjs");
-  const ids=new Map();
-  for(const key of Object.keys(require("../src/core/map-names.cjs").MAP_NAMES)){
-    const place=originForMap(Number(key));
-    if(place)ids.set(place.id,Number(key));
-  }
   const guide=require("../src/core/travel-data.cjs").loadTravelReference(fs.readFileSync(path.join(root,"data/forever-travel/pack.json")));
-  const roads={};
-  for(const it of guide.itineraries){
-    const from=ids.get(it.from),to=ids.get(it.to);
-    if(from&&to) (roads[from] ||= {})[to]={side:it.faction,steps:it.steps};
-  }
+  const roads=require("../src/core/walking-network.cjs").network(guide);
   const data = { roads, roadBuild:guide.build, build: t.build, trainBuild: tr.build, speed: t.flightSpeed, flights: { nodes, edges, routes, maps }, train };
   const text = [
     "-- Generated offline by scripts/build-addon-travel.cjs; do not edit.",

@@ -78,14 +78,14 @@ Future extensions
 - Opt-in matching by quest, approximate area, level, activity and available time. Temporary partnerships for new players, mentors, dungeon runs, exploration and gathering.
 - Shared objective intersections, cooperative crafting requests and voluntary shared routes. Include expiration, revocation, blocking and reporting before discovery opens. Keep precise location private by default.
 
-## Living Guide development build
+## 2.7.0 · Living Guide
 
 - The local guide ranks time-sensitive decisions from the current plan, live quest evidence, shared progress, materials, class preparation, reputation and saved account goals. Now, World Map and Companion use the same receipt. Mini Now uses the same decision logic.
 - Added the in-game reminder, progressive exact-quest help, documented approaches, nearby hand-in checks and reserved-material hints. Live objective completions retire a stale saved marker. Confirmed prerequisites can remove unsuitable pickup suggestions.
 - Session features include a local chronicle, challenges, personal bests with learning enabled, a counts-only recap, optional trail comparison, alternate plans and a five-section sidebar.
-- Outstanding field validation covers the installed addon and multiple players, physical controllers and display changes. Larger extensions include multi-zone route planning, opt-in public bounty matching and moderation, broader verified observations between builds, and persistent illustrated quest chapters. No new public service is deployed by this build.
+- Added 29 directed walking connections, opt-in volunteer bounties with moderation, cross-build evidence checks, illustrated quest chapters and a local Campfire journal. Field validation remains for multiple players, native HUD scale, physical controllers and display changes. See [Living Guide](LIVING-GUIDE.md).
 
-## 2.7 · Living overlay
+## Follow-up · Living overlay
 
 - Compact contextual route and objective cards, automatic quiet periods, illustrated in-game guidance and accessible keyboard shortcuts. Keep instructions visible without obscuring combat.
 - Test multi-monitor scaling, controller and keyboard focus, overlay recovery and reduced motion. Respect supported addon APIs and never automate game input.
