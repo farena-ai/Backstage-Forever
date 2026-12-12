@@ -29,7 +29,7 @@ const PAGES = {
   "download.html": {
     nav: "Download",
     title: "Download Backstage Forever for Windows, Mac and Linux",
-    description: "Download the free Backstage Forever desktop app for Windows, macOS or Linux. It installs and updates the WoW Forever addon for you. Signed Windows installer. Open source.",
+    description: "Get Backstage Forever for Windows, macOS or Linux. Free, open source, with automatic WoW Forever addon updates and a signed Windows installer.",
     h1: "Download Backstage Forever",
     lead: "One free download for Windows, macOS or Linux. The desktop app finds WoW Forever, installs the in-game addon and keeps it up to date.",
   },
