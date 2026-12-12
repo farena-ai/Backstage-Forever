@@ -418,7 +418,14 @@ end
 function G.onTooltip(tooltip,data,resize)
     if type(tooltip)~='table' then return end
     if tooltip~=GameTooltip and tooltip~=ItemRefTooltip then return end
-    local text,r,g,b=G.tooltipLine(linkOf(tooltip,data))
+    local link=linkOf(tooltip,data)
+    local hint=enabled() and call(BackstageForeverMaterialHint,link)
+    if type(hint)=='string' then pcall(tooltip.AddLine,tooltip,hint,0.55,0.90,0.80) end
+    local text,r,g,b=G.tooltipLine(link)
+    if hint and not text then
+        if resize then pcall(tooltip.Show,tooltip) end
+        return hint
+    end
     if not text then return end
     pcall(tooltip.AddLine,tooltip,text,r,g,b)
     if resize then pcall(tooltip.Show,tooltip) end

@@ -394,6 +394,59 @@ local function clearOnMyWay()
         invoke(button,'SetScript','OnClick',nil);invoke(button,'Disable');invoke(button,'Hide')
     end
 end
+-- The selected stop stays in charge. A published road is an approach, never a new waypoint.
+function BackstageForeverApproach(c,step)
+    if not c or not step or step.source~='game' or not step.destination then return end
+    local from,to=c.location,step.destination
+    if not from or not from.mapId or not to.mapId then return end
+    if from.mapId~=to.mapId then
+        local data=BackstageForeverTravelData
+        if type(data)~='table' or not buildUsable(data.roadBuild,c.clientBuild) then return end
+        local links=data.roads and data.roads[from.mapId]
+        local road=links and links[to.mapId]
+        if road and (road.side=='neutral' or road.side==c.faction) then
+            return {line=road.steps[1],steps=road.steps}
+        end
+        return
+    end
+    if finite(from.x) and finite(from.y) and finite(to.x) and finite(to.y) and
+       (from.x-to.x)^2+(from.y-to.y)^2<0.023^2 then
+        return {line=step.phase=='t' and 'Near the hand-in marker. Check the receiver in your quest log.' or
+            'Near the objective marker. Check entrances and floors if the target is missing.'}
+    end
+end
+
+local lastBrief
+local function fieldBrief()
+    if not active or not latest or combat() or safe(BackstageForeverNavigationPlayerUnavailable) then return end
+    local group=safe(BackstageForeverGroupBrief)
+    if group then say(text(group,210)) end
+    local route=currentRoute()
+    if route then say(routeLine(route));return end
+    if detour then say(text(detour.pick.title,110));return end
+    local pick=visible and not collapsed and selectedCoach or nil
+    if not pick then
+        local plan=safe(BackstageForeverBuildPlan,latest,{focus=settings.focus,minutes=settings.minutes})
+        if plan and plan.steps and plan.steps[1] then pick={questStep=plan.steps[1],title=plan.steps[1].title,detail=plan.steps[1].detail} end
+    end
+    if not pick then return say('Check your quest log and the Compass for the next step.') end
+    local id=pick.questStep and pick.questStep.questId
+    local now=safe(GetTime)
+    if id and type(now)=='number' and lastBrief and lastBrief.id==id and
+       lastBrief.owner==latest.id and now>=lastBrief.at and now-lastBrief.at<=15 then
+        lastBrief=nil
+        if safe(BackstageForeverHowCommand,'how',id) then return end
+    end
+    lastBrief=id and type(now)=='number' and {owner=latest.id,id=id,at=now} or nil
+    say(text(pick.title,110))
+    if pick.detail then say(text(pick.detail,190)) end
+    local approach=safe(BackstageForeverApproach,latest,pick.questStep)
+    if approach and approach.steps then
+        say('Documented road · verify the landmarks in game.')
+        for i=1,math.min(#approach.steps,8) do say(i..'. '..text(approach.steps[i],190)) end
+    elseif approach then say(approach.line) end
+    if lastBrief then say('Use /bf here again within 15 seconds for quest details.') end
+end
 update=function()
     if not panel then return end
     -- A redraw (including hide/show and route changes) retires earlier clicks.
@@ -513,11 +566,20 @@ update=function()
         if not collapsed then lines={routeLine(route)} end
         if routeContext then lines[#lines+1]=T('Next step in your guided route; locations are approximate.') end
     end
+    local extraHeight=0
+    if not collapsed and not route and not detour and not questDetails and not professionDetails and latest and selectedCoach then
+        local approach=safe(BackstageForeverApproach,latest,selectedCoach.questStep)
+        if approach then
+            lines[#lines+1]='|cffefca82'..(approach.steps and 'Road · /bf here: ' or '')..text(approach.line,135)..'|r'
+            extraHeight=48
+        end
+    end
     if finished then lines[#lines+1]=T('Detour handed in. Back to your plan.') end
     local helperHeight,helperFooter=0,0
     if not detour then
         helperHeight,helperFooter=questHelp.paint(lines,onMyWay and 176 or (collapsed or route) and 38 or 133)
     end
+    helperHeight=helperHeight+extraHeight
     if captureMessage then lines[#lines+1]=captureMessage end
     invoke(head,'SetText',headText or '');invoke(head,headText and 'Show' or 'Hide')
     paintXp(bar)
@@ -712,6 +774,7 @@ BackstageForeverHUDUpdate=function(character,turnedIn)
     epoch=epoch+1
     finished=nil
     if ownerId and character and ownerId~=character.id then
+        lastBrief=nil
         endDetour(false);resumed=nil;dismissed={};dismissOrder={};questDetails=false;professionDetails=false
     end
     if detour and helper('questDetours') and not combat() and character and character.id==detour.owner
@@ -725,6 +788,7 @@ BackstageForeverHUDUpdate=function(character,turnedIn)
     update()
 end
 BackstageForeverHUDSession=function(event)
+    lastBrief=nil
     endDetour(false);resumed=nil;finished=nil
     questHelp.pin=nil;questHelp.details=nil;questHelp.retire(true)
     epoch=epoch+1;latest=nil;ownerId=nil;preparation=nil;captureMessage=nil;selectedCoach=nil;dismissed={};dismissOrder={};questDetails=false;professionDetails=false
@@ -910,6 +974,7 @@ end
 if type(SlashCmdList)=='table' then
     SLASH_BACKSTAGEFOREVER1='/bf'
     SlashCmdList.BACKSTAGEFOREVER=function(message)
+        if type(message)=='string' and message:lower():match('^here%s*$') then pcall(fieldBrief);return end
         if type(message)=='string' and message:match('^guide') then
             if active and type(BackstageForeverGuide)=='function' then pcall(BackstageForeverGuide,message)end
             return

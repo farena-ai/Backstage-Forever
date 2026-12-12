@@ -30,13 +30,13 @@
     const direction = s?.dir && s.dir !== `in ${place}` ? s.dir : null;
     const destination = [place, direction].filter(Boolean).join(" · ") || "Destination unavailable";
     const evidence = EVIDENCE[v?.evidence] || "Reference";
-    const card = s ? `<section class="mn-step mn-${esc(s.kind)}"><div class="mn-step-header"><span class="mn-kind">${esc(KIND[s.kind] || "Next")}</span><span class="mn-evidence mn-${esc(v.evidence)}">${evidence}</span></div><strong>${esc(s.title)}</strong><span class="mn-destination">${esc(destination)}</span></section>` : `<p class="mn-msg">${esc(v?.message || "No step right now. Open Now for more options.")}</p>`;
+    const card = v?.cue && !s ? `<section class="mn-step"><span class="mn-kind">${esc(v.cue.source)}</span><strong>${esc(v.cue.title)}</strong><span class="mn-destination">${esc(v.cue.detail)}</span></section>` : s ? `<section class="mn-step mn-${esc(s.kind)}"><div class="mn-step-header"><span class="mn-kind">${esc(KIND[s.kind] || "Next")}</span><span class="mn-evidence mn-${esc(v.evidence)}">${evidence}</span></div><strong>${esc(s.title)}</strong><span class="mn-destination">${esc(destination)}</span></section>` : `<p class="mn-msg">${esc(v?.message || "No step right now. Open Now for more options.")}</p>`;
     if (card !== lastCard) {
       action.innerHTML = card;
       lastCard = card;
     }
     const xp = Number.isFinite(v?.xpPercent) ? `<div class="mn-xp" role="img" aria-label="${v.xpPercent}% through the level, ${v.restedPercent}% rested"><span class="mn-fill" data-w="${Math.max(0, Math.min(100, v.xpPercent))}"></span><span class="mn-rest" data-l="${Math.max(0, Math.min(100, v.xpPercent))}" data-w="${Math.max(0, Math.min(100 - v.xpPercent, v.restedPercent))}"></span></div>` : "";
-    const extra = `${s?.detail ? `<p>${esc(s.detail)}</p>` : ""}${s?.reason ? `<p><strong>Why this?</strong> ${esc(s.reason)}</p>` : ""}${s?.progress ? `<p>${esc(s.progress)} objectives done</p>` : ""}${xp}${pace(v?.pace)}`;
+    const extra = `${s && v?.cue && v.cue.title!==s.title ? `<p><strong>${esc(v.cue.title)}</strong> ${esc(v.cue.detail)}</p>` : ""}${s?.detail ? `<p>${esc(s.detail)}</p>` : ""}${s?.reason ? `<p><strong>Why this?</strong> ${esc(s.reason)}</p>` : ""}${s?.progress ? `<p>${esc(s.progress)} objectives done</p>` : ""}${xp}${pace(v?.pace)}`;
     if (extra !== lastDetails) {
       details.innerHTML = extra;
       lastDetails = extra;

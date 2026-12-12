@@ -1,6 +1,6 @@
 # Backstage Forever living companion roadmap
 
-This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.4 are planning targets. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
+This plan builds on the [adventure roadmap](ADVENTURE-ROADMAP.md). Versions after 2.6 are planning targets. See the [Living Guide walkthrough](LIVING-GUIDE.md) for the current development build. Keep every decision usable offline wherever local evidence permits. Never move a character, accept a quest, send chat, spend money, or invoke paid AI on the player's behalf.
 
 ## 2.1 · The Living Companion
 
@@ -60,7 +60,7 @@ Windows candidate scope below. Verify live character switching, trainer observat
 
 ## 2.6 · Social intelligence
 
-2.6.0 release candidate
+2.6.0 baseline
 
 - Plans → Party offers a private invitation for 15, 30, 45 or 60 minutes. The player chooses an activity or explicitly selects an unfinished quest from the live preview. The quest drops out on loss of the current character’s live log. Copying never sends chat.
 - The existing opt-in board suggests one group requesting the player’s chosen role within five player levels. It favors the closest level, then the freshest opening. This compares players and does not verify dungeon access. Review the whisper before copying it.
@@ -77,6 +77,13 @@ Future extensions
 
 - Opt-in matching by quest, approximate area, level, activity and available time. Temporary partnerships for new players, mentors, dungeon runs, exploration and gathering.
 - Shared objective intersections, cooperative crafting requests and voluntary shared routes. Include expiration, revocation, blocking and reporting before discovery opens. Keep precise location private by default.
+
+## Living Guide development build
+
+- The local guide ranks time-sensitive decisions from the current plan, live quest evidence, shared progress, materials, class preparation, reputation and saved account goals. Now, World Map and Companion use the same receipt. Mini Now uses the same decision logic.
+- Added the in-game reminder, progressive exact-quest help, documented approaches, nearby hand-in checks and reserved-material hints. Live objective completions retire a stale saved marker. Confirmed prerequisites can remove unsuitable pickup suggestions.
+- Session features include a local chronicle, challenges, personal bests with learning enabled, a counts-only recap, optional trail comparison, alternate plans and a five-section sidebar.
+- Outstanding field validation covers the installed addon and multiple players, physical controllers and display changes. Larger extensions include multi-zone route planning, opt-in public bounty matching and moderation, broader verified observations between builds, and persistent illustrated quest chapters. No new public service is deployed by this build.
 
 ## 2.7 · Living overlay
 

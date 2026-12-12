@@ -346,12 +346,15 @@ local function tracked(log)
     end
     for _,q in ipairs(log) do if q.id==id then return q end end
 end
-function BackstageForeverHowCommand(message)
+function BackstageForeverHowCommand(message,exactId)
     local wanted=type(message)=='string' and message:match('^%s*%a+%s+(.-)%s*$') or ''
     local log=questLog()
     if #log==0 then say('Your quest log is empty. Pick up a quest first (/bf next shows the nearest).');return nil end
     local quest
-    if wanted~='' then
+    if exactId~=nil then
+        for _,v in ipairs(log) do if v.id==exactId then quest=v;break end end
+        if not quest then return end
+    elseif wanted~='' then
         local q=wanted:lower()
         for _,v in ipairs(log) do if v.title:lower():find(q,1,true) then quest=v;break end end
         if not quest then say('No quest in your log matches "'..wanted:sub(1,60)..'".');return nil end

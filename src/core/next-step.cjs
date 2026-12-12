@@ -50,7 +50,7 @@ function recommendSteps(advice, { hidden = [], pinnedQuest = null, reputationPre
     const progress = active.total ? `${active.done}/${active.total}` : null;
     const evidence = where ? active.where.evidence || "recorded-objective" : "missing-location";
     const turnIn = active.turnIn?.name ? `${active.turnIn.evidence === "reference" ? "Check the hand-in with" : "When ready, turn in to"} ${active.turnIn.name}.` : null;
-    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, questTitle: active.title, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), turnIn, progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${log.live && active.total ? " Objective details come from your save." : ""}`,
+    add({ kind: "objective", key: `quest:${active.id}`, questId: active.id, questTitle: active.title, title: active.title, detail: active.next || (progress ? `${progress} done` : "Objectives in progress"), turnIn, progress, where, dir, evidence, source, reason: `Still in progress in ${sourceText}.${active.liveFinished?.length ? " Live objective checks · "+active.liveFinished.join(", ")+". Wording and partial counts are from your save." : log.live && active.total ? " Objective details come from your save." : ""}`,
       spoken: `${active.title}: ${active.next || "keep going"}${dir ? `, ${dir}` : ""}.` }, 59);
   }
   const training = advice.training;

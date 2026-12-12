@@ -85,11 +85,36 @@ window.PlayerNavigation = (() => {
   function button(route, glyph, label, selected, kind) {
     return `<button type="button" aria-label="${label}" data-shell-control="${kind}:${route}" data-nav="${route}" class="${selected ? "active" : ""}" ${selected ? 'aria-current="page"' : ""}><span class="glyph" aria-hidden="true">${glyph}</span><span>${label}</span></button>`;
   }
+  const layoutKey="bf-compact-rail";
+  function isCompact() {
+    try {return localStorage.getItem(layoutKey)==="1";} catch {return false;}
+  }
+  function toggleLayout(route,container) {
+    try {
+      if(isCompact())localStorage.removeItem(layoutKey);
+      else localStorage.setItem(layoutKey,"1");
+    } catch {return false;}
+    const rail=container.querySelector("[data-navigation-layout]");
+    if(rail)rail.outerHTML=main(route);
+    const toggle=container.querySelector("[data-switch-layout]");
+    if(toggle)toggle.textContent=isCompact()?"Show all sections":"Simplify sidebar";
+    container.querySelector("[data-switch-layout]")?.focus({preventScroll:true});
+    return true;
+  }
   function main(route) {
-    return `<nav class="primary-navigation" aria-label="Main navigation">${primary.map(([id, glyph, label]) => button(id, glyph, label, group(route) === id, "nav")).join("")}</nav>`;
+    const compact=isCompact(), currentGroup=group(route);
+    const world=["adventure","quest-guide","world-map"].includes(currentGroup);
+    const character=["characters","ledger"].includes(currentGroup);
+    const routes=compact?[primary[0],["world-map","✥","World"],["characters","♙","Character"],["company","♜","Community"],primary[4]]:primary;
+    const current=compact?(world?"world-map":character?"characters":currentGroup):currentGroup;
+    const nestedLinks=world?[["world-map","Map"],["quest-guide","Quests"],["adventure","Explore"],["travel","Travel"],["dungeons","Dungeons"],["preparation","Professions"]]:
+      character?[["characters","Journal"],["sheet","Sheet"],["talents","Talents"],["ledger","Bags & gold"],["alts","Alts"]]:
+      current==="company"?[["company","My plans"],["party","Party"],["guild","Guild"],["calendar","Calendar"]]:[];
+    const sub=compact && nestedLinks.length?'<div class="rail-links" role="group" aria-label="Quick links">'+nestedLinks.map(([id,label])=>button(id,"",label,route===id,"shortcut")).join("")+'</div>':"";
+    return `<div data-navigation-layout><nav class="primary-navigation" aria-label="Main navigation">${routes.map(([id, glyph, label]) => button(id, glyph, label, current === id, "nav")).join("")}</nav>${sub}</div>`;
   }
   function secondary(route) {
-    return `<nav class="secondary-navigation" aria-label="Settings and help">${button("game", "⚙", "Settings", group(route) === "game", "nav")}${button("guide", "▤", "Help", group(route) === "guide", "nav")}</nav><small class="settings-update-status" data-update-label>Updates</small>`;
+    return `<button type="button" class="rail-switch" data-switch-layout data-shell-control="rail-switch">${isCompact()?"Show all sections":"Simplify sidebar"}</button><nav class="secondary-navigation" aria-label="Settings and help">${button("game", "⚙", "Settings", group(route) === "game", "nav")}${button("guide", "▤", "Help", group(route) === "guide", "nav")}</nav><small class="settings-update-status" data-update-label>Updates</small>`;
   }
   function subtabs(route) {
     const section = groups[group(route)];
@@ -129,6 +154,7 @@ window.PlayerNavigation = (() => {
   }
   return {
     primary,
+    toggleLayout,
     destinations,
     group,
     current,

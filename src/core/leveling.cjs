@@ -21,8 +21,21 @@ function resolveLiveQuests(profile, frame, pack) {
   const saved = new Map((profile.quests || []).map((quest) => [quest.id, quest]));
   return frame.questLog.map(({ id, complete }) => {
     const previous = saved.get(id);
-    if (!previous) return { id, complete, title: pack?.quests?.[id]?.title || `Quest ${id}`, objectives: [] };
-    return { ...previous, complete, destination: previous.complete === complete ? previous.destination : undefined };
+    const tracked=frame.quest?.id===id && !complete && Array.isArray(frame.quest.objectivesDone);
+    const finished=tracked?[...new Set(frame.quest.objectivesDone.filter(n=>Number.isInteger(n)&&n>=1&&n<=8))].sort((a,b)=>a-b):[];
+    const progress=finished.length?{liveFinished:finished}:{};
+    if (!previous) return { id, complete, title: pack?.quests?.[id]?.title || `Quest ${id}`, objectives: [], ...progress };
+    const objectives=previous.objectives||[];
+    // The strip only proves positive completion bits. A missing bit cannot supply a partial count.
+    const changed=finished.some(i=>!objectives[i-1]?.done);
+    const phaseChanged=previous.complete!==complete;
+    const next=phaseChanged && !complete?[]:changed?objectives.map((o,i)=>{
+      if(o.done || !finished.includes(i+1))return o;
+      const {fulfilled,...rest}=o;
+      return {...rest,done:true};
+    }):objectives;
+    return { ...previous, complete, ...progress, objectives:next,
+      destination: phaseChanged || changed ? undefined : previous.destination };
   });
 }
 
@@ -119,11 +132,17 @@ class LevelingAdvisor {
     return level < zone.min ? "later" : "done";
   }
   // Quests a character can actually pick up in a zone right now.
-  available(mapId, profile) {
+  available(mapId, profile, historyKnown=profile.history?.completedIdsKnown===true) {
     const level = profile.level, faction = profile.faction || null;
     const active = new Set((profile.quests || []).map((q) => q.id));
     const done = new Set(profile.history?.completedIdsKnown ? profile.history.completedIds : []);
+    const pack=this.reference(profile)?.pack;
+    const {bundledPrerequisites,prerequisiteIndex}=require("./quest-prerequisites.cjs");
+    const facts=pack && usable(pack.build,profile.clientBuild) && bundledPrerequisites();
+    const needs=facts && facts.sourceCommit===pack.sourceCommit && facts.build===pack.build
+      ? prerequisiteIndex(facts).needs : null;
     return (this.quests(profile).get(mapId) || []).filter(({ q }) =>
+      !needs?.get(q.id)?.ids.some(id=>active.has(id) || (historyKnown && !done.has(id))) &&
       !active.has(q.id) && !done.has(q.id) &&
       (!q.minLevel || q.minLevel <= level) && q.level >= level - WINDOW_BELOW && q.level <= level + WINDOW_ABOVE &&
       (!faction || !q.sides?.length || q.sides.includes(faction)));
@@ -158,6 +177,7 @@ class LevelingAdvisor {
     const saved = p.history?.completedIdsKnown ? p.history.completedIds : [];
     const done = new Set([...saved, ...turnedIn]);
     const quests = liveLog || (p.quests || []).filter((q) => !done.has(q.id));
+    const historyKnown=p.history?.completedIdsKnown===true;
     const history = { ...(p.history || {}), completedIds: [...done], completedIdsKnown: Boolean(p.history?.completedIdsKnown || turnedIn.length) };
     const justDone = turnedIn.slice(0, 5).map((id) => ({ id, title: pack?.quests?.[id]?.title || (p.quests || []).find((q) => q.id === id)?.title || `Quest ${id}` }));
     p = { ...p, level, location: where, quests, history };
@@ -171,7 +191,7 @@ class LevelingAdvisor {
       const range = band ? { min: Math.max(1, z.min - WIDEN, Math.min(z.min, band.min)), max: Math.min(z.max + WIDEN, Math.max(z.max, band.max)), observed: true } : { min: z.min, max: z.max, observed: false };
       const fit = this.fit(range, level);
       if (fit === "later" || fit === "done") continue;
-      const avail = this.available(z.mapId, p);
+      const avail = this.available(z.mapId, p, historyKnown);
       const towns = (faction ? z.towns?.[faction] : Object.values(z.towns || {}).flat()) || [];
       const hub = hubOf(avail.map((a) => a.giver));
       // Quests on offer matter most; then staying close (same zone, same continent); then the band's middle.
@@ -246,8 +266,8 @@ class LevelingAdvisor {
           const objective = objs[loc.index - 1];
           return objective && !objective.done && objective.type === loc.type && objective.required === loc.required && loc.positions?.[0];
         });
-        const loc = game || (verified || observations.find((o) => !objs[o.index - 1]?.done))?.positions?.[0];
-        active.push({ id: q.id, title: q.title, level: rec?.level ?? null, done: objs.filter((o) => o.done).length, total: objs.length, turnIn: receiver,
+        const loc = game || (verified || observations.find((o) => !q.liveFinished?.includes(o.index) && !objs[o.index - 1]?.done))?.positions?.[0];
+        active.push({ id: q.id, title: q.title, ...(q.liveFinished && {liveFinished:q.liveFinished}), level: rec?.level ?? null, done: objs.filter((o) => o.done).length, total: objs.length, turnIn: receiver,
           next: objs.find((o) => !o.done)?.text || null, where: loc ? { mapId: loc.mapId, mapName: mapName(loc.mapId), x: loc.x, y: loc.y, evidence: game ? "game-waypoint" : verified ? "recorded-objective" : "reference" } : null });
       }
     }

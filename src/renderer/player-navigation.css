@@ -429,3 +429,10 @@
   :root:not([lang="en"]) .player-subtabs:has(button[data-nav="practice-lab"]) { gap: 6px; }
   :root:not([lang="en"]) .player-subtabs:has(button[data-nav="practice-lab"]) button { padding-left: 9px; padding-right: 9px; font-size: 12px; }
 }
+
+.rail [data-navigation-layout]{display:contents}
+.rail .rail-switch{min-height:30px;margin-bottom:6px;font-size:12px;color:#ffe2a2}
+.rail .rail-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:11px 0}
+.rail .rail-links button{font-size:12px;min-width:0;white-space:normal;padding:6px 3px;min-height:32px;overflow-wrap:anywhere}
+.rail .rail-links button.active{background-color:#59321e;outline:1px solid #e3ae58;color:#fff2d3}
+.rail .rail-links .glyph{display:none}

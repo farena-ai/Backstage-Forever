@@ -12,7 +12,7 @@
       sessions:Array.isArray(r.sessions)?r.sessions.filter(n=>Number.isInteger(n)&&n>0&&n<=720).slice(-12):[],
       skills:Object.fromEntries(professions.filter(k=>count(r.skills?.[k])).map(k=>[k,count(r.skills[k])])),
       solo:count(r.solo),group:count(r.group),detours:count(r.detours),grind:count(r.grind),zones:count(r.zones),
-      progress:count(r.progress),active:count(r.active)};
+      bestHandIns:count(r.bestHandIns),bestAreas:count(r.bestAreas),progress:count(r.progress),active:count(r.active)};
   }
   function create(storage) {
     let rows=new Map(), last=null, notices=new Map();
@@ -45,6 +45,15 @@
     function reset(id) {
       const {mode,interrupt}=read(id);last=null;notices.clear();
       return save(id,{mode,interrupt});
+    }
+    function recordSession(id,status,guide,now=Date.now()){
+      if(!valid(id,status) || guide?.profileId!==id || guide.mapId!==status.frame.position.mapId ||
+          !(guide.expiresAt>now) || !guide.journal)return false;
+      const r=read(id);
+      if(!r.learning)return false;
+      const best=Math.max(r.bestHandIns,count(guide.journal.done));
+      const areas=Math.max(r.bestAreas,count(guide.journal.zones));
+      return (best>r.bestHandIns || areas>r.bestAreas) && save(id,{...r,bestHandIns:best,bestAreas:areas});
     }
     function minutes(id) {
       const r=read(id), times=r.sessions.filter(n=>n>=10).sort((a,b)=>a-b);
@@ -124,7 +133,7 @@
       for(const [k,t] of seen) if(now-t>=900000) seen.delete(k);
       seen.set(key,now);notices.set(id,{at:now,seen});return true;
     }
-    return {set,reset,remove,read,minutes,observe,skill,solo,cue};
+    return {set,reset,remove,read,recordSession,minutes,observe,skill,solo,cue};
   }
 
   function point(m){
@@ -154,6 +163,7 @@
     if(!r.learning) return [];
     const result=[], skill=Object.entries(r.skills).sort((a,b)=>b[1]-a[1])[0];
     if(r.sessions.some(n=>n>=10)) result.push("Try a "+c.minutes(id)+" minute expedition. Your timed plan starts with that length.");
+    if(r.bestHandIns || r.bestAreas) result.push("Session records · "+r.bestHandIns+" hand-ins · "+r.bestAreas+" areas visited.");
     if(skill) result.push("Look for "+skill[0]+" opportunities. You reached "+skill[1]+" recorded milestones.");
     if(r.group>r.solo) result.push("Check shared quests before splitting up. You had "+r.group+" shared quest signals.");
     if(r.solo>r.group) result.push("Try a solo objective. You chose solo play "+r.solo+" times.");
@@ -172,7 +182,7 @@
       <small>Quiet hides commentary. Guide gives practical hints. Adventurer adds ideas. Veteran keeps it short. Your in-game mode stays unchanged.</small>
       <label><input type="checkbox" data-pc="interrupt" ${r.interrupt?"checked":""} ${r.mode==="Quiet"?"disabled":""}> Show occasional tips on Now</label>
       <label><input type="checkbox" data-pc="learning" ${r.learning?"checked":""}> Learn locally for ${esc(p.name)}</label>
-      <small>Uses active minutes, XP changes, zone changes, profession milestones and plan choices. No chat or coordinates saved here. These patterns stay on this device.</small>
+      <small>Uses active minutes, XP changes, zone changes, session records, profession milestones and plan choices. No chat or coordinates saved here. These patterns stay on this device.</small>
       ${r.learning?`<strong>Personal estimates</strong><ul>${lines.length?lines.map(l=>"<li>"+esc(l)+"</li>").join(""):"<li>Learning as you play with Live Link.</li>"}</ul>
       <button type="button" data-pc-solo>Playing solo this session</button>`:""}
       <button type="button" data-pc-reset>Forget patterns and stop learning</button></div></details>`;

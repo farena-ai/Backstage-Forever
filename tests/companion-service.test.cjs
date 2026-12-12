@@ -540,3 +540,24 @@ for(const boundary of ['question','answer'])test(`valid ${boundary} whitespace p
  assert.deepEqual(JSON.parse(quoted),[{question,answer}],'Full original question and successful reply remain unchanged in recent history');
  let release;f.transport(()=>new Promise(resolve=>release=resolve));const pending=f.ask(question),rejected=assert.rejects(pending,/no longer current/);f.context.invalidate('restore');release(answer);await rejected;assert.equal(f.memory.draft('Alpha'),null);assert.equal(f.service.session.status().turns,0);
 });
+
+test("session and what-if questions stay local, share-aware and out of later model history",async()=>{
+ const f=fixture();
+ const {identityHash,rememberLiveKey}=require("../src/core/live-bridge.cjs");
+ const guid="Player-4373-00000172";
+ rememberLiveKey(f.state.profiles[0].source.id,guid);
+ const live={characterHash:identityHash(guid),position:{mapId:1454,x:.2,y:.3}};
+ f.service.live={status:()=>({enabled:true,signal:"live",frame:live})};
+ let calls=0;
+ f.service.advise=()=>{calls++;return {guide:{profileId:"Alpha",mapId:1454,expiresAt:Date.now()+10000,
+  journal:{minutes:8,zones:1,levels:0,done:1,entries:[{title:"SESSION_PRIVATE"}]},
+  choices:[{title:"What if",source:"Live",stops:["CHOICE_PRIVATE"]}]}};};
+ assert.match((await f.ask("Recap my session")).text,/SESSION_PRIVATE/);
+ assert.match((await f.ask("Compare my options")).text,/CHOICE_PRIVATE/);
+ assert.match((await f.ask("Recap my session",{shareProfile:false})).text,/Use my active character/);
+ live.combat=true;
+ assert.match((await f.ask("Recap my session")).text,/outside combat/);
+ assert.equal(calls,2);assert.equal(f.seen.length,0);assert.equal(f.memory.draft("Alpha"),null);
+ live.combat=false;await f.ask("Help me understand hunter pet choices");
+ assert.equal(f.seen.length,1);assert.doesNotMatch(f.seen[0].prompt,/SESSION_PRIVATE|CHOICE_PRIVATE/);
+});

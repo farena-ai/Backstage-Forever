@@ -79,6 +79,25 @@
     ["Open Now and check the character and freshness in the header.",
      "Read Do this next. Use Show on map for a located step or Open quest for its details.",
      "Open On the horizon for later options, or Recent moments to choose which live moments pop up."]);
+  topic("play", "living-guide", "now", "Read the Living Guide", "what if comparison plans clear log party retrace ghost trail session compass directions /bf here",
+    ["Open Now with your live character selected. When a suggestion is available, expand Living Guide for the reason and the next step.",
+     "Look for walking directions when your marked quest is in another zone. In WoW, type /bf here or bind the Living Guide key for a private reminder. Repeat within 15 seconds for more detail on that quest.",
+     "Open What if I change plans? to compare opportunities. Open This session for challenges, recent progress and a copy preview. Copy recap includes counts only. Paste it yourself if you want to share it.",
+     "For a trail, enable personal trail recording on World Map and move around. Retrace my steps appears for a recent trail in your current area."],
+    "This session resets on a character change or a long signal gap. Combat, an incomplete live quest log, and Quiet mode can hide the ribbon. Saved supply counts can change.");
+  topic("ai", "guide-questions", "assistant", "Ask about your current session", "what if recap my session who are we waiting for materials walking plans",
+    ["With Use my active character on and Live Link connected, ask “Recap my session” or “Compare my options”.",
+     "Try “What materials should I keep?”, “Who are we waiting for?” or “How do I walk to my next stop?”.",
+     "Look for the local answer. If your session changes, ask again for the newest information."],
+    "These specific questions use the local guide. Their answers are kept out of later model requests.");
+  topic("play", "simple-sidebar", "now", "Simplify the sidebar", "five sections navigation world character community shortcuts",
+    ["Choose Simplify sidebar above Settings. Select World to see Quests, Explore, Travel, Dungeons and Professions.",
+     "Choose Character for your journal, alts and bags. Community opens plans, party, guild and calendar.",
+     "Choose Show all sections to restore the full sidebar. Search everything works in either layout."]);
+  topic("craft", "material-hint", "preparation", "Know which materials to keep", "tooltip shopping list crafting recipe bags",
+    ["Choose a specific recipe and craft count in the in-game profession plan. Keep shopping help enabled.",
+     "Outside combat, hover over a required material in your bags. BF shows how many to reserve and, where the game reports it, how many you still need."],
+    "No item is bought, sold, moved or reserved automatically.");
   topic("play", "mini-now", "now", "Keep a small guide beside WoW", "mini now overlay always on top small window field watch",
     ["Open Now and choose Mini Now beside the character banner.",
      "Move the small window somewhere you can read it while playing. Use the full Now page to change your plan.",
