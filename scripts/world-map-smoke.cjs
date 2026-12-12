@@ -309,8 +309,17 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     });
     await page.mouse.move(5, 5);
     await page.waitForFunction(() => window.mapPointerAway && !document.querySelector("[data-card-npc]:hover"));
-    await npcName.hover();
-    await page.locator(".hover-card.hc-kind-npc").waitFor({ timeout: 6000 });
+    // A shell repaint may replace the results row between pointer entry and the delayed tooltip.
+    const tooltip = page.locator(".hover-card.hc-kind-npc");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await npcName.hover();
+      try { await tooltip.waitFor({ timeout: 6000 }); break; }
+      catch (error) {
+        if (attempt || error.name !== "TimeoutError") throw error;
+        await page.mouse.move(5,5);
+        await page.waitForFunction(() => !document.querySelector("[data-card-npc]:hover"));
+      }
+    }
     assert.match(await page.locator(".hover-card.hc-kind-npc").innerText(), /Trainer|skill/i);
     await page.screenshot({ path: path.join(capture, "world-map-npc-hover.png") });
     await page.mouse.move(5, 5);

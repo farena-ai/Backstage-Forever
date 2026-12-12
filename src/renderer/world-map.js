@@ -161,7 +161,8 @@ window.WorldMapView = (() => {
   // mark your trail. Still pictures for players who ask their system for less motion.
   let flow = 0, anim = null, lastFrame = 0;
   const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return true; } };
-  const hasFlow = () => focused || shownQuestLoop()?.stops?.length>1 || (onlyPlan && expeditionMarkers(questDetailsHidden()).length>1);
+  const hasFlow = () => focused || (!questDetailsHidden() &&
+    (shownQuestLoop()?.stops?.length>1 || (onlyPlan && expeditionMarkers(false).length>1)));
   function animate(ts) {
     anim = null;
     if (!hasFlow() || !canvas?.isConnected || still() || document.hidden) return;

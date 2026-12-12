@@ -9719,7 +9719,7 @@
           ],
           "action": "world-map",
           "section": "Changes",
-          "text": "Compare gathering routes. Preview a suggested route or use your own recorded visits. Compare the latest visit with the one that had the most nearby dated finds. These are historical leads. Spawns and walkable paths are unconfirmed."
+          "text": "Compare gathering routes. Inspect a suggested route or use your own recorded visits. Compare the latest visit with the one that had the most nearby dated finds. These are historical leads. Spawns and walkable paths are unconfirmed."
         },
         {
           "id": "world-memory",

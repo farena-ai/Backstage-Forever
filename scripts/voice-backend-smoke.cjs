@@ -58,7 +58,7 @@ async function main() {
           child.kill = () => { child.killed = true; child.killCalls = (child.killCalls || 0) + 1; if (child.killMode === "false") return false; if (child.killMode === "throw") throw Error("Fixture kill denied"); if (child.killMode === "unclosed") return true; child.emit("exit", null); return true; };
           child.send = event => child.stdout.write(JSON.stringify({ v: 1, id: child.id, ...event }) + "\n");
           child.capabilities = () => { child.send({ event: "capabilities", recognizers: [{ id: "MS-1033-80-DESK", name: "Microsoft English", culture: "en-US" }], voices: [{ id: "Microsoft David Desktop", name: "Microsoft David Desktop", culture: "en-US" }] }); child.emit("exit", 0); };
-          child.stdin.on("data", line => { const request = JSON.parse(String(line)); child.id = request.id; voiceFixture.commands.push(request); if (request.command === "capabilities" && !voiceFixture.holdProbe) queueMicrotask(child.capabilities); if (["listen", "speak"].includes(request.command)) queueMicrotask(() => child.send({ event: "started" })); if (request.command === "cancel" && !voiceFixture.ignoreCancel) queueMicrotask(() => child.emit("exit", 0)); });
+          child.stdin.on("data", line => { const request = JSON.parse(String(line)); child.id = request.id; if (request.command === "listen") voiceFixture.listener = child; if (request.command === "speak") voiceFixture.speaker = child; voiceFixture.commands.push(request); if (request.command === "capabilities" && !voiceFixture.holdProbe) queueMicrotask(child.capabilities); if (["listen", "speak"].includes(request.command)) queueMicrotask(() => child.send({ event: "started" })); if (request.command === "cancel" && !voiceFixture.ignoreCancel) queueMicrotask(() => child.emit("exit", 0)); });
           voiceFixture.children.push(child); return child;
         };
         return original.apply(this, args);
@@ -93,6 +93,9 @@ async function main() {
       }
     };
     const listening = (profileId) => steady(async () => { await focus(); const session = await call("voiceStart", { profileId, culture: "en-US" }); await waitPhase(session.sessionId, "listening"); return session; });
+    // Wait for startup context synchronization before the first capture, as on reload.
+    await page.waitForFunction(() => state?.activeProfileId === "Alpha" && Boolean(companionSignature));
+    await page.evaluate(() => companionReady);
     await call("companionContext", { profileId: "Alpha", view: "ai" }); await focus();
     assert.equal((await call("voiceCapabilities")).recognition.available, true);
     const guards = await app.evaluate(async ({ ipcMain, BrowserWindow }) => {
@@ -102,7 +105,7 @@ async function main() {
     await assert.rejects(() => call("voiceStart", { profileId: null, culture: "en-US" }));
     let s = await steady(async () => {
       const session = await listening("Alpha");
-      await app.evaluate(() => voiceFixture.children.at(-1).send({ event: "hypothesis", text: "Where is the quest" }));
+      await app.evaluate(() => voiceFixture.listener.send({ event: "hypothesis", text: "Where is the quest" }));
       assert.equal((await call("voiceStatus", session.sessionId)).draft, "Where is the quest");
       return session;
     });
@@ -114,7 +117,7 @@ async function main() {
     await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.emit("blur"); win.hide(); }); assert.equal((await call("voiceStatus", s.sessionId)).phase, "speaking"); await assert.rejects(() => call("voiceStart", { profileId: "Alpha", culture: "en-US" })); await call("voiceStop", s.sessionId);
     s = await listening("Alpha"); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit("blur")); assert.equal((await call("voiceStatus", s.sessionId)).phase, "stopped");
     for (const mutate of [() => call("companionContext", { profileId: "Alpha", view: "ai" }), () => call("clearMemory", "Alpha"), () => call("saveProvider", { provider: "ollama", model: "fixture", endpoint: "http://localhost:11434", authMode: "api" }), async () => { const base = (await call("bootstrap")).state; await call("saveState", { ...base, activeProfileId: "Beta" }, base); }, () => page.reload()]) {
-      await focus(); await call("companionContext", { profileId: "Alpha", view: "ai" }); s = await listening("Alpha"); await app.evaluate(() => voiceFixture.children.at(-1).send({ event: "hypothesis", text: "Old private draft" })); await mutate(); assert.equal((await call("voiceStatus", s.sessionId)).draft, ""); const base = (await call("bootstrap")).state; if (base.activeProfileId !== "Alpha") await call("saveState", { ...base, activeProfileId: "Alpha" }, base);
+      await focus(); await call("companionContext", { profileId: "Alpha", view: "ai" }); s = await listening("Alpha"); await app.evaluate(() => voiceFixture.listener.send({ event: "hypothesis", text: "Old private draft" })); await mutate(); assert.equal((await call("voiceStatus", s.sessionId)).draft, ""); const base = (await call("bootstrap")).state; if (base.activeProfileId !== "Alpha") await call("saveState", { ...base, activeProfileId: "Alpha" }, base);
     }
     // Load completion can precede the renderer's asynchronous context reset.
     // Wait for that handshake before starting the separate speech assertion.
@@ -122,10 +125,10 @@ async function main() {
     await page.evaluate(() => companionReady);
     await call("companionContext", { profileId: "Alpha", view: "other" }); s = await call("voiceSpeak", { profileId: "Alpha", text: "Reviewed public plan", voiceId: "Microsoft David Desktop" }); await waitPhase(s.sessionId, "speaking");
     await call("resetData"); assert.equal((await call("voiceStatus", s.sessionId)).phase, "idle"); await call("companionContext", { profileId: null, view: "ai" });
-    await steady(async () => { s = await listening(null); await app.evaluate(() => voiceFixture.children.at(-1).stdout.write("x".repeat(32769))); await waitPhase(s.sessionId, "error"); });
+    await steady(async () => { s = await listening(null); await app.evaluate(() => voiceFixture.listener.stdout.write("x".repeat(32769))); await waitPhase(s.sessionId, "error"); });
     for (const killMode of ["false", "throw", "unclosed"]) {
       s = await call("voiceSpeak", { profileId: null, text: "Synthetic reviewed reading", voiceId: "Microsoft David Desktop" }); await waitPhase(s.sessionId, "speaking");
-      const inputCount = await app.evaluate((_electron, killMode) => { voiceFixture.old = voiceFixture.children.at(-1); voiceFixture.old.killMode = killMode; voiceFixture.ignoreCancel = true; return voiceFixture.commands.filter(c => c.command === "listen").length; }, killMode);
+      const inputCount = await app.evaluate((_electron, killMode) => { voiceFixture.old = voiceFixture.speaker; voiceFixture.old.killMode = killMode; voiceFixture.ignoreCancel = true; return voiceFixture.commands.filter(c => c.command === "listen").length; }, killMode);
       const replacement = await call("voiceStart", { profileId: null, culture: "en-US" }); await waitPhase(replacement.sessionId, "unavailable");
       const ownership = await app.evaluate(() => {
         const child = voiceFixture.old; child.stdin.emit("error", Error("Late EPIPE fixture")); child.stderr.emit("error", Error("Late stderr fixture"));

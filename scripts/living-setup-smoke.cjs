@@ -270,10 +270,14 @@ async function finishRefresh(page) {
     assert.equal((await page.evaluate(() => window.backstage.bootstrap())).state.profiles.length, 2);
     // One-candidate start repairs automatically. No second snapshot/account gate appears.
     await openConnectionChecks(page);
-    await page.getByRole("button", { name: "Disconnect game", exact: true }).click();
+    const disconnect = await beginRendererAction(page, page.getByRole("button", { name: "Disconnect game", exact: true }),
+      { attribute: "data-command", value: "game-disconnect" });
+    await finishRendererAction(page, disconnect);
     await app.evaluate((_electron, root) => { fixture.candidates = [{ id: "one", label: "Fictional single", path: root }]; fixture.runtime = "not-running"; }, roots[0]);
     await page.getByRole("button", { name: "Set up my companion", exact: true }).click();
-    await page.getByRole("button", { name: "Start my adventure", exact: true }).click();
+    const prepare = await beginRendererAction(page, page.getByRole("button", { name: "Start my adventure", exact: true }),
+      { attribute: "data-command", value: "setup-prepare" });
+    await finishRendererAction(page, prepare);
     await page.getByRole("heading", { name: "Aeralyn", exact: true }).waitFor();
     assert.equal((await page.evaluate(() => window.backstage.bootstrap())).gameStatus.addonCurrent, true);
     // Unavailable/error/already-running outcomes never turn a launch request into a load claim.
