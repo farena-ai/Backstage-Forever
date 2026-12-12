@@ -12,7 +12,7 @@ const superseded = {
 };
 const kinds = ['new', 'improved', 'fixed', 'compatibility'];
 const platforms = ['desktop', 'windows', 'macos', 'addon'];
-const actions = ['companion', 'workshop', 'ledger', 'badges', 'now', 'guided-route', 'atlas'];
+const actions = ['companion', 'workshop', 'ledger', 'badges', 'now', 'guided-route', 'atlas', 'world-map'];
 const root = path.join(__dirname, '..');
 
 // Plain display text, not a Markdown renderer. Links contribute labels, never destinations.

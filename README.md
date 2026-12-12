@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**2.3.0** brings [Living World](docs/releases/2.3.0.md) to World Map. Choose a focus, inspect destinations and compare optional local trail history.
+
 **2.2.0** adds [Adventure Intelligence](docs/releases/2.2.0.md). Open **This trip** on Now with a live quest to preview what follows and return after a diversion.
 
 **2.1.0** brings the Living Companion to Now, World Map and Companion. See the [release notes](docs/releases/2.1.0.md) and [development roadmap](docs/LIVING-COMPANION-ROADMAP.md).

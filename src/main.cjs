@@ -932,7 +932,20 @@ app.whenReady().then(async () => {
     getCommunity: () => community?.index() || null,
     getTransport: () => require("./core/transport-data.cjs").loadTransportPack(),
   });
-  handle("worldMap", (input) => worldMap.build(input || {}));
+  handle("worldMap", (input) => {
+    const build = worldMap.build(input || {});
+    const p = leveling.profile(build.profileId);
+    if (!p || !build.mapId || p.id !== activeOwner()) return build;
+    const zones = leveling.pack.zones.filter(z => z.mapId === build.mapId);
+    const band = zones.find(z=>z.faction===p.faction) || zones.find(z=>z.faction==="Contested") || zones[0];
+    const gates = require("./core/world-map.cjs").accessQuests(p, leveling.reference(p)?.pack);
+    const dungeon = currentCampaign(p.id)?.dungeon?.next;
+    return { ...build, world: {
+      band: band && { min:band.min, max:band.max },
+      gates,
+      preparation: dungeon?.profileId===p.id ? dungeon.title : null,
+    } };
+  });
   handle("worldMapSearch", (query) => worldMap.search(query));
   handle("worldMapNpc", (npcId) => worldMap.npc(npcId));
   handle("dataCoverage", () => worldMap.coverage());
@@ -1179,7 +1192,8 @@ app.whenReady().then(async () => {
       if (profileId !== activeOwner()) return { profileId: null, nextAction: null };
       advice = read();
     }
-    return { profileId, living: advice.living, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
+    return { profileId, reputationQuests: (advice.recommendations || []).filter(s=>s.reputation).map(s=>s.questId),
+      living: advice.living, loop: advice.loop || null, nextAction: advice.nextAction || null, expedition: advice.expedition || null,
       ...(advice.automaticPlan && { automaticPlan: advice.automaticPlan }), opportunity: advice.opportunity,
       recovery: advice.recovery, automaticOptions: advice.automaticOptions,
       ...(advice.automaticOptions?.trip && { detour: advice.detour }) };

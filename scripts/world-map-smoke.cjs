@@ -91,6 +91,17 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     assert.equal(st.mapId, 1413);
     assert.ok(st.counts["quest-turnin"] >= 1, "turn-in pin");
     assert.ok(st.counts["quest-giver"] >= 5 && st.counts.flight >= 1 && st.counts.vendor >= 5);
+    const world=page.locator("[data-wm-world]");
+    await world.waitFor();
+    const lens=world.locator("[data-wm-lens]");
+    await lens.selectOption("quests");
+    assert.equal(await world.locator("[data-wm-preview]").isEnabled(),true);
+    await world.locator("summary").click();
+    await world.screenshot({path:path.join(capture,"living-world.png")});
+    await world.locator("summary").click();
+    await lens.selectOption("off");
+    assert.equal(await world.locator("[data-wm-preview]").isDisabled(),true);
+    await lens.selectOption("auto");
     const legend = page.locator("[data-wm-legend]");
     const layerGroups = {
       Questing: ["quest-turnin", "quest-objective", "objective-area", "quest-giver"],

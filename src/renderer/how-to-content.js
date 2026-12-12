@@ -99,6 +99,13 @@
     ["Open Adventure → Journal and choose what you want to work on.",
      "Review the suggested steps and pin a quest, profession, or reputation goal when offered.",
      "Use Discovery Mode if you prefer to reveal details yourself."]);
+  topic("play", "living-world", "world-map", "Use Living World and compare gathering trails", "highlight ghost routes memory retention map leveling attunement reputation",
+    ["Open World Map on your imported character. Leave Highlight on Automatic, or choose an activity. Select the suggested destination to inspect it. Zoom in for more labels.",
+     "Only visible pins qualify. Check Map layers if a category is empty. For crafting, choose a recipe in Living resource atlas. Dungeon access uses confirmed saved access quests. A gold highlight never confirms availability.",
+     "Expand Compare gathering routes. Suggested links nearby visible spots that meet your saved skill. Lines show direction only. Check the terrain in WoW.",
+     "For personal comparisons, open Living Atlas and turn on Keep my trail. Keep World Map open with Live Link connected. Visit a zone, gather, then use /reload or log out to save finds. Compare Latest visit and Most finds. Counts match nearby saved finds to visit times and can miss unrecorded loot.",
+     "Set Visits per zone to trim older visits, or clear trails for this character. Turn off recording to stop adding points. Saved landmarks are separate."],
+    "Trail memory stays on this computer. Up to 300 points per zone are retained across 16 zones. Disconnects and long gaps separate visits. A comparison needs at least two points in one visit."),
   topic("play", "map", "world-map", "Find and follow a point on World Map", "map pin waypoint focus on my plan directions coordinates filter living atlas",
     ["Open World Map and select a zone or follow your character’s position.",
      "Search for a place or select a marker. Read its source and use the waypoint action when one is available.",

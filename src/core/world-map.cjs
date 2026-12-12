@@ -253,7 +253,7 @@ function findPins(profile, mapId) {
   for (const r of profile?.gathering?.records || []) {
     if (r.mapId !== mapId || !pt(r)) continue;
     const f = FIND[r.method] || FIND.herbalism;
-    out.push({ id: `find:${r.id}`, kind: "find", gather: f.gather, label: r.name || f.label, sub: f.sub, mapId, x: r.x, y: r.y, itemIds: r.itemIds || [], lastSeen: r.observedAt?.slice?.(0, 10) || null, source: "Recorded by your addon",
+    out.push({ id: `find:${r.id}`, kind: "find", at: Date.parse(r.observedAt) || null, gather: f.gather, label: r.name || f.label, sub: f.sub, mapId, x: r.x, y: r.y, itemIds: r.itemIds || [], lastSeen: r.observedAt?.slice?.(0, 10) || null, source: "Recorded by your addon",
       provenance: { kind: "private-find", geometry: "standing-point", build: r.clientBuild || null, source: "Your addon" } });
   }
   return out;
@@ -625,4 +625,12 @@ class WorldMap {
     return { query, results: unique, from: here ? { mapId: here.mapId, mapName: mapName(here.mapId), live: Boolean(live) } : null };
   }
 }
-module.exports = { WorldMap, findPins, communityPins, communitySummary, ownSpotKeys, canGather, seenLine, STALE_DAYS, zoneGaps, coverageScore, COVERAGE_GOOD, COMMUNITY_LAYERS, gatheringHeat, buildStaticIndex, questPins, relevantQuests, objectiveAreas, hostileCamps, areaShapes, difficulty, greyLevel, creatureWarning, KINDS, mapName, trainerKind, friendlyTo };
+function accessQuests(profile, pack) {
+  if (!pack?.quests || !profile?.quests?.length) return [];
+  const inLog = new Set(profile.quests.filter(q=>q.title && pack.quests[q.id]?.title===q.title).map(q=>q.id));
+  const {chains}=require("./attunements.cjs").attunementView(profile,{pack});
+  return [...new Set(chains.flatMap(c=>c.steps.filter(step=>step.confirmed && step.state==="in-log")
+    .flatMap(step=>step.questIds.filter(id=>inLog.has(id)))))];
+}
+
+module.exports = { accessQuests, WorldMap, findPins, communityPins, communitySummary, ownSpotKeys, canGather, seenLine, STALE_DAYS, zoneGaps, coverageScore, COVERAGE_GOOD, COMMUNITY_LAYERS, gatheringHeat, buildStaticIndex, questPins, relevantQuests, objectiveAreas, hostileCamps, areaShapes, difficulty, greyLevel, creatureWarning, KINDS, mapName, trainerKind, friendlyTo };
