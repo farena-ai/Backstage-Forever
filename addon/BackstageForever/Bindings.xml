@@ -17,4 +17,7 @@
     <Binding name="BACKSTAGEFOREVER_EXPLAIN" category="ADDONS">
         BackstageForeverBinding('explain')
     </Binding>
+    <Binding name="BACKSTAGEFOREVER_HERE" category="ADDONS">
+        BackstageForeverBinding('here')
+    </Binding>
 </Bindings>

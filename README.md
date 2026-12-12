@@ -11,7 +11,7 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
-**2.6.0** [Social Intelligence](docs/releases/2.6.0.md) adds voluntary party routes, mentor meetups, live zone matching, material tracking and private team-up recaps.
+**2.7.0** [Living Guide](docs/releases/2.7.0.md) brings the same live decision to Now, World Map, Companion and Mini Now. Try `/bf here` in game or [open the walkthrough](docs/LIVING-GUIDE.md) for walking directions, private recaps and optional quest bounties.
 
 **2.5.0** [Character Intelligence](docs/releases/2.5.0.md) connects gear, training, professions and reputation to your next stop.
 

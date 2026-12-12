@@ -88,3 +88,27 @@ test("Forget me drains pending public writes before purge and admits no further 
   finish.get("browse")();
   assert.equal((await browse).status, "ok");
 });
+
+test("bounty posting derives a band from this character and rejects extra or forged fields",async()=>{
+ const sent=[],profile={id:"p",name:"Lia",level:18,realm:"Thunder Hold",faction:"Horde",source:{kind:"wow-addon"}};
+ const solo=createSoloNoticeHandler({getProfile:()=>profile,getQuestIds:()=>new Set([96]),enabled:true,now:()=>1,community:{
+   settings:{installId:"internal"},requestSoloNotice:async body=>{
+     sent.push(body);
+     return {status:201,json:{ok:true,mine:{...body,id:"a".repeat(24),title:"Call of Water",expiresAt:600001},notices:[]}};
+   }
+ }});
+ const post={profileId:"p",mapId:1413,questId:96,purpose:"bounty",minutes:10,activity:"gather",consent:true};
+ for(const bad of [{band:16},{activity:"other"},{minutes:60},{consent:false},{contact:"Notme"}])
+   assert.equal((await solo("publish",{...post,...bad})).status,"invalid");
+ assert.equal(sent.length,0);
+ const result=await solo("publish",post);
+ assert.equal(sent[0].band,16);assert.equal(result.mine.activity,"gather");assert.equal(result.mine.minutes,10);
+ assert.ok(!("level" in sent[0] || "installId" in result.mine));
+});
+
+test("the public privacy table describes every voluntary bounty field",()=>{
+  const {GUILD,FIELDS}=require("../src/renderer/privacy-wording.js");
+  for(const key of ["purpose","activity","band","minutes"])assert.ok(FIELDS.meetups.some(row=>row[0]===key));
+  assert.match(GUILD.meetups,/five-level range/);
+  assert.match(GUILD.meetups,/10, 15 or 20 minutes/);
+});

@@ -217,7 +217,7 @@ test("/bf options, the owl's right-click and the key bindings reach their window
   assert.match(ask, /'RegisterForClicks','LeftButtonUp','RightButtonUp'/);
   assert.match(ask, /mouse=='RightButton' and type\(BackstageForeverOptionsToggle\)=='function'/);
   const bindings = [...read("addon/BackstageForever/Bindings.xml").matchAll(/<Binding name="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(bindings, ["BACKSTAGEFOREVER_COMPASS", "BACKSTAGEFOREVER_NEXT", "BACKSTAGEFOREVER_ASK", "BACKSTAGEFOREVER_OPTIONS", "BACKSTAGEFOREVER_ATLAS", "BACKSTAGEFOREVER_EXPLAIN"]);
+  assert.deepEqual(bindings, ["BACKSTAGEFOREVER_COMPASS", "BACKSTAGEFOREVER_NEXT", "BACKSTAGEFOREVER_ASK", "BACKSTAGEFOREVER_OPTIONS", "BACKSTAGEFOREVER_ATLAS", "BACKSTAGEFOREVER_EXPLAIN", "BACKSTAGEFOREVER_HERE"]);
   const options = read("addon/BackstageForever/BackstageForeverOptions.lua");
   for (const name of bindings) assert.ok(options.includes(`BINDING_NAME_${name}=`), name);
   assert.ok(options.includes("BINDING_HEADER_BACKSTAGEFOREVER="));

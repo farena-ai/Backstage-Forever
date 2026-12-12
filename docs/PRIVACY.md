@@ -4,6 +4,8 @@ Backstage Forever is built to keep your play to yourself. This page says, in pla
 
 ## In plain words
 
+The Living Guide keeps its current milestones in memory. With local learning on, Campfire keeps dates and counts from up to 12 sessions per character on this computer. Forget patterns clears them. Quest chapters use your saved hand-ins. Copy recap puts counts and elapsed minutes on your clipboard only when you choose.
+
 - **Everything about your characters stays on your computer:** what the addon saves when you log out, your notes, plans, goals, past sessions, gold, bags, gear sets, route review and settings. They live in the app's own folder (on Windows `%APPDATA%\Backstage Forever`, on a Mac `~/Library/Application Support/Backstage Forever`). Help → Field guide → Delete all local data removes them.
 - **Backstage Forever never reads your account, password, chat or other players' private data,** never sends input to the game, never reads the game's memory and never plays for you.
 - **Game data** (map art, item and spell details, talent trees) is read from your own World of Warcraft: Forever installation, on your computer, and never uploaded or bundled.
@@ -35,7 +37,7 @@ The app asks first before you join a guild, switch the party board on, or post y
 
 ### Community quest meetups
 
-Opening Community quest meetups sends the selected zone, realm, faction and install number. Posting sends your character name and chosen quest too, after your confirmation. Copied messages, pasted replies and precise positions stay on this computer. Other players browsing the same realm, faction and zone see your notice. It expires after 20 minutes or when you remove it. Hide stays local. Block and Report send the notice number, and reports use a fixed reason retained for up to 14 days. Forget me deletes your notice and associated block and report records.
+Browsing sends the selected zone, realm, faction and install number. Watching repeats this every minute for up to 20 minutes. Publishing also shares your character name, quest and chosen meetup type after confirmation. Volunteer bounties and offers include the activity, five-level range and duration. Players on that realm and faction browsing the zone see these details for 10, 15 or 20 minutes, or until you remove the notice. Copied messages, pasted replies and precise positions stay on this computer. Hide stays local. Block and Report send the notice number, and reports use a fixed reason retained for up to 14 days. Forget me deletes your notice and associated block and report records.
 
 ## Features that stay on your computer
 

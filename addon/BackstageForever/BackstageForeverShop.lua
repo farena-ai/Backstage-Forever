@@ -79,7 +79,42 @@ function BackstageForeverShopEnabled()
     return type(s)~='table' or rawget(s,'enabled')~=false
 end
 local latest=nil
-function BackstageForeverShopUpdate(character) latest=type(character)=='table' and character or nil end
+local materials
+function BackstageForeverShopUpdate(character)
+    latest=type(character)=='table' and character or nil
+    materials=nil
+end
+
+-- Read only the active character's selected recipe. Avoid rebuilding it on every tooltip.
+function BackstageForeverMaterialHint(link)
+    if not latest or not BackstageForeverShopEnabled() or call(InCombatLockdown)~=false then return end
+    link=plain(link)
+    local id=type(link)=='string' and tonumber(link:match('item:(%d+)'))
+    local hud=plain(BackstageForeverHUDSettings)
+    local choice=field(hud,'profession')
+    if not id or not field(choice,'recipeId') then return end
+    local signature=tostring(field(choice,'skillLineId'))..':'..tostring(field(choice,'recipeId'))..':'..tostring(field(choice,'crafts'))
+    if not materials or materials.key~=signature then
+        local coach=call(BackstageForeverBuildProfessionCoach,latest,choice)
+        materials={key=signature}
+        if type(coach)=='table' and field(coach.selectedRecipe,'id')==field(choice,'recipeId') and type(coach.shoppingRows)=='table' then
+            for i=1,math.min(32,#coach.shoppingRows) do
+                local row=coach.shoppingRows[i]
+                if type(row)=='table' and type(row.itemId)=='number' and type(row.required)=='number' and row.required>0 then
+                    materials[row.itemId]=row.required
+                end
+            end
+        end
+    end
+    local required=materials[id]
+    if not required then return end
+    local have=call(field(C_Item,'GetItemCount') or GetItemCount,id,false,false,false)
+    local extra=''
+    if type(have)=='number' and have>=0 and have<1000000 and have%1==0 then
+        extra=have<required and (' · %d short'):format(required-have) or ' · enough carried'
+    end
+    return ('BF · Keep %d for your profession plan'):format(required)..extra
+end
 local function readRows()
     if not latest or type(BackstageForeverBuildProfessionCoach)~='function' then return nil end
     local hud=BackstageForeverHUDSettings

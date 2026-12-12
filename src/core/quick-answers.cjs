@@ -150,6 +150,8 @@ function questAnswer(question, { tools, live }) {
     out.push(`${progressLabel} · Ready to turn in. ${turnInPoint}`);
     return result();
   }
+  if (progress?.finishedObjectiveNumbers?.length)
+    out.push("Your tracked quest shows these objective numbers finished · "+progress.finishedObjectiveNumbers.join(", ")+".");
   if (turnIn) {
     if (progress?.inQuestLog) out.push(`${progressLabel} · The remaining objectives need to be finished before you can turn it in.`);
     else if (progress?.source === "live-quest-log") out.push("Live quest log · This quest isn't listed as active.");
@@ -201,6 +203,9 @@ function nextAnswer(advice) {
     out.push([`**${step.title}**`, step.detail, where, point, step.turnIn].filter(Boolean).join(" · "), step.reason,
       expedition?.status === "pinned" ? "Your pinned quest takes priority." : step.choiceReason,
       `${freshness}.${where ? " Open World Map and choose Show next step on map." : ""}`);
+    const lead = advice.guide?.rows?.[0];
+    if (lead && ["travel","group","time","supply"].includes(lead.kind))
+      out.push("**"+lead.title+"** "+lead.detail+" ("+lead.source+")");
     const suggestion = advice.preparation?.[0];
     if (suggestion) out.push("**Before you go · " + suggestion.title + "** " + suggestion.detail);
         return { text: out.filter(Boolean).join("\n\n"), kind: "quick", topic: "next", nextAction: step, usedLive: Boolean(c.live || log.live || log.liveCompleted?.length) };
@@ -210,7 +215,7 @@ function nextAnswer(advice) {
     return `${step.title} · ${step.detail}${point}`;
   });
   const n = advice.next;
-  if (n && !c.dead) steps.push(`Level in ${n.name} (levels ${n.min}–${n.max})${n.available ? `: ${n.available} quests for you${n.quests?.length ? `, starting with ${n.quests.slice(0, 3).map((q) => q.title).join(", ")}` : ""}` : ""}.`);
+  if (n && !c.dead) steps.push(`Level in ${n.name} (levels ${n.min}–${n.max})${n.available ? `: ${n.available} possible quests to check${n.quests?.length ? `, starting with ${n.quests.slice(0, 3).map((q) => q.title).join(", ")}` : ""}` : ""}.`);
   if (!steps.length) return null;
   out.push(lines("Suggested next steps", steps));
   out.push(`${freshness}. Open Now for destination evidence and maps.`);

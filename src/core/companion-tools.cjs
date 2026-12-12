@@ -210,7 +210,7 @@ function createCompanionTools({ profile = null, shareProfile = false, knowledgeI
       const liveTurnedIn = Boolean(shared && !live?.combat && !active && live?.turnedIn?.includes(id));
       const savedTurnedIn = Boolean(!active && shared?.history?.completedIdsKnown && shared.history.completedIds?.includes(id));
       const playerProgress = liveTurnedIn ? { source: "live-turn-in", turnedIn: true } : active
-        ? { source: log ? "live-quest-log" : "last-saved", inQuestLog: true, readyToTurnIn: Boolean(active.complete), objectives: log ? [] : (active.objectives || []).slice(0, 6) }
+        ? { source: log ? "live-quest-log" : "last-saved", ...(log && active.liveFinished && {finishedObjectiveNumbers:active.liveFinished}), inQuestLog: true, readyToTurnIn: Boolean(active.complete), objectives: log ? [] : (active.objectives || []).slice(0, 6) }
         : savedTurnedIn
           ? { source: "last-saved", turnedIn: true }
           : log ? { source: "live-quest-log", inQuestLog: false } : null;

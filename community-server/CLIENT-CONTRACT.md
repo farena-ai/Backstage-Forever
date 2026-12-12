@@ -969,3 +969,7 @@ The moderator inbox retains reports for at most 14 days. **Forget me** removes t
 notice and any associated blocks and reports. Reference titles and observed locations come
 from Efficient Games, CC BY 4.0, through the repo's Forever pack. Rebuild the coarse server
 catalog from the repository root with `node scripts/build-solo-notice-catalog.cjs`.
+
+### Volunteer quest notices (desktop 2.7)
+
+The optional publish purpose bounty or volunteer requires an activity (quest, elite, explore, gather, craft or dungeon), minutes (10, 15 or 20) and band (lower level 1, 6, …, 56). The desktop derives the band from the selected character. These values are public hints, never proof of level. Existing quest, zone, consent, rate limits, expiry, blocking, reporting and deletion rules still apply. Older clients can display a plain quest notice. No free text, coordinates or compensation fields.

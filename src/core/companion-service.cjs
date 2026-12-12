@@ -112,6 +112,16 @@ class CompanionService {
       const replyContext = () => characterContext(profile, usedLive, input.shareProfile, checkedAt);
       const localEvidence = usesLive => characterContext(profile, usesLive && liveFrame, input.shareProfile, checkedAt);
       const toolsFor = (live, liveStatus) => createCompanionTools({profile,shareProfile:input.shareProfile,knowledgeIndex:options.knowledge||this.knowledge.bundled||null,npcReference:this.npcReference,travelReference:this.travelReference,vendorPack:this.vendorPack,acquisitionPack:this.acquisitionPack,contextOptions:options,live,liveStatus,planner:this.planner});
+      const field=require("./living-guide.cjs");
+      const topic=field.guideTopic(input.prompt);
+      if(topic){
+        const answer=(text,live=false)=>finishPrivateQuick(text,"living-guide",prepared.meta,localEvidence(live));
+        if(!input.shareProfile)return answer("Turn on Use my active character to consult your local Living Guide.");
+        const guide=liveFrame && !liveFrame.dead && !liveFrame.afk && !liveFrame.combat && this.advise?.(profileId)?.guide;
+        if(!guide || guide.profileId!==profileId || guide.mapId!==liveFrame.position?.mapId || guide.expiresAt<=Date.now())
+          return answer("I need a current Living Guide for this character. Check Live Link on Now and wait for your quest log to update outside combat.");
+        return answer(field.reply(topic,guide),true);
+      }
       if(isTargetQuestion(input.prompt)){
         const observed = input.shareProfile && liveFrame && !liveFrame.combat && !liveFrame.dead
           ? toolsFor(liveFrame).lookup('get_live_state',{}).target : null;

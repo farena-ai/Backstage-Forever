@@ -162,7 +162,8 @@ test("/bf how explains the tracked quest from objectives, learned sources and qu
 local msgs={} DEFAULT_CHAT_FRAME={AddMessage=function(_,m)msgs[#msgs+1]=m end}
 handler(nil,'PLAYER_LOGIN');intelHandler(nil,'PLAYER_LOGIN')
 msgs={}
-BackstageForeverHowCommand('how')
+assert(not BackstageForeverHowCommand('how',777) and #msgs==0)
+assert(BackstageForeverHowCommand('how',95314))
 local before=#msgs
 slots={{id=268801,name='Bottle of Whispering Elixir',count=2,sources={'GameObject-0-1-0-1-178084-00000DEF',2}}}
 intelHandler(nil,'LOOT_OPENED')

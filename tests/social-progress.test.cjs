@@ -61,3 +61,13 @@ test("track net bag increases from complete newer saves on the original characte
   f.api.sync();assert.match(f.slot.innerHTML,/Supplies covered/);
   f.change();assert.equal(f.slot.innerHTML,"");
 });
+
+test("a bounty watch pairs the opposite intent, same quest and activity and rejects expired or mismatched listings",async()=>{
+ const f=fixture();f.api.watch(scope);
+ const mine={mapId:1413,questId:96,band:16,purpose:"bounty",activity:"elite",expiresAt:600000};
+ const candidate={...mine,purpose:"volunteer",title:"Call of Water",id:"c",contact:"Ready"};
+ await f.reply({status:"ok",mine,notices:[{...candidate,contact:"Far",band:36},{...candidate,contact:"Wrong",activity:"craft"},
+   {...candidate,contact:"Old",expiresAt:100},{...candidate,contact:"Same",purpose:"bounty"},candidate]});
+ assert.match(f.slot.innerHTML,/Ready/);assert.doesNotMatch(f.slot.innerHTML,/Old|Wrong|Far|Same/);
+ f.frame.questLog=[];f.api.sync();assert.doesNotMatch(f.slot.innerHTML,/Ready/);
+});

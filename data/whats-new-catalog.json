@@ -9962,6 +9962,74 @@
           "text": "See what you achieved. Start a team-up in Party. Your private recap counts newly ready quests, hand-ins and shared quests seen during the session."
         }
       ]
+    },
+    {
+      "version": "2.7.0",
+      "channel": "stable",
+      "source": "docs/releases/2.7.0.md",
+      "title": "Backstage Forever 2.7.0 — Living Guide",
+      "changes": [
+        {
+          "id": "living-guide",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "See the next useful step. With Live Link on, expand Living Guide on Now, World Map or Companion. Compare alternate plans, check the sources, or quiet the guide for ten minutes. Mini Now follows the same priorities."
+        },
+        {
+          "id": "walking-guide",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "world-map",
+          "section": "Changes",
+          "text": "Follow a documented approach. The guide updates as you cross zones on 29 directed walking connections. Check the named starting landmark. With personal trail recording on, you can also retrace recent map samples."
+        },
+        {
+          "id": "field-reminder",
+          "kind": "improved",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Get a private reminder in WoW. Type /bf here or use the Living Guide key binding. Repeat within 15 seconds for quest detail. Selected recipes can show how much material to keep in item tooltips."
+        },
+        {
+          "id": "volunteer-quest",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "world-map",
+          "section": "Changes",
+          "text": "Find help for a quest. Choose Ask in WoW Chat and open Community quest meetups. Post a volunteer bounty or offer help for 10, 15 or 20 minutes. Review what’s public before posting. You send any whisper yourself."
+        },
+        {
+          "id": "campfire-review",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Look back on your adventure. Expand This session for challenges and a counts-only recap. Journey shows illustrated quest chapters from saved hand-ins. Local learning can remember your last 12 session summaries."
+        },
+        {
+          "id": "simple-navigation",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Travel light. Choose Simplify sidebar to group the tools into five sections. Show all sections restores the full list."
+        }
+      ]
     }
   ],
   "excluded": [

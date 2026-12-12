@@ -144,6 +144,7 @@ route('Bob','102;101')
 route('Ann','102;102')
 assert(shared[#shared][1]:sub(1,2)=='J2')
 route('Ann','102;101')
+assert(BackstageForeverGroupBrief():find('Hand in together',1,true))
 assert(shared[#shared][1]=='J3|102|1|2|0;101|0|1|2',shared[#shared][1])
 BackstageForeverPartyCommand('party route off')
 UnitIsGroupLeader=function(unit) return unit=='player' end
@@ -156,6 +157,7 @@ assert(shared[#shared][1]=='J1|101|0|0|2','a departed member is removed from the
 now=300; update(nil,2)
 assert(shared[#shared][1]=='J1|-','expired reports do not count as current log evidence')
 BackstageForeverPartyCommand('party guide off')
+assert(not BackstageForeverGroupBrief())
 assert(shared[#shared][1]=='J1|-')
 for _,row in ipairs(shared) do
   assert(row[1]:match('^J[123]|[%d|;%-]+$'),'the desktop summary includes no names, positions or message text')

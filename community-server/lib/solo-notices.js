@@ -10,6 +10,8 @@ const ID = /^[0-9a-f]{24}$/u;
 const EXTRAS = {
   browse: [], publish: ["consent", "questId", "contact"], remove: ["id"], block: ["id"], report: ["id", "reason"],
 };
+const ACTIVITIES = ["quest","elite","explore","dungeon","gather","craft"];
+const bounty = p => p === "bounty" || p === "volunteer";
 const REASONS = ["spam", "harassment", "wrong-objective"];
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS solo_notices (
@@ -33,6 +35,7 @@ function parse(raw) {
   const action = raw?.action;
   if (typeof action !== "string" || !Object.hasOwn(EXTRAS, action)) fail("action", "unknown notice action");
   const keys = ["schema", "installId", "action", "realm", "faction", "mapId", ...EXTRAS[action]];
+  if(action==="publish" && bounty(raw.purpose))keys.push("activity","minutes","band");
   plainObject(raw, "", action === "publish" ? [...keys, "purpose"] : keys, keys);
   if (raw.schema !== 1) fail("schema", "must be 1");
   if (!matches(raw.realm, REALM)) fail("realm", "has an invalid format");
@@ -45,7 +48,14 @@ function parse(raw) {
       fail("questId", "requires a recorded objective in that zone");
     if (raw.consent !== true) fail("consent", "must be true");
     if (!matches(raw.contact, CHARACTER)) fail("contact", "has an invalid format");
-    if (Object.hasOwn(raw, "purpose")) result.purpose = oneOf(raw.purpose, "purpose", ["mentor", "learner"]);
+    if (Object.hasOwn(raw, "purpose")) result.purpose = oneOf(raw.purpose, "purpose", ["mentor", "learner", "bounty", "volunteer"]);
+    if(bounty(result.purpose)){
+      result.activity=oneOf(raw.activity,"activity",ACTIVITIES);
+      if(![10,15,20].includes(raw.minutes))fail("minutes","choose 10, 15 or 20");
+      if(!Number.isInteger(raw.band) || raw.band<1 || raw.band>56 || raw.band%5!==1)fail("band","invalid five-level group");
+      result.minutes=raw.minutes;
+      result.band=raw.band;
+    }
     Object.assign(result, { questId: raw.questId, contact: raw.contact });
   } else if (action !== "browse") {
     if (!matches(raw.id, ID)) fail("id", "has an invalid format");
@@ -57,7 +67,9 @@ function parse(raw) {
 
 function publicRow(row) {
   if (!row || !catalog.quests[row.quest]?.[1].includes(row.zone)) return null;
-  return { ...(row.purpose ? { purpose: row.purpose } : {}), id: row.id, title: catalog.quests[row.quest][0], questId: row.quest,
+  const [purpose,activity,minutes,band]=(row.purpose||"").split(":");
+  const info=bounty(purpose)?{purpose,activity,minutes:Number(minutes),band:Number(band)}:purpose?{purpose}:{};
+  return { ...info, id: row.id, title: catalog.quests[row.quest][0], questId: row.quest,
     mapId: row.zone, realm: row.realm, contact: row.contact, expiresAt: row.expires };
 }
 
@@ -74,11 +86,13 @@ class SoloNotices {
     const existing = this.sql.get("SELECT id FROM solo_notices WHERE install = ?", install);
     if (!existing && this.sql.get("SELECT count(*) AS n FROM solo_notices").n >= cap) return null;
     const id = randomBytes(12).toString("hex");
+    // Only validated enums and bounded integers go into the optional legacy column.
+    const intent=bounty(v.purpose)?[v.purpose,v.activity,v.minutes,v.band].join(":"):v.purpose??null;
     this.sql.run(`INSERT INTO solo_notices(id, install, realm, realm_key, faction, contact, quest, zone, expires, purpose)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(install) DO UPDATE SET
       id = excluded.id, realm = excluded.realm, realm_key = excluded.realm_key, faction = excluded.faction,
       purpose = excluded.purpose, contact = excluded.contact, quest = excluded.quest, zone = excluded.zone, expires = excluded.expires`,
-    id, install, v.realm, realmKey(v.realm), v.faction, v.contact, v.questId, v.mapId, now + TTL, v.purpose ?? null);
+    id, install, v.realm, realmKey(v.realm), v.faction, v.contact, v.questId, v.mapId, now + (v.minutes ? v.minutes * 60000 : TTL), intent);
     return this.browse(install, v, now);
   }
 

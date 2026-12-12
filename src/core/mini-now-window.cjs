@@ -9,6 +9,8 @@ const { nextStep } = require("./next-step.cjs");
 /** Pure view of the current recommendation and optional session details. */
 function miniNowView(advice, session, step = nextStep(advice)) {
   if (!advice || (advice.status && advice.status !== "ok")) return { ready: false, message: advice?.status === "no-character" ? "Log in with the addon to see your next step." : "Log in on this character and type /reload once." };
+  if (advice.living?.live && ["In combat","Away","Recovery","Plan paused"].includes(advice.living.mode))
+    return {ready:false,message:advice.living.note};
   const c = advice.character || {};
   const savedXp = c.xp && (!Number.isInteger(c.xp.savedLevel) || c.xp.savedLevel === c.level) ? c.xp : null;
   const xp = savedXp ? Math.floor((savedXp.current / savedXp.max) * 100) : null;
@@ -21,7 +23,9 @@ function miniNowView(advice, session, step = nextStep(advice)) {
     : questStep
       ? advice.log?.live ? "live" : "saved"
       : c.live ? "live" : c.savedAt ? "saved" : "reference";
-  return { ready: true, name: c.name || null, level: c.level ?? null, zone: c.zone || null, live: Boolean(c.live), evidence, xpPercent: pct, restedPercent: rested, step, pace };
+  const cue=advice.guide?.rows?.[0];
+  if (cue && (cue.rank>=100 || advice.living?.mode==="In an instance")) step=null;
+  return { ready: true, ...(cue && {cue:{title:cue.title,detail:cue.detail,source:cue.source}}), name: c.name || null, level: c.level ?? null, zone: c.zone || null, live: Boolean(c.live), evidence, xpPercent: pct, restedPercent: rested, step, pace };
 }
 
 function createMiniNow({ BrowserWindow, ipcMain, advise, session, live, rendererDir, getStep = nextStep, onOpenNow }) {

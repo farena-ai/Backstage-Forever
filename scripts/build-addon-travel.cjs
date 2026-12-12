@@ -47,7 +47,10 @@ function compile(t = loadTransportPack(), tr = loadTrainerPack()) {
   for (const [name, rows] of Object.entries(tr.classes)) {
     train[name] = rows.filter((r) => r.level > 0).map((r) => { const p = priceOf(r); const row = [r.id, r.level, p.copper === null ? -1 : p.copper, r.name, r.rank || ""]; if (KIND[r.from]) row.push(KIND[r.from]); return row; });
   }
-  const data = { build: t.build, trainBuild: tr.build, speed: t.flightSpeed, flights: { nodes, edges, routes, maps }, train };
+  // Only complete map-to-map endpoints. A subzone cannot stand in for the entire zone.
+  const guide=require("../src/core/travel-data.cjs").loadTravelReference(fs.readFileSync(path.join(root,"data/forever-travel/pack.json")));
+  const roads=require("../src/core/walking-network.cjs").network(guide);
+  const data = { roads, roadBuild:guide.build, build: t.build, trainBuild: tr.build, speed: t.flightSpeed, flights: { nodes, edges, routes, maps }, train };
   const text = [
     "-- Generated offline by scripts/build-addon-travel.cjs; do not edit.",
     "-- Flight points, flight times, flight prices and trainer costs from Efficient Games",

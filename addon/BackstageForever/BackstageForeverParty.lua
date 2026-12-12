@@ -257,6 +257,15 @@ local function partyGuide()
     return shared[1],shared
 end
 
+function BackstageForeverGroupBrief()
+    local first,_,following=partyGuide()
+    if not first then return end
+    local status=first.active==0 and 'Hand in together' or first.ready>0 and 'Wait for the party' or 'Work together'
+    local rows={'You '..BackstageForeverPartyProgress(first.mine)}
+    for _,peer in ipairs(first.members) do rows[#rows+1]=peer.name..' '..BackstageForeverPartyProgress(peer.quest) end
+    return (following and 'Group route · ' or '')..titleOf(first.id)..' · '..status..' · '..table.concat(rows,' / ')
+end
+
 local function guideSummary()
     local first,shared,following=partyGuide()
     if routeOn and settings.enabled and settings.guide and inParty() and call(UnitIsGroupLeader,'player')==true then

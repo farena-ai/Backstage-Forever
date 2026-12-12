@@ -224,6 +224,7 @@ ${esc(draft?.improvement)}</textarea>
       ${window.JourneyExtras ? JourneyExtras.tabs(view) : ""}
       ${view !== "overview" && window.JourneyExtras ? `<div data-journey-extra="${esc(view)}">${selected() ? JourneyExtras.render(view) : `<p class="jr-empty">Choose a character in Characters.</p>`}</div></section>` : `<section class="jr-card" aria-labelledby="journey-newcomer-title"><h2 id="journey-newcomer-title">Newcomer dungeon run</h2><p>Plan a relaxed first run with a volunteer mentor. The template opens in Party and does not copy your journal.</p><button type="button" data-journey-newcomer>Use newcomer/mentor template</button></section>
       ${atlasCard()}
+      ${!selectionPending() ? window.LivingGuide?.chronicle?.(selected(),esc) || "" : ""}
       ${!selectionPending() ? window.AdventureReplay?.markup(selected()) || "" : ""}
       <div data-journey-body>${body()}</div></section>`}`;
   }

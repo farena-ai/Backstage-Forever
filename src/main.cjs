@@ -215,6 +215,7 @@ app.on("second-instance", () => {
 app.whenReady().then(async () => {
   if (!ownsInstance) return;
   let fieldDispatch, expeditions, automaticExpeditions;
+  const fieldSession = new (require("./core/living-guide.cjs").FieldSession)();
   const livingNow = new (require("./core/living-now.cjs").LivingNow)();
   const expeditionOwner = (profile) => JSON.stringify([profile?.source?.id, profile?.clientBuild]);
   let notifyAutomaticOwner = () => {};
@@ -413,6 +414,7 @@ app.whenReady().then(async () => {
       automaticExpeditions.clear();
       const result = await operation();
       if (typeof livingNow !== "undefined") livingNow.clear();
+      if (typeof fieldSession !== "undefined") fieldSession.clear();
       nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
       privateWeekly.clear();
       privateAfterAction.clear();
@@ -852,7 +854,7 @@ app.whenReady().then(async () => {
     advise: (profileId) => {
       const advice = campaignAdvice(profileId, adviceWithNextAction(profileId));
       const decision = adventureDecision(profileId, advice);
-      return { ...decision, preparation: preparationFor(profileId, decision) };
+      return guideAdvice(profileId, decision);
     },
     // Planning tools use these page views, excluding the reference-only Dungeon Atlas.
     planner: {
@@ -1110,7 +1112,7 @@ app.whenReady().then(async () => {
     const dismissed = dismissedTrips.get(profile.id);
     const end = advice.expedition?.endsAt ?? advice.automaticPlan?.endsAt;
     const allowErrands = pinnedQuest == null && (end == null || end - Date.now() > 300000) &&
-      dismissed?.day !== new Date().toDateString() && require("./core/live-detour.cjs").completeQuestLog(frame,advice.log);
+      dismissed?.day !== new Date().toDateString() && require("./core/living-guide.cjs").journalLog(frame,advice.log);
     return livingNow.read(owner, frame, { ...advice, allowErrands: Boolean(allowErrands),
       supplyLeads: allowErrands && currentCampaign(profile.id)?.supplyStops?.filter(s=>!hidden.includes(s.key)) || [] });
   }
@@ -1121,7 +1123,7 @@ app.whenReady().then(async () => {
     const here = frame?.position;
     const observation = JSON.stringify([
       profileId, profile?.source?.id, frame?.characterHash, frame?.combat, frame?.dead, frame?.afk, frame?.resting, frame?.inInstance, frame?.mounted,
-      here?.mapId, Math.floor(here?.x * 40), Math.floor(here?.y * 40), frame?.quest?.id, frame?.questLogHash, frame?.level,
+      here?.mapId, Math.floor(here?.x * 40), Math.floor(here?.y * 40), frame?.quest?.id, frame?.quest?.objectivesDone, frame?.questLogHash, frame?.level,
       frame?.questLog?.map(quest => [quest.id, quest.complete]), frame?.turnedIn,
     ]);
     if (observation === lastOpportunityObservation) return;
@@ -1130,6 +1132,11 @@ app.whenReady().then(async () => {
     const advice = here && frame?.questLog && !frame.combat && !frame.dead && !frame.afk
       ? campaignAdvice(profileId, adviceWithNextAction(profileId)) : null;
     readLivingNow(profile, frame, advice);
+    if (!frame) fieldSession.clear();
+    else if (advice?.status==="ok") {
+      fieldSession.observe(JSON.stringify([profileId,loopOwner(profileId)]),frame,
+        require("./core/live-detour.cjs").completeQuestLog(frame,advice.log));
+    }
     opportunities.update({ profile, advice, liveStatus });
   });
   let campaignCache = null;
@@ -1204,17 +1211,34 @@ app.whenReady().then(async () => {
     }
     return prepare(profile, { ...advice, profileId }, campaign, { ...items, custom: !!weights });
   }
+  function guideAdvice(profileId, advice) {
+    if (!profileId || activeOwner()!==profileId || advice?.status!=="ok") return advice;
+    const profile=leveling.profile(profileId);
+    const frame=matchingLiveFrame(profile,liveBridge.status());
+    const preparation=preparationFor(profileId,advice);
+    const cooperative=partyCooperation.read(profile);
+    const campaign=currentCampaign(profileId);
+    const guide=fieldSession.read(JSON.stringify([profileId,loopOwner(profileId)]),profile,
+      {...advice,profileId,preparation,cooperative,campaign},frame,
+      {travel:travelReference,pack:leveling.reference(profile)?.pack,community:community?.index(),
+        hidden:stepOptions(profileId).hidden,pinned:stepOptions(profileId).pinnedQuest});
+    return {...advice,preparation,guide};
+  }
+  function currentGuideAdvice() {
+    const id=activeOwner();
+    const base=campaignAdvice(id,adviceWithNextAction(id));
+    return base.status==="ok" ? guideAdvice(id,adventureDecision(id,base)) : base;
+  }
   handle("levelingAdvice", () => {
     const profileId = activeOwner();
-    const advice = adventureDecision(profileId, campaignAdvice(profileId, adviceWithNextAction(profileId)));
+    const advice = currentGuideAdvice();
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
     const partyFrame = liveBridge.status().frame;
     const withStop = group => ({ ...group, stop: sharedQuestStop(advice, group, partyFrame) });
     const campaign = currentCampaign(profileId);
-    const preparation = preparationFor(profileId, advice);
-    return { ...advice, profileId, log, preparation, campaign,
+    return { ...advice, profileId, log, campaign,
       cooperative: cooperative && { ...withStop(cooperative), others: (cooperative.others || []).map(withStop) },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
@@ -1848,7 +1872,7 @@ app.whenReady().then(async () => {
   handle("openRadar", () => radar.open());
   handle("setRadarTarget", (pin) => radar.setTarget(pin === undefined ? null : pin));
   // Mini Now (0.44, 3.4): next step, XP and pace in a small always-on-top window beside the game.
-  miniNow = require("./core/mini-now-window.cjs").createMiniNow({ BrowserWindow, ipcMain, advise: () => leveling.advise(), getStep: suggestedStep, session: selectedPlaySummary, live: liveBridge, rendererDir: path.join(__dirname, "renderer"), onOpenNow: () => {
+  miniNow = require("./core/mini-now-window.cjs").createMiniNow({ BrowserWindow, ipcMain, advise: currentGuideAdvice, getStep: a=>a?.nextAction??null, session: selectedPlaySummary, live: liveBridge, rendererDir: path.join(__dirname, "renderer"), onOpenNow: () => {
     if (!win || win.isDestroyed()) return;
     win.show(); win.focus(); win.webContents.send("backstage:openPage", "now");
   } });
@@ -2139,6 +2163,7 @@ app.whenReady().then(async () => {
     fieldDispatch.beginReset();
     resetting = true;
     if (typeof livingNow !== "undefined") livingNow.clear();
+    if (typeof fieldSession !== "undefined") fieldSession.clear();
     nearbyLoops.clear(); dismissedNow.clear(); dismissedTrips.clear();
     recovery.clear();
     characterGuidance.clear();

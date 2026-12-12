@@ -284,6 +284,7 @@ function BackstageForeverOptionsCommand() return BackstageForeverOptionsToggle()
 -- Key bindings (Bindings.xml): names shown in the game's Key Bindings list.
 BINDING_HEADER_BACKSTAGEFOREVER='Backstage Forever'
 BINDING_NAME_BACKSTAGEFOREVER_COMPASS='Show or hide the Adventure Compass'
+BINDING_NAME_BACKSTAGEFOREVER_HERE='Living Guide: current stop, party and walking directions'
 BINDING_NAME_BACKSTAGEFOREVER_NEXT='Point me to my next quest stop'
 BINDING_NAME_BACKSTAGEFOREVER_ASK='Ask the companion'
 BINDING_NAME_BACKSTAGEFOREVER_OPTIONS='Open Backstage Forever settings'

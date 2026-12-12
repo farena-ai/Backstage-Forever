@@ -86,3 +86,26 @@ test("admins can review reports and block an author through the existing protect
   assert.equal((await request(s, posting)).status, 403);
   assert.deepEqual(s.store.soloNotices.adminReports(s.clock.t), []);
 });
+
+test("volunteer bounties publish only bounded categories and expire at the chosen time",async t=>{
+  const s=await boot();t.after(()=>s.close());
+  const a=uuid(),b=uuid(),c=uuid();
+  const call=(installId,action,input={})=>request(s,{schema:1,installId,realm:REALM,faction:"horde",mapId:1413,action,...input});
+  const post={questId:96,contact:"Lia",consent:true,purpose:"bounty",band:16,minutes:10,activity:"gather"};
+  for (const bad of [{band:17},{minutes:9},{activity:"free text"},{amount:1},{purpose:"mentor"},{consent:false}])
+    assert.equal((await call(a,"publish",{...post,...bad})).status,400);
+  const posted=await call(a,"publish",post);
+  assert.equal(posted.status,201);
+  const [row]=(await call(b,"browse")).body.notices;
+  assert.equal(row.band,16);assert.equal(row.activity,"gather");assert.equal(row.purpose,"bounty");
+  assert.equal(row.minutes,10);assert.ok(!("installId" in row));
+  assert.equal((await call(c,"block",{id:row.id})).status,200);
+  assert.equal((await call(c,"browse")).body.notices.length,0);
+  s.clock.t+=600001;
+  assert.equal((await call(b,"browse")).body.notices.length,0);
+  const willing=(await call(a,"publish",{...post,purpose:"volunteer",activity:"dungeon",minutes:15})).body.mine;
+  assert.equal(willing.purpose,"volunteer");assert.equal((await call(c,"browse")).body.notices.length,0);
+  assert.equal((await call(b,"report",{id:willing.id,reason:"spam"})).status,200);
+  assert.equal((await call(b,"browse")).body.notices.length,0);
+  assert.equal((await call(a,"remove",{id:willing.id})).status,200);
+});
