@@ -22,6 +22,9 @@ test("the desktop only publishes a matching verified character's quest with expl
     schema: 1, installId: "install-id", action: "publish", realm: "Thunder Hold", faction: "horde", mapId: 1413,
     consent: true, contact: "Lia", questId: 96,
   }]);
+  assert.equal((await command("publish",{...scope,consent:true,purpose:"bad"})).status,"invalid");
+  assert.equal((await command("publish",{...scope,consent:true,purpose:"mentor"})).status,"ok");
+  assert.equal(calls.pop().purpose,"mentor");
   profile = { ...profile, id: "alt" };
   assert.equal((await command("browse", { profileId: "hunter", mapId: 1413 })).status, "invalid");
   assert.equal(calls.length, 1);

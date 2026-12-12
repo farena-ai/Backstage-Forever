@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.0 - Social Intelligence
+
+- Added shared routes, mentor meetups, zone watching, material tracking and private team-up recaps. See [2.6.0](docs/releases/2.6.0.md).
+
 ## 2.5.0 - Character Intelligence
 
 - Added personal stop preparation, loadout comparisons, crafting order, reputation priorities and live pace forecasts. See [2.5.0](docs/releases/2.5.0.md).

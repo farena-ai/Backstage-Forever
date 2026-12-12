@@ -5,6 +5,9 @@
  "machineTranslated": true,
  "note": "French, a first machine translation (Claude) awaiting a native review; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Browsing sends the selected zone, realm, faction and install number. Watching repeats this every minute for up to 20 minutes. If you publish a mentor offer or request, its type is public. Posting sends your character name and chosen quest too, after your confirmation. Other players in that realm, faction and zone can see a notice for 20 minutes or until you remove it. Copied messages, pasted replies and precise positions stay on this computer.": "La consultation envoie la zone, le royaume, la faction et le numéro d’installation. La surveillance répète cet envoi chaque minute pendant 20 minutes au maximum. Les offres et demandes de mentorat sont identifiées publiquement. Après confirmation, la publication envoie aussi le nom du personnage et la quête choisie. Les joueurs de ce royaume, de cette faction et de cette zone voient l’annonce pendant 20 minutes ou jusqu’à son retrait. Les messages copiés, les réponses collées et les positions précises restent sur cet ordinateur.",
+  "Mentor choice": "Choix de mentorat",
+  "Only when you publish a mentor offer or request.": "Uniquement lors de la publication d’une offre ou demande de mentorat.",
   "A fixed choice of spam, harassment or wrong objective, kept for up to 14 days.": "Spam, harcèlement ou mauvais objectif. Conservation de 14 jours maximum.",
   "Action": "Action",
   "Browse, publish, remove, block or report. Hiding a notice stays on your computer.": "Consulter, publier, retirer, bloquer ou signaler. Masquer une annonce ne concerne que cet ordinateur.",

@@ -136,6 +136,20 @@ assert(#shared==1,'the guide sends no desktop suggestion in combat')
 combat=false
 events(nil,'PLAYER_REGEN_ENABLED')
 assert(shared[#shared][1]=='J2|101|0|1|2;102|1|2|0')
+UnitIsGroupLeader=function(unit) return unit=='party1' end
+BackstageForeverPartyCommand('party route on')
+now=now+3
+local function route(sender,body) events(nil,'CHAT_MSG_ADDON','BFParty','Z|'..body,'PARTY',sender) end
+route('Bob','102;101')
+route('Ann','102;102')
+assert(shared[#shared][1]:sub(1,2)=='J2')
+route('Ann','102;101')
+assert(shared[#shared][1]=='J3|102|1|2|0;101|0|1|2',shared[#shared][1])
+BackstageForeverPartyCommand('party route off')
+UnitIsGroupLeader=function(unit) return unit=='player' end
+BackstageForeverPartyCommand('party route on')
+assert(sent[#sent][2]=='Z|101;102')
+BackstageForeverPartyCommand('party route off')
 ann=false
 events(nil,'GROUP_ROSTER_UPDATE')
 assert(shared[#shared][1]=='J1|101|0|0|2','a departed member is removed from the overlap')
@@ -144,7 +158,7 @@ assert(shared[#shared][1]=='J1|-','expired reports do not count as current log e
 BackstageForeverPartyCommand('party guide off')
 assert(shared[#shared][1]=='J1|-')
 for _,row in ipairs(shared) do
-  assert(row[1]:match('^J[12]|[%d|;%-]+$'),'the desktop summary includes no names, positions or message text')
+  assert(row[1]:match('^J[123]|[%d|;%-]+$'),'the desktop summary includes no names, positions or message text')
 end
 for _,row in ipairs(sent) do assert(row[3]=='PARTY') end
 `));

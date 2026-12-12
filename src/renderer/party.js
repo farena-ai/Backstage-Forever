@@ -50,7 +50,7 @@ window.Party = (() => {
       !frame.turnedIn?.includes(row.questId)&&frame.questLog?.some(q=>q.id===row.questId&&q.complete===row.ownReady));
     return first?{...first,others}:null;
   }
-  function cooperationSignature(fact){return JSON.stringify(fact&&[fact.questId,fact.title,fact.stage,fact.ownReady,fact.ready,fact.active,...(fact.others||[]).map(q=>[q.questId,q.title,q.ownReady,q.ready,q.active])]);}
+  function cooperationSignature(fact){return JSON.stringify(fact&&[fact.route,fact.questId,fact.title,fact.stage,fact.ownReady,fact.ready,fact.active,...(fact.others||[]).map(q=>[q.questId,q.title,q.ownReady,q.ready,q.active])]);}
   const activities = ["questing", "gathering", "exploring", "a dungeon run", "learning the ropes", "helping new players"];
   const durations = [15,30,45,60];
   let invite = null;
@@ -130,14 +130,14 @@ window.Party = (() => {
     window.addEventListener("bf-live-status",refreshInvite);
   }
   function cooperativeHelp(){
-    return '<details class="party-cooperation-help"><summary data-party-control="cooperation-help" data-interaction-key="party-cooperation-help">Quest together</summary><p>In a party, type <code>/bf party guide on</code> to see quests you share with members using BF. Type <code>/bf party guide</code> to see individual progress in WoW. The desktop shows totals and the quest only.</p></details>';
+    return '<details class="party-cooperation-help"><summary data-party-control="cooperation-help" data-interaction-key="party-cooperation-help">Quest together</summary><p>In a party, type <code>/bf party guide on</code> to see quests you share with members using BF. Type <code>/bf party guide</code> to see individual progress in WoW. The desktop shows totals and the quest only.</p><p>To travel together, each player types <code>/bf party route on</code>. The leader shares up to three shared quest IDs in order. Start an expedition on Now. Personal pins come first. Use <code>/bf party route off</code> to return to your own route.</p></details>';
   }
   function cooperativeMarkup(fact=currentCooperation()){
     if(!fact)return "";
     if(fact.others?.length)return [{...fact,others:[]},...fact.others].map(cooperativeMarkup).join("");
     const title={ "turn-in":"Hand in together", "catch-up":"Help the party catch up", "work-together":"Work on this together" }[fact.stage];
     const canShowMap=!fact.ownReady||!fact.active;
-    return `<div class="party-cooperation-card"><div><span class="eyebrow">Live party · shared quest</span><h2>${esc(title)}</h2><p><strong>${esc(fact.title)}</strong></p></div><div><p>${fact.ready} ready to turn in · ${fact.active} still working on it</p>
+    return `<div class="party-cooperation-card"><div><span class="eyebrow">${fact.route?"Group route":"Live party · shared quest"}</span><h2>${esc(title)}</h2><p><strong>${esc(fact.title)}</strong></p></div><div><p>${fact.ready} ready to turn in · ${fact.active} still working on it</p>
       <p class="party-cooperation-note">${fact.ownReady&&fact.active?"You are ready. Help members finish the remaining objectives.":"Includes you and party members who reported this exact quest."}</p>
       ${canShowMap?'<button type="button" data-party-control="cooperation-map-'+fact.questId+'" data-party-cooperation-map="'+fact.questId+'">Show quest on World Map</button>':""}</div></div>`;
   }
@@ -168,6 +168,7 @@ window.Party = (() => {
       const receipt=await host.api.partyBrief({profileId:owner.profileId,role:owner.role});
       if(valid(owner)&&epoch===host.epoch()&&cooperationIsLive(owner.profileId)&&model){
         model={...model,cooperative:receipt.cooperative};
+        window.TeamUp?.observe?.(receipt.cooperative);
         paintCooperation();
       }
     }catch{ /* Ordinary Party tools remain usable while a live receipt is unavailable. */ }

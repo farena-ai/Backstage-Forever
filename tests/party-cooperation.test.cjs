@@ -6,6 +6,15 @@ const { createPartyCooperation } = require("../src/core/party-cooperation.cjs");
 const { GameGuildFeed } = require("../src/core/game-guild-feed.cjs");
 const { identityHash, rememberLiveKey, LiveBridge, encodeSignalPages, encodeQuestionPages, parseQuestionPage } = require("../src/core/live-bridge.cjs");
 
+test("ordered routes keep only current matches and reject malformed stops",()=>{
+  const {signal,profile,service}=fixture();
+  assert.equal(signal("J3|3700|1|2|0;3700|1|2|0"),false);
+  assert.equal(signal("J3|3700|1|2|0"),true);
+  assert.equal(service.read(profile).route,true);
+  assert.equal(signal("J1|-"),true);
+  assert.equal(service.read(profile),null);
+});
+
 function fixture() {
   let now = 10000;
   const sourceId = "cooperative-quest-local";

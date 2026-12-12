@@ -272,6 +272,11 @@ function shortPath(target) {
     await request.locator("summary").click();
     const message=await request.locator("[data-material-text]").first().innerText();
     assert.match(message,/1 × Sunleaf/);
+    await request.locator("[data-track-order]").click();
+    const tracked=page.locator("[data-social-progress]");
+    assert.match(await tracked.innerText(),/Sunleaf 0\/1/);
+    await tracked.locator("[data-order-end]").click();
+    assert.equal(await tracked.innerText(),"");
     assert.doesNotMatch(message,/Vaelric|Aeralyn|Synthetic Realm|bank|bags/);
     await request.locator("summary").click();
     await page.locator("[data-compare-roster]").click();

@@ -185,7 +185,7 @@ window.Preparation = (() => {
     const messages=materialMessages(m);
     if(!messages.length)return "";
     return `<details class="bf-material-request"><summary>Ask for materials · review message</summary>
-      <p>Based on your saved bag shortfall after planned crafts. Check storage first. Paste in chat yourself.</p>
+      <p>Based on your saved bag shortfall after planned crafts. Check storage first. Paste in chat yourself.</p><button type="button" data-track-order>Track bag increases for 30 min</button>
       ${messages.map((line,i)=>`<div><span data-material-text>${esc(line)}</span>
       <button type="button" data-material-copy="${i}">Copy message${messages.length>1?" "+(i+1):""}</button></div>`).join("")}</details>`;
   }
@@ -310,6 +310,11 @@ window.Preparation = (() => {
     // Recipe book, skill path, who can craft it and cooking share this page (recipe-book.js).
     window.RecipeBookView?.init(host.root);
     host.root.addEventListener("click",e=>{
+      if(e.target.closest("[data-track-order]")){
+        if(active()&&!host.characterPending?.()&&workshopCurrent()&&materialMessages(model).length)
+          window.SocialProgress.track(model);
+        return;
+      }
       const copy=e.target.closest("[data-material-copy]");
       if(copy){
         const text=materialMessages(model)[Number(copy.dataset.materialCopy)];

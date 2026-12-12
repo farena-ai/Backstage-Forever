@@ -1011,7 +1011,19 @@ app.whenReady().then(async () => {
         ? [session.detourQuest, ...session.outline] : session.outline;
       recommendations = outlineChoices(ids, advice, recommendations).stops;
     }
-    const expedition = updateExpedition(session, advice, recommendations, { pinnedQuest: options.pinnedQuest, repair, confirm });
+    const group = !session.outline && !session.detourQuest && options.pinnedQuest == null &&
+      partyCooperation.read(leveling.profile(id));
+    const route = group?.route ? [group,...(group.others || [])] : [];
+    const groupStop = route.length && sharedQuestStop({ ...advice, ...plan }, group, liveBridge.status()?.frame);
+    if (route.length) {
+      // Apply the same restriction to the fallback used when an expedition has no mapped stops.
+      const allowed = step => !route.some(q => q.active && q.ownReady &&
+        q.questId === step?.questId && step.kind === "turnin");
+      recommendations = recommendations.filter(allowed);
+      plan.recommendations = recommendations;
+      if (!allowed(plan.nextAction)) plan.nextAction = null;
+    }
+    const expedition = updateExpedition(session, advice, recommendations, { groupQuest:groupStop?.questId, pinnedQuest: options.pinnedQuest, repair, confirm });
     return { ...expedition, reusable: Boolean(exportOutline(expedition)), ...(session.outline && { fromOutline: true }) };
   }
   function adviceWithNextAction(id = activeOwner(), advice = leveling.advise(id), confirm = null) {

@@ -5,6 +5,9 @@
  "machineTranslated": true,
  "note": "Spanish, a first machine translation (Claude) awaiting a native review; fixes welcome. Keys are the exact English text.",
  "app": {
+  "Browsing sends the selected zone, realm, faction and install number. Watching repeats this every minute for up to 20 minutes. If you publish a mentor offer or request, its type is public. Posting sends your character name and chosen quest too, after your confirmation. Other players in that realm, faction and zone can see a notice for 20 minutes or until you remove it. Copied messages, pasted replies and precise positions stay on this computer.": "Al consultar se envían la zona, el reino, la facción y el número de instalación. El seguimiento repite el envío cada minuto durante un máximo de 20 minutos. Se muestra públicamente si ofreces o solicitas mentoría. Al publicar, tras tu confirmación, también se envían el nombre del personaje y la misión elegida. Los jugadores del mismo reino, facción y zona ven el anuncio durante 20 minutos o hasta que lo retires. Los mensajes copiados, las respuestas pegadas y las posiciones exactas se quedan en este equipo.",
+  "Mentor choice": "Tipo de mentoría",
+  "Only when you publish a mentor offer or request.": "Solo al publicar una oferta o solicitud de mentoría.",
   "A fixed choice of spam, harassment or wrong objective, kept for up to 14 days.": "Spam, acoso u objetivo incorrecto. Se conserva hasta 14 días.",
   "Action": "Acción",
   "Browse, publish, remove, block or report. Hiding a notice stays on your computer.": "Consultar, publicar, retirar, bloquear o denunciar. Ocultar un anuncio solo afecta a este equipo.",

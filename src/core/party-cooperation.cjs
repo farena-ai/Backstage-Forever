@@ -27,11 +27,12 @@ function createPartyCooperation({ getLive = () => null, questTitle = () => null,
     if (signal?.kind !== "signal") return false;
     const text = signal.text;
     if (typeof text !== "string" || text.length > 54) return false;
-    const multi = text.startsWith("J2|");
+    const route = text.startsWith("J3|");
+    const multi = route || text.startsWith("J2|");
     const rows = multi ? text.slice(3).split(";").map(row => readSummary("J1|" + row)) : [readSummary(text)];
-    if (rows.some(row => !row) || (multi && (rows.length < 2 || rows.length > 3 ||
+    if (rows.some(row => !row) || (multi && (rows.length < (route ? 1 : 2) || rows.length > 3 ||
         rows.some(row => row.revoked) || new Set(rows.map(row => row.questId)).size !== rows.length))) return false;
-    const summary = { rows, revoked: rows[0].revoked };
+    const summary = { route, rows, revoked: rows[0].revoked };
     if (!Number.isFinite(signal.at) || now() - signal.at > LIVE_TTL_MS || signal.at > now() ||
         (latest && signal.at < latest.at)) return false;
     const status = getLive(), frame = status?.frame;
@@ -54,6 +55,7 @@ function createPartyCooperation({ getLive = () => null, questTitle = () => null,
       const saved = (profile.quests || []).find(quest => quest.id === questId)?.title;
       const title = [saved, questTitle(questId)].find(titleText);
       groups.push({
+        ...(latest.route ? {route:true} : {}),
         questId, title: title || `Quest ${questId}`, titleKnown: Boolean(title), ownReady, ready, active,
         stage: !active ? "turn-in" : ready ? "catch-up" : "work-together", expiresAt: latest.at + LIVE_TTL_MS,
       });

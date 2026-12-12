@@ -271,7 +271,7 @@ class GameGuildFeed extends EventEmitter {
     if (!bridge || typeof bridge.subscribeSignals !== "function") return () => {};
     return bridge.subscribeSignals((s) => {
       // The local Party quest guide owns this bounded signal. It is not guild or board data.
-      if (!s.text.startsWith("J1|") && !s.text.startsWith("J2|")) this.signal(s.text);
+      if (!s.text.startsWith("J1|") && !s.text.startsWith("J2|") && !s.text.startsWith("J3|")) this.signal(s.text);
     });
   }
   /**

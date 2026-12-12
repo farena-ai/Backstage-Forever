@@ -19,6 +19,16 @@ const journal = ({ mapId = 1413, live = true, active: a = [active(1), active(2)]
 });
 const update = (session, advice, options = {}) => updateExpedition(session, advice, recommendSteps(advice), { now: started + 500, ...options });
 
+test("group routes change the live next stop without displacing personal pins",()=>{
+  const advice=journal();
+  const session=startExpedition(advice,{minutes:30},started);
+  const first=update(session,advice).next.questId;
+  const groupQuest=first===1?2:1;
+  assert.equal(update(session,advice,{groupQuest}).next.choice,"group");
+  assert.equal(update(session,advice,{groupQuest,pinnedQuest:first}).next.questId,first);
+  assert.notEqual(update(session,advice).next.choice,"group");
+});
+
 test("wrap-up prefers one nearby live hand-in and never steals a pin or extends the deadline", () => {
   const initial = journal({ active: [active(1, 1411)] });
   const session = startExpedition(initial, { minutes: 30 }, started);
@@ -171,6 +181,28 @@ test("repair visits use a same-map historical nonhostile record and explicit con
   assert.equal(marked.completed.length, 1);
 });
 
+test("main planner follows confirmed group order and withholds a lone premature hand-in",()=>{
+  const source=fs.readFileSync(require.resolve("../src/main.cjs"),"utf8");
+  for (const wait of [false,true]){
+    const advice=journal({active:[],ready:wait?[ready(2)]:[ready(1),ready(2)]});
+    advice.log.inLog=advice.log.ready.length;
+    const frame={questLog:advice.log.ready.map(({id})=>({id,complete:true}))};
+    const session=startExpedition(advice,{minutes:15});
+    const host={
+      stepOptions:()=>({}),currentLoop:()=>null,loopOwner:()=>"fixture",
+      ...require("../src/core/expedition-outline.cjs"),...require("../src/core/live-detour.cjs"),
+      leveling:{profile:()=>({})},liveBridge:{status:()=>({frame})},
+      partyCooperation:{read:()=>({route:true,questId:2,ownReady:true,active:Number(wait)})},
+      expeditions:Object.assign(new Map([["Alpha",{owner:"fixture",session}]]),{checkpoint(){}}),
+      planNextAction:require("../src/core/next-step.cjs").planNextAction,updateExpedition
+    };
+    vm.runInNewContext(source.slice(source.indexOf("  function planExpedition("),source.indexOf("  function suggestedStep(")),host);
+    const result=host.adviceWithNextAction("Alpha",advice);
+    if(wait)assert.equal(result.nextAction,null);
+    else assert.equal(result.nextAction.choice,"group");
+  }
+});
+
 test("the shared planner retires a confirmed trainer stop even when the advisor still recommends it", () => {
   const advice = journal({ active: [] });
   const session = startExpedition(advice, { minutes: 15 });
@@ -180,6 +212,7 @@ test("the shared planner retires a confirmed trainer stop even when the advisor 
     stepOptions: () => ({}), currentLoop: () => null, loopOwner: () => "fixture",
     ...require("../src/core/expedition-outline.cjs"),
     expeditions: Object.assign(new Map([["Alpha", { owner: "fixture", session }]]), { checkpoint() {} }),
+    leveling:{profile:()=>({})},partyCooperation:{read:()=>null},
     planNextAction: () => ({ recommendations: [training], nextAction: training }), updateExpedition, structuredClone,
   };
   vm.runInNewContext(source.slice(source.indexOf("  function planExpedition("), source.indexOf("  function suggestedStep(")), host);

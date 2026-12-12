@@ -21,7 +21,7 @@ function row(value, at) {
       !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= at || value.expiresAt > at + 25 * 60_000 ||
       typeof value.title !== "string" || !value.title || value.title.length > 160) return null;
   const { id, questId, title, mapId, contact, realm, expiresAt } = value;
-  return { id, questId, title, mapId, contact, realm, expiresAt };
+  return { ...(["mentor","learner"].includes(value.purpose) ? { purpose:value.purpose } : {}), id, questId, title, mapId, contact, realm, expiresAt };
 }
 
 function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, now = Date.now }) {
@@ -31,7 +31,8 @@ function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, 
     if (!enabled) return { status: "unavailable" };
     if (community.forgetting) return { status: "busy" };
     if (community.settings.blocked) return { status: "blocked" };
-    const additional = ACTIONS.get(action);
+    const purpose = action === "publish" && Object.hasOwn(input ?? {}, "purpose");
+    const additional = purpose ? [...ACTIONS.get(action), "purpose"] : ACTIONS.get(action);
     const profile = getProfile();
     const faction = profile?.faction?.toLowerCase();
     if (!additional || extra.length || !input || typeof input !== "object" || Array.isArray(input) ||
@@ -46,6 +47,8 @@ function createSoloNoticeHandler({ community, getProfile, getQuestIds, enabled, 
     const body = { schema: 1, installId, action, realm: profile.realm, faction, mapId: input.mapId };
     if (action === "publish") {
       if (input.consent !== true || !positiveId(input.questId) || !matches(profile.name, NAME) || !getQuestIds(profile)?.has(input.questId)) return { status: "invalid" };
+      if (purpose && !["mentor","learner"].includes(input.purpose)) return {status:"invalid"};
+      if (purpose) body.purpose = input.purpose;
       Object.assign(body, { consent: true, contact: profile.name, questId: input.questId });
     } else if (action !== "browse") {
       if (!matches(input.id, ID)) return { status: "invalid" };

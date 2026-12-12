@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**2.6.0** [Social Intelligence](docs/releases/2.6.0.md) adds voluntary party routes, mentor meetups, live zone matching, material tracking and private team-up recaps.
+
 **2.5.0** [Character Intelligence](docs/releases/2.5.0.md) connects gear, training, professions and reputation to your next stop.
 
 **2.4.1** introduces [Faction Journals](docs/releases/2.4.1.md) with painted navigation, faction scenery and clearer location labels. Switch characters to change the theme automatically.

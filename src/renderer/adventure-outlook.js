@@ -34,7 +34,7 @@ window.AdventureOutlook = (() => {
     const upcoming = outlook.length ? `<ul>${outlook.map(step => `<li>${esc(step.title)}${step.destination ? ` <small>· ${esc(step.destination)}</small>` : ""}</li>`).join("")}</ul>` : "";
     const groups = cooperative ? [cooperative, ...(cooperative.others || [])] : [];
     const party = groups.length ? `<div class="party-intersections">${groups.map((row,index) => `
-      <p><strong>${esc(row.title)}</strong> · ${row.ready} ready, ${row.active} still working
+      <p><strong>${row.route ? "Group route · "+(index+1)+" · " : ""}${esc(row.title)}</strong> · ${row.ready} ready, ${row.active} still working
       <small>${!row.active ? "Hand in together" : row.ownReady ? "Help the others finish first" : "Work on this together"}</small>
       ${row.stop ? `<button type="button" class="subtle" data-outlook-party-map="${index}">Show shared quest on map</button>` : ""}</p>`).join("")}
       <button type="button" class="subtle" data-nav="party">Open Party Guide</button></div>` : "";
@@ -54,7 +54,7 @@ window.AdventureOutlook = (() => {
     if (!host) return;
     const group = view?.cooperative;
     const rows = group ? [group, ...(group.others || [])] : [];
-    const partyKey = JSON.stringify(rows.map(row=>[row.questId,row.stage,row.ownReady,row.ready,row.active,row.stop?.key]));
+    const partyKey = JSON.stringify(rows.map(row=>[row.route,row.questId,row.stage,row.ownReady,row.ready,row.active,row.stop?.key]));
     const partyChanged = host.outlookPartyKey !== partyKey;
     host.outlookPartyRows = rows;
     const html = markup(view, esc, { surface });

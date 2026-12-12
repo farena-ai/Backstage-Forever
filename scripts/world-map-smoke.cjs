@@ -27,7 +27,7 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     await fs.writeFile(path.join(dir, "state.json"), JSON.stringify(initial));
     noticeService = await boot({}, { startAt: Date.now() });
     const posted = await call(noticeService.base, "POST", "/v1/solo-notices", { schema: 1, installId: uuid(), action: "publish",
-      realm: profile.realm, faction: "horde", mapId: 1413, questId: 96, contact: "Alys", consent: true });
+      realm: profile.realm, faction: "horde", mapId: 1413, questId: 96, contact: "Alys", purpose:"mentor", consent: true });
     assert.equal(posted.status, 201);
     // A small community pack in the Barrens, away from the map centre: 24 herb and ore spots in one
     // corner, one chest elsewhere, and a spot that matches one of this character's own finds.
@@ -264,16 +264,31 @@ const { boot, call, uuid } = require("../community-server/test/helpers.js");
     await meetup.getByText("Community quest meetups", { exact: true }).click();
     const board = meetup.locator("[data-solo-public]");
     assert.equal(await board.getByRole("button", { name: "Publish quest meetup" }).isDisabled(), true);
+    await page.evaluate(()=>{
+      window.originalWatchLink=window.LiveLink;
+      window.LiveLink={...window.LiveLink,status:()=>({signal:"live",liveProfileId:state.activeProfileId,
+        frame:{position:{mapId:1413},questLog:[{id:96,complete:false}]},questPreview:{entries:[]}})};
+    });
+    await board.locator("[data-watch-zone]").click();
+    const watching=page.locator("[data-social-progress]");
+    await watching.locator("[data-zone-copy]").waitFor({state:"attached",timeout:10000});
+    assert.match(await watching.textContent(),/Mentor available.*Alys/);
     await board.getByRole("button", { name: "Browse notices" }).click();
     await board.getByText(/Whisper Alys/).waitFor();
     await board.getByRole("button", { name: "Copy whisper" }).click();
     await page.waitForFunction(() => window.soloFixtureClipboard?.startsWith("/w Alys "));
     await board.getByRole("button", { name: "Hide", exact: true }).click();
     await board.getByText("Notice hidden on this PC.").waitFor();
+    assert.doesNotMatch(await watching.textContent(),/Alys/);
+    await page.evaluate(()=>{window.LiveLink=window.originalWatchLink;});
+    await board.getByRole("checkbox").check();
+    await board.locator("[data-meet-purpose]").selectOption("learner");
+    assert.equal(await board.getByRole("checkbox").isChecked(),false);
     await board.getByRole("checkbox").check();
     await board.getByRole("button", { name: "Publish quest meetup" }).click();
     await board.getByText("Your notice is visible for 20 minutes.").waitFor();
     assert.equal(noticeService.store.guilds.get("SELECT count(*) AS n FROM solo_notices").n, 2);
+    assert.equal(noticeService.store.guilds.get("SELECT count(*) AS n FROM solo_notices WHERE purpose='learner'").n, 1);
     await board.getByRole("button", { name: "Remove my notice" }).click();
     await board.getByText("Your notice was removed.").waitFor();
     assert.equal(noticeService.store.guilds.get("SELECT count(*) AS n FROM solo_notices").n, 1);

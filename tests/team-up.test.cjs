@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(require.resolve("../src/renderer/"+file), "
 
 test("team-up is memory only, checks live quest state and retires on timeout or owner change",()=>{
   let now=0, owner="first", tick, shown=false;
-  const time={}, stage={}, frame={questLog:[{id:7,complete:false}]};
+  const recap={dataset:{}},time={}, stage={}, frame={questLog:[{id:7,complete:false}]};
   const slot={
     dataset:{},scrollIntoView(){},replaceChildren(){shown=false;},
     set innerHTML(value){shown=value;},get firstChild(){return !!shown;},
@@ -16,7 +16,7 @@ test("team-up is memory only, checks live quest state and retires on timeout or 
   const window={addEventListener(){},LiveLink:{status:()=>({signal:"live",liveProfileId:owner,frame,questPreview:{}})}};
   vm.runInNewContext(read("team-up.js"),{window,Date:{now:()=>now},setTimeout:f=>{tick=f;},clearTimeout(){}});
   const team=window.TeamUp;
-  team.init({root:{addEventListener(){},querySelector:()=>slot},owner:()=>owner,profileId:()=>owner,esc:s=>s});
+  team.init({root:{addEventListener(){},querySelector:key=>key==="[data-team-recap]"?recap:slot},owner:()=>owner,profileId:()=>owner,esc:s=>s});
   team.start("first","Quest",15,7,0);
   assert.match(shown,/Quest/);
   assert.equal(time.textContent,"15 min left");
@@ -25,7 +25,9 @@ test("team-up is memory only, checks live quest state and retires on timeout or 
   frame.combat=false; frame.questLog[0].complete=true; tick();
   assert.match(stage.textContent,/partner needs help/);
   frame.turnedIn=[7];tick();assert.match(stage.textContent,/turned it in/);
+  team.observe({questId:7,expiresAt:2000});
   now=15*60000;tick();assert.equal(shown,false);
+  assert.match(recap.innerHTML,/1 became ready · 1 turned in · 1 shared/);
   team.start(owner,"Gather",30,null,1);assert.match(shown,/Gather/);
   owner="second";team.sync();assert.equal(shown,false);
   owner="first";team.sync();assert.equal(shown,false);

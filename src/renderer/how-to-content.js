@@ -125,7 +125,7 @@
   topic("play", "solo-help", "world-map", "Ask for company on a quest", "solo help meetups draft chat whisper elite outdoor quest find a player block report",
     ["Select a supported quest or landmark on World Map, then choose Ask in WoW chat. Edit and copy the message before sending it yourself.",
      "To preview a meetup, paste the reply into BF and review the recognized place before opening it on the map.",
-     "For a supported outdoor quest, open Community quest meetups to browse. Review the details before you post. You can remove your notice, hide or block another listing, or report a problem."]);
+     "For a supported outdoor quest, open Community quest meetups to browse. Pick Quest together, I can mentor or I want a mentor. Review the details before you post. Watch this zone checks once a minute for 20 minutes and shows matching live quests on Now, Party and World Map. Leaving the zone ends the watch. You can remove your notice, hide or block another listing, or report a problem."]);
   topic("play", "quest", "quest-guide", "Find a quest, its objective, and its receiver", "quest guide npc quest giver turn in hand-in missing pin rewards quest chain",
     ["Open Quests and search by title. Check whether the quest is active, ready, or a reference entry.",
      "Open the quest and read its objectives, rewards and chain details where available.",
@@ -207,7 +207,7 @@
 
   topic("craft", "professions", "preparation", "Plan a recipe and find ingredients", "profession coach workshop recipe book reagents herb mining gather craft materials trainer",
     ["Open Adventure → Professions and choose the profession and recipe you want.",
-     "Set the number of crafts and compare what you carry with the missing reagents. Follow Crafting order from top to bottom. Compare my characters shows local stock and recipes from the past seven days for this visit. Other characters’ supplies never reduce your shopping list. Expand Ask for materials to review and copy a chat message about missing items.",
+     "Set the number of crafts and compare what you carry with the missing reagents. Follow Crafting order from top to bottom. Compare my characters shows local stock and recipes from the past seven days for this visit. Other characters’ supplies never reduce your shopping list. Expand Ask for materials to review and copy a chat message about missing items. Track bag increases for 30 minutes and save with /reload after a trade. All sources count.",
      "Open a material’s available source or add the checklist to a plan. Check World Map for dated gathering records."],
     "A historical gathering mark shows where a material was observed. Check the area yourself for current availability.");
   topic("craft", "find-item", "ledger", "Find an item across your characters", "where is my item bags bank mail inventory alt storage search",
@@ -248,6 +248,8 @@
      "Open Find a partner to draft an invitation. Choose an activity or available live quest and a time. Paste it in game yourself. After agreeing, use Start team-up for a private timed checklist on Party, Now and World Map. It ends when you switch characters or close BF.",
      "Choose your role and turn on the realm party board to see a group that needs your role within five player levels. Review Copy introduction and paste it in WoW yourself.",
      "In WoW, use /bf party guide on to see up to three shared quests. Look under On the horizon on Now or World Map. Use /bf party guide off to stop suggestions.",
+     "For a shared expedition each player types /bf party route on while grouped. The leader shares up to three quest IDs. Start an expedition on Now. Only matching live stops can lead. Personal pins win. Use /bf party route off to stop following.",
+     "Finish your team-up or let the timer run out for a private recap. Progress counts your observed quest changes. Switching characters clears it.",
      "Use Show shared quest on map from the outlook when BF verifies a point for your current stage."]);
   topic("groups", "guild", "guild", "Link a guild, sign up, or view a rally", "guild link discord bot invite code /bf guild link permissions sign up rally officer",
     ["Open Plans → Guild and follow the guild-link setup or your guild’s invite instructions.",

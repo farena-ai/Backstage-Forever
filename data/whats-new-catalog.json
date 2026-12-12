@@ -9914,6 +9914,54 @@
           "text": "Earn reputation along the way. A saved reputation goal helps choose between similar hand-ins with documented rewards."
         }
       ]
+    },
+    {
+      "version": "2.6.0",
+      "channel": "stable",
+      "source": "docs/releases/2.6.0.md",
+      "title": "Backstage Forever 2.6.0 — Social Intelligence",
+      "changes": [
+        {
+          "id": "party-route",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Follow a shared route. In a party with BF enabled, each player types /bf party route on in WoW. Start an expedition on Now. The leader shares up to three quest IDs and your log checks each stop. Personal pins take priority."
+        },
+        {
+          "id": "mentor-watch",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "world-map",
+          "section": "Changes",
+          "text": "Find company on your quest. Open a quest on World Map and choose Ask in WoW Chat → Community quest meetups. Offer help, request a mentor or watch your current zone for matching live quests for 20 minutes. Review every post and whisper yourself."
+        },
+        {
+          "id": "supplies-check",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Check a material request. In Professions, open Ask for materials and track bag increases for 30 minutes. Save with /reload or logout. Counts include materials from any source."
+        },
+        {
+          "id": "team-recap",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "See what you achieved. Start a team-up in Party. Your private recap counts newly ready quests, hand-ins and shared quests seen during the session."
+        }
+      ]
     }
   ],
   "excluded": [

@@ -107,6 +107,10 @@ function shortPath(target) {
     await session.screenshot({path:path.join(evidence,"team-up.png")});
     await session.locator("[data-team-end]").click();
     assert.equal(await session.innerText(),"");
+    const recap=page.locator("[data-team-recap]");
+    assert.match(await recap.innerText(),/Team-up recap/);
+    await recap.locator("[data-dismiss-recap]").click();
+    assert.equal(await recap.innerText(),"");
     await party();
     if(await invite.evaluate(el=>el.open))await invite.locator("summary").click();
     await page.evaluate(()=>document.querySelector('.main').scrollTo(0,0));

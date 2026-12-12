@@ -60,7 +60,7 @@ Windows candidate scope below. Verify live character switching, trainer observat
 
 ## 2.6 · Social intelligence
 
-First 2.6 development build
+2.6.0 release candidate
 
 - Plans → Party offers a private invitation for 15, 30, 45 or 60 minutes. The player chooses an activity or explicitly selects an unfinished quest from the live preview. The quest drops out on loss of the current character’s live log. Copying never sends chat.
 - The existing opt-in board suggests one group requesting the player’s chosen role within five player levels. It favors the closest level, then the freshest opening. This compares players and does not verify dungeon access. Review the whisper before copying it.
@@ -69,7 +69,11 @@ First 2.6 development build
 - Workshop can draft a request for exact shortfalls after planned crafts. Each line fits 240 UTF-8 bytes. No request goes to the board or another player automatically.
 - Keep discovery within existing consent boundaries. No new network calls or public profiles for local matching.
 
-Next work
+- The party leader can share an ordered route of up to three locally verifiable quests with /bf party route on. Followers must opt in. Membership changes, stale reports and personal pins take precedence.
+- Mentor offers and requests use the moderated 20-minute board. Optional zone watching compares results against the active live log locally. Material tracking compares complete saved counts for 30 minutes. The private recap counts observed progress only.
+- Deploy the backward-compatible community-server update before distributing the desktop. Test a two-client party, leader transfer, mixed addon versions and a real trade before claiming field verification.
+
+Future extensions
 
 - Opt-in matching by quest, approximate area, level, activity and available time. Temporary partnerships for new players, mentors, dungeon runs, exploration and gathering.
 - Shared objective intersections, cooperative crafting requests and voluntary shared routes. Include expiration, revocation, blocking and reporting before discovery opens. Keep precise location private by default.

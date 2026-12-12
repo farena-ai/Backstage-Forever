@@ -27,7 +27,10 @@ window.SoloHandoff = (() => {
         <summary>Community quest meetups</summary>
         <p>Browse notices in this zone from players on your realm and faction.</p>
         <div class="actions"><button type="button" data-solo-public-browse>Browse notices</button></div>
+        <p>Watching checks this zone once a minute while you play here. Each check sends your installation ID, realm, faction and zone. Nothing is posted.</p>
+        <button type="button" data-watch-zone>Watch this zone for 20 min</button>
         <div data-solo-public-post>
+          <label>Public meetup type <select data-meet-purpose><option value="">Quest together</option><option value="mentor">I can mentor</option><option value="learner">I want a mentor</option></select></label>
           <label><input type="checkbox" data-solo-public-consent> Share my character name, realm, quest, and zone for 20 minutes. Publishing replaces my previous notice.</label>
           <div class="actions"><button type="button" data-solo-public-publish disabled>Publish quest meetup</button></div>
         </div>
