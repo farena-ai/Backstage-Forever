@@ -124,7 +124,7 @@ events(nil,'CHAT_MSG_ADDON','BFParty','Q|5|1/1|101:0/4;955:0/1','PARTY','Bob')
 events(nil,'CHAT_MSG_ADDON','BFParty','Q|5|1/1|102!','PARTY','Outsider')
 assert(#shared==0,'no desktop quest summaries until the player explicitly enables them')
 BackstageForeverPartyCommand('party guide on')
-assert(shared[1][1]=='J1|101|0|0|3' and shared[1][2]=='party-quest',shared[1] and shared[1][1])
+assert(shared[1][1]=='J2|101|0|0|3;102|1|2|0' and shared[1][2]=='party-quest',shared[1] and shared[1][1])
 BackstageForeverPartyCommand('party guide')
 assert(chat[#chat-2]:find('Story 101',1,true))
 assert(chat[#chat-1]:find('Ann',1,true) and chat[#chat-1]:find('3/4',1,true))
@@ -135,7 +135,7 @@ update(nil,2)
 assert(#shared==1,'the guide sends no desktop suggestion in combat')
 combat=false
 events(nil,'PLAYER_REGEN_ENABLED')
-assert(shared[#shared][1]=='J1|101|0|1|2')
+assert(shared[#shared][1]=='J2|101|0|1|2;102|1|2|0')
 ann=false
 events(nil,'GROUP_ROSTER_UPDATE')
 assert(shared[#shared][1]=='J1|101|0|0|2','a departed member is removed from the overlap')
@@ -144,7 +144,7 @@ assert(shared[#shared][1]=='J1|-','expired reports do not count as current log e
 BackstageForeverPartyCommand('party guide off')
 assert(shared[#shared][1]=='J1|-')
 for _,row in ipairs(shared) do
-  assert(row[1]:match('^J1|[%d|%-]+$'),'the desktop summary includes no names, positions or message text')
+  assert(row[1]:match('^J[12]|[%d|;%-]+$'),'the desktop summary includes no names, positions or message text')
 end
 for _,row in ipairs(sent) do assert(row[3]=='PARTY') end
 `));

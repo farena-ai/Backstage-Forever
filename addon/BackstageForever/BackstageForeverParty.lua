@@ -218,19 +218,32 @@ local function partyGuide()
             end
         end
     end
-    local best
+    local shared={}
     for _,candidate in pairs(candidates) do
-        local size=#candidate.members
-        if size>0 and (not best or size>#best.members or (size==#best.members and candidate.id<best.id)) then best=candidate end
+        if #candidate.members>0 then shared[#shared+1]=candidate end
     end
-    return best
+    table.sort(shared,function(a,b)
+        if #a.members==#b.members then return a.id<b.id end
+        return #a.members>#b.members
+    end)
+    return shared[1],shared
+end
+
+local function guideSummary()
+    local first,shared=partyGuide()
+    if not first then return 'J1|-' end
+    local rows={}
+    for i=1,math.min(3,#shared) do
+        local q=shared[i]
+        rows[i]=('%d|%d|%d|%d'):format(q.id,q.mine.complete and 1 or 0,q.ready,q.active)
+    end
+    return (#rows==1 and 'J1|' or 'J2|')..table.concat(rows,';')
 end
 
 local function publishGuide(force)
     if call(InCombatLockdown)==true then guidePending=true return end
     local at=now()
-    local suggestion=partyGuide()
-    local value=suggestion and ('J1|%d|%d|%d|%d'):format(suggestion.id,suggestion.mine.complete and 1 or 0,suggestion.ready,suggestion.active) or 'J1|-'
+    local value=guideSummary()
     if value=='J1|-' and (not guideText or guideText==value) then guidePending=false return end
     if not force and (at-guideSentAt<GUIDE_SEND_GAP or (value==guideText and at-guideSentAt<GUIDE_RECHECK)) then return end
     local fn=BackstageForeverLiveSignal

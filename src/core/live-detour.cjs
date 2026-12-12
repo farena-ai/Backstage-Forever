@@ -60,7 +60,7 @@ function currentStop(step, log) {
 }
 
 function sharedQuestStop(advice, group, frame) {
-  if (!group || !frame || frame.dead || frame.combat) return null;
+  if (!group || (group.ownReady && group.active > 0) || !frame || frame.dead || frame.combat) return null;
   const log = completeQuestLog(frame, advice.log);
   if (!log || log.get(group.questId) !== group.ownReady) return null;
   const step = [advice.nextAction, ...(advice.recommendations || []).slice(0, MAX_QUESTS)]
@@ -188,8 +188,9 @@ function buildLiveDetour(advice, { profile, liveStatus, pinnedQuest = null, allo
   const material = stops.map(step => [step.key, step.where.x, step.where.y, step.evidence, step.npcId, step.destination])
     .sort(([a], [b]) => a.localeCompare(b));
   const receipt = createHash("sha256").update(JSON.stringify(material)).digest("hex").slice(0, 24);
-  const partyGoal = cooperative?.stage === "turn-in" && cooperative.ownReady && cooperative.ready > 1
-    && stops.find(step => step.kind === "turnin" && step.questId === cooperative.questId)?.questId;
+  const shared = cooperative ? [cooperative, ...(cooperative.others || [])] : [];
+  const partyGoal = stops.find(step => step.kind === "turnin" && shared.some(row =>
+    row.questId === step.questId && row.stage === "turn-in" && row.ownReady && row.ready > 1))?.questId;
   const reputation = stops.find(step => step.reputation)?.reputation;
   const reward = reputation
     ? ` The reference lists ${reputation.estimated ? "about " : ""}${reputation.amount} ${reputation.faction} reputation toward ${reputation.target} as a hand-in reward.` : "";

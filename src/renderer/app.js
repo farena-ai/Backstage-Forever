@@ -803,7 +803,9 @@ async function openSharedQuest(expected, id, control) {
   const advice = await api.levelingAdvice().catch(() => null);
   if (!control.isConnected || characterSelectionPending() || state?.activeProfileId !== id) return;
   const frame = companionCueFrame();
-  const step = advice?.cooperative?.stop;
+  const group = advice?.cooperative;
+  const step = [group, ...(group?.others || [])].find(row => row?.questId === expected.questId &&
+    row.expiresAt > Date.now())?.stop;
   if (!frame || frame.combat || frame.dead || CommandCenter.discoveryEnabled(id) ||
       advice?.profileId !== id || !companionCueMatchesLog(frame, advice.log) ||
       !step || frame.turnedIn?.includes(step.questId) || step.key !== expected.key || step.where.mapId !== expected.where.mapId ||

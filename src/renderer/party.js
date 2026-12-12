@@ -45,10 +45,12 @@ window.Party = (() => {
   }
   function currentCooperation(){
     const fact=model?.cooperative, frame=window.LiveLink?.status()?.frame;
-    return cooperationIsLive()&&fact?.expiresAt>=Date.now()&&!frame.turnedIn?.includes(fact.questId)&&
-      frame.questLog?.some(quest=>quest.id===fact.questId&&quest.complete===fact.ownReady)?fact:null;
+    if(!cooperationIsLive()||!fact)return null;
+    const [first,...others]=[fact,...(fact.others||[])].filter(row=>row.expiresAt>Date.now()&&
+      !frame.turnedIn?.includes(row.questId)&&frame.questLog?.some(q=>q.id===row.questId&&q.complete===row.ownReady));
+    return first?{...first,others}:null;
   }
-  function cooperationSignature(fact){return JSON.stringify(fact&&[fact.questId,fact.title,fact.stage,fact.ownReady,fact.ready,fact.active]);}
+  function cooperationSignature(fact){return JSON.stringify(fact&&[fact.questId,fact.title,fact.stage,fact.ownReady,fact.ready,fact.active,...(fact.others||[]).map(q=>[q.questId,q.title,q.ownReady,q.ready,q.active])]);}
   const activities = ["questing", "gathering", "exploring", "a dungeon run", "learning the ropes", "helping new players"];
   const durations = [15,30,45,60];
   let invite = null;
@@ -126,11 +128,12 @@ window.Party = (() => {
   }
   function cooperativeMarkup(fact=currentCooperation()){
     if(!fact)return "";
+    if(fact.others?.length)return [{...fact,others:[]},...fact.others].map(cooperativeMarkup).join("");
     const title={ "turn-in":"Hand in together", "catch-up":"Help the party catch up", "work-together":"Work on this together" }[fact.stage];
     const canShowMap=!fact.ownReady||!fact.active;
     return `<div class="party-cooperation-card"><div><span class="eyebrow">Live party · shared quest</span><h2>${esc(title)}</h2><p><strong>${esc(fact.title)}</strong></p></div><div><p>${fact.ready} ready to turn in · ${fact.active} still working on it</p>
       <p class="party-cooperation-note">${fact.ownReady&&fact.active?"You are ready. Help members finish the remaining objectives.":"Includes you and party members who reported this exact quest."}</p>
-      ${canShowMap?'<button type="button" data-party-control="cooperation-map" data-party-cooperation-map>Show quest on World Map</button>':""}</div></div>`;
+      ${canShowMap?'<button type="button" data-party-control="cooperation-map-'+fact.questId+'" data-party-cooperation-map="'+fact.questId+'">Show quest on World Map</button>':""}</div></div>`;
   }
   function cooperativeSection(){
     const fact=currentCooperation();
@@ -164,14 +167,15 @@ window.Party = (() => {
     }catch{ /* Ordinary Party tools remain usable while a live receipt is unavailable. */ }
     finally{cooperationPending=false;}
   }
-  async function openCooperativeMap(){
-    const fact=currentCooperation(),owner=identity();
+  async function openCooperativeMap(id){
+    const find=()=>{const g=currentCooperation();return g&&[g,...g.others].find(q=>q.questId===id);};
+    const fact=find(),owner=identity();
     if(!fact||(fact.ownReady&&fact.active))return;
-    const receipt=await host.api.levelingAdvice().catch(()=>null), current=currentCooperation();
+    const receipt=await host.api.levelingAdvice().catch(()=>null), current=find();
     if(!valid(owner)||current?.questId!==fact.questId||current.stage!==fact.stage||current.ownReady!==fact.ownReady)return;
-    const kind=fact.ownReady?"turnin":"objective";
-    const evidence=fact.ownReady?["verified-turn-in","game-waypoint"]:["game-waypoint","recorded-objective"];
-    const step=receipt?.profileId===owner.profileId&&receipt.recommendations?.find(row=>row.kind===kind&&row.questId===fact.questId&&row.source==="live"&&row.where&&evidence.includes(row.evidence));
+    const group=receipt?.cooperative;
+    const step=receipt?.profileId===owner.profileId&&group&&[group,...(group.others||[])].find(row=>
+      row.questId===id&&row.ownReady===fact.ownReady&&row.stage===fact.stage&&row.expiresAt>Date.now())?.stop;
     if(!step){host.notify("The exact map point for this shared quest is unavailable.");return;}
     if(window.WorldMapView?.focus({...step.where,kind:fact.ownReady?"quest-turnin":"quest-objective",advisorProfile:owner.profileId,
       questId:step.questId,npcId:step.npcId,label:step.destination||step.title,sub:step.detail,
@@ -207,7 +211,7 @@ window.Party = (() => {
   function init(value){host=value;bindInvite();
     GuildRun.init({...host,paint,requestFocus,focusVersion:()=>focusRevision});
     window.addEventListener("bf-live-status",refreshCooperation);
-    host.root.addEventListener("click",event=>{if(active()&&event.target.closest("[data-party-cooperation-map]"))void openCooperativeMap();});
+    host.root.addEventListener("click",event=>{if(active()&&event.target.closest("[data-party-cooperation-map]"))void openCooperativeMap(Number(event.target.closest("[data-party-cooperation-map]").dataset.partyCooperationMap));});
     const newerFocus=()=>{focusRevision++;suspendedFocus=null;requestedFocus=null;};
     document.addEventListener("focusin",e=>{if(active()&&!painting&&e.target!==document.body)newerFocus();});
     document.addEventListener("pointerdown",()=>{if(active()&&!painting)newerFocus();},true);

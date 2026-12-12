@@ -73,3 +73,19 @@ test("Companion can answer a live detour question offline using the same recomme
   assert.match(fallback.text, /No verified detour/);
   assert.equal(fallback.usedLive, false);
 });
+
+test("Now and Map expose the same verified shared stops and drop stale and unknown titles",()=>{
+  const row={titleKnown:true,expiresAt:Date.now()+60000,active:2,ready:0,stage:"work-together"};
+  const cooperative={...row,title:"First",questId:41,others:[
+    {...row,title:"Second",questId:42,stop:{questId:42,key:"quest:42"}},
+    {...row,title:"Old",questId:43,expiresAt:1}]};
+  const context={profileId:"first",live:true};
+  const view=selection({...advice,cooperative},context);
+  for(const surface of ["now","world-map"]){
+    const html=markup(view,String,{surface});
+    assert.match(html,/2 shared quests.*First.*Second.*data-outlook-party-map="1"/s);
+    assert.doesNotMatch(html,/data-outlook-party-map="0"|Old/);
+  }
+  assert.equal(selection({...advice,cooperative},{...context,discovery:true}),null);
+  assert.equal(selection({...advice,cooperative:{...cooperative,titleKnown:false}},context).cooperative.questId,42);
+});

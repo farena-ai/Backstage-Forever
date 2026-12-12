@@ -64,6 +64,7 @@ First 2.6 development build
 
 - Plans → Party offers a private invitation for 15, 30, 45 or 60 minutes. The player chooses an activity or explicitly selects an unfinished quest from the live preview. The quest drops out on loss of the current character’s live log. Copying never sends chat.
 - The existing opt-in board suggests one group requesting the player’s chosen role within five player levels. It favors the closest level, then the freshest opening. This compares players and does not verify dungeon access. Review the whisper before copying it.
+- The existing opt-in Party Guide can share up to three overlapping quests with the desktop using only quest IDs, completion flags and counts. Now and World Map recheck each stop against the live log. A member who is ready waits for the others before group turn-in guidance appears.
 - Keep discovery within existing consent boundaries. No new network calls or public profiles for local matching.
 
 Next work

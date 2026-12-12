@@ -247,7 +247,7 @@
     ["Open Plans → Party to set a plan, roles or a realm-board listing.",
      "Open Find a partner to draft an invitation. Choose an activity or available live quest and a time. Copy message leaves sending to you.",
      "Choose your role and turn on the realm party board to see a group that needs your role within five player levels. Review Copy introduction and paste it in WoW yourself.",
-     "In WoW, use /bf party guide on if you want shared quest progress with party members who opt in.",
+     "In WoW, use /bf party guide on to see up to three shared quests. Look under On the horizon on Now or World Map. Use /bf party guide off to stop suggestions.",
      "Use Show shared quest on map from the outlook when BF verifies a point for your current stage."]);
   topic("groups", "guild", "guild", "Link a guild, sign up, or view a rally", "guild link discord bot invite code /bf guild link permissions sign up rally officer",
     ["Open Plans → Guild and follow the guild-link setup or your guild’s invite instructions.",

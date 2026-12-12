@@ -1198,11 +1198,12 @@ app.whenReady().then(async () => {
     if (advice.status !== "ok") return { ...advice, profileId };
     const { completed, liveCompleted, ...log } = advice.log;
     const cooperative = partyCooperation.read(leveling.profile(profileId));
-    const partyStop = cooperative && sharedQuestStop(advice, cooperative, liveBridge.status().frame);
+    const partyFrame = liveBridge.status().frame;
+    const withStop = group => ({ ...group, stop: sharedQuestStop(advice, group, partyFrame) });
     const campaign = currentCampaign(profileId);
     const preparation = preparationFor(profileId, advice);
     return { ...advice, profileId, log, preparation, campaign,
-      cooperative: cooperative && { ...cooperative, stop: partyStop },
+      cooperative: cooperative && { ...withStop(cooperative), others: (cooperative.others || []).map(withStop) },
       canPlanLoop: Boolean(!advice.expedition && !advice.loop && buildLoop(advice, stepOptions(profileId))) };
   }, { privateOnly: true });
   handle("questLoop", async (...args) => {

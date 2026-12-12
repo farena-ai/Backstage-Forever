@@ -18,7 +18,8 @@ class LivingNow {
     if (trip.anchor && distance(frame.position,trip.anchor)<.025)
       s.returnPoint={questId:trip.questId,anchor:trip.anchor,where:{...frame.position},at:now};
     if (s.returnPoint && distance(frame.position,trip.anchor)>.08) view.back=s.returnPoint.where;
-    if (group?.questId===trip.questId) view.party={ready:group.ready,active:group.active};
+    const shared = group && [group, ...(group.others || [])].find(row => row.questId === trip.questId);
+    if (shared) view.party={ready:shared.ready,active:shared.active};
     if (trip.hint) scene.note=trip.hint;
     if (scene.leaving && !trip.optional && scene.leaving.key!==s.task) {
       scene.leaving=null;scene.focus=trip.anchor;scene.mode="On task";scene.note=trip.outlook;

@@ -25,8 +25,14 @@ function createPartyCooperation({ getLive = () => null, questTitle = () => null,
   let latest = null;
   function ingest(signal) {
     if (signal?.kind !== "signal") return false;
-    const summary = readSummary(signal.text);
-    if (!summary || !Number.isFinite(signal.at) || now() - signal.at > LIVE_TTL_MS || signal.at > now() ||
+    const text = signal.text;
+    if (typeof text !== "string" || text.length > 54) return false;
+    const multi = text.startsWith("J2|");
+    const rows = multi ? text.slice(3).split(";").map(row => readSummary("J1|" + row)) : [readSummary(text)];
+    if (rows.some(row => !row) || (multi && (rows.length < 2 || rows.length > 3 ||
+        rows.some(row => row.revoked) || new Set(rows.map(row => row.questId)).size !== rows.length))) return false;
+    const summary = { rows, revoked: rows[0].revoked };
+    if (!Number.isFinite(signal.at) || now() - signal.at > LIVE_TTL_MS || signal.at > now() ||
         (latest && signal.at < latest.at)) return false;
     const status = getLive(), frame = status?.frame;
     if (!status?.enabled || status.signal !== "live" || !signal.characterHash || frame?.characterHash !== signal.characterHash) return false;
@@ -34,22 +40,26 @@ function createPartyCooperation({ getLive = () => null, questTitle = () => null,
     return true;
   }
   function read(profile) {
-    if (!latest || latest.revoked || now() - latest.at > LIVE_TTL_MS) return null;
+    if (!latest || latest.revoked || now() < latest.at || now() - latest.at > LIVE_TTL_MS) return null;
     const frame = matchingLiveFrame(profile, getLive());
     if (!frame || frame.characterHash !== latest.characterHash || frame.combat || frame.dead ||
         !Number.isFinite(frame.ageMs) || frame.ageMs < 0 || frame.ageMs > FRESH_MS ||
-        !Array.isArray(frame.questLog) || frame.questLog.length > 60 ||
-        frame.turnedIn?.includes(latest.questId)) return null;
-    const matches = (resolveLiveQuests(profile, frame) || []).filter(quest => quest.id === latest.questId);
-    if (matches.length !== 1 || matches[0].complete !== latest.ownReady) return null;
-    const { questId, ownReady, ready, active, at } = latest;
-    const saved = (profile.quests || []).find(quest => quest.id === questId)?.title;
-    const sources = [saved, questTitle(questId)];
-    const title = sources.find(titleText);
-    return {
-      questId, title: title || `Quest ${questId}`, titleKnown: Boolean(title), ownReady, ready, active,
-      stage: !active ? "turn-in" : ready ? "catch-up" : "work-together", expiresAt: at + LIVE_TTL_MS,
-    };
+        !Array.isArray(frame.questLog) || frame.questLog.length > 60) return null;
+    const log = resolveLiveQuests(profile, frame);
+    if (!log) return null;
+    const groups = [];
+    for (const {questId, ownReady, ready, active} of latest.rows) {
+      const matches = log.filter(quest => quest.id === questId);
+      if (matches.length !== 1 || matches[0].complete !== ownReady || frame.turnedIn?.includes(questId)) continue;
+      const saved = (profile.quests || []).find(quest => quest.id === questId)?.title;
+      const title = [saved, questTitle(questId)].find(titleText);
+      groups.push({
+        questId, title: title || `Quest ${questId}`, titleKnown: Boolean(title), ownReady, ready, active,
+        stage: !active ? "turn-in" : ready ? "catch-up" : "work-together", expiresAt: latest.at + LIVE_TTL_MS,
+      });
+    }
+    const [first, ...others] = groups;
+    return first ? { ...first, ...(others.length ? { others } : {}) } : null;
   }
   return { ingest, read, clear: () => { latest = null; } };
 }
