@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.0 - Character Intelligence
+
+- Added personal stop preparation, loadout comparisons, crafting order, reputation priorities and live pace forecasts. See [2.5.0](docs/releases/2.5.0.md).
+
 ## 2.4.2 - Every Minute Counts
 
 - Fixed interrupted play learning and expedition defaults. Clarified NPC evidence, offline help and privacy. See [2.4.2](docs/releases/2.4.2.md).

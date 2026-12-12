@@ -29,5 +29,20 @@ module.exports = [
       assert.equal(current.preparation.some(item=>item.findId),false);
       assert.equal(await page.locator("[data-departure-find]").count(),0);
     }
+  },
+  { name:"class-path", who:"Aelora", route:"sheet", frame:true,
+    async steps({page}) {
+      const path = page.locator(".bf-path");
+      await path.getByText(/Hunter path/).waitFor();
+      assert.equal(await path.locator("img").evaluate(el=>el.naturalWidth>0),true);
+    }
+  },
+  { name:"workshop-order", who:"Thessaly", route:"preparation", frame:true,
+    async steps({page}) {
+      const path = page.locator(".bf-batch");
+      await path.getByText(/Crafting order/).waitFor();
+      assert.equal(await path.locator("[data-compare-roster]").getAttribute("aria-pressed"),"false");
+      await path.evaluate(el=>el.scrollIntoView({block:"center"}));
+    }
   }
 ];

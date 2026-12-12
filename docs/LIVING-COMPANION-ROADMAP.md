@@ -50,7 +50,9 @@ In development on the character-intelligence branch
 - For this panel use saves and bag observations under seven days old for gear, profession observations under seven days old for gathering, and recorded finds under thirty days old. Keep optional errands quiet during wrap-up. Require a fresh observation before declaring a shortage resolved.
 - Reproduce the desktop handoff with `node scripts/site-screenshots.cjs work/character25 --shots scripts/character-preparation-shots.cjs --size 1330x870`. The fixture checks a personal find and switches to a different faction.
 
-Remaining work includes complete loadout and crafting comparisons, cross-character controls and in-game verification. The full milestone scope follows.
+Windows candidate scope below. Verify live character switching, trainer observations and bag changes in WoW before public release.
+
+- Forecast XP from the current session and chosen play time. Favor documented hand-ins for a recent unfinished reputation goal when stops are comparable.
 
 - Explain gear and loadout comparisons with player weights, class goals, quest rewards, crafting and upcoming options.
 - Connect profession trees, inventory, vendor supplies, recipe progression, trainer timing and shopping lists. Only decrement needs from new observations. Show reputation opportunities alongside existing goals.

@@ -186,6 +186,14 @@ test("a verified turn-in can show the documented reward toward a pinned faction 
   assert.deepEqual(updated.expedition.next, updated.nextAction);
   assert.deepEqual(updated.expedition.stops, updated.recommendations);
   assert.equal(view.reputationGoal.remaining, 100);
+  const {recommendSteps} = require("../src/core/next-step.cjs");
+  const preference = require("../src/core/campaign.cjs").reputationPreference(s,s.profiles[0],pack,now);
+  const log = {ready:[227,228].map(id=>({id,title:String(id),turnIn:step.where}))};
+  const options = {reputationPreference:preference};
+  assert.equal(recommendSteps({log},options)[0].questId,228);
+  assert.equal(recommendSteps({log},{...options,pinnedQuest:227})[0].questId,227);
+  assert.equal(recommendSteps({log},{...options,hidden:["hand-in:228"]})[0].questId,227);
+  assert.equal(recommendSteps({log,character:{dead:true}},options)[0].kind,"dead");
   assert.equal(advice.nextAction.reason, "Ready in WoW.");
   assert.equal(withCampaignReputation(advice, view, { ...pack, build: "1.61.0.123" }), advice);
   const other = { ...advice, profileId: "another" };
@@ -246,4 +254,53 @@ test("campaign handoff only sets a recipe on the owning character and keeps its 
   assert.deepEqual(selections, [["Mage", 102, 171, 2]]);
   button.dataset.campaignCrafts = "30";
   assert.equal(context.window.CampaignView.handleHandoff(button, "Mage", preparation), false);
+});
+
+test("one batch cannot promise the same Earthroot to two different recipes", () => {
+  const { workshopPlan } = require("../src/core/campaign.cjs");
+  const p = state().profiles[0], w = p.readiness.workshop;
+  w.materials.items.push({ itemId: 2449, count: 1 });
+  const rows = [20, 21].map(itemId => {
+    w.recipes.items.push({ id: itemId, name: "Mix", skillLineId: 171, outputMin: 1, outputItemId: itemId,
+      reagentsKnown: true, reagents: [material(2449, "Earthroot", 1)] });
+    return { itemId, required: 1, projectedPurchase: 1, altStock: [{profileId:"alt", seenAt}] };
+  });
+  const alt = {...p, id:"alt", name:"Alt"};
+  const model = { planning:{inventoryExact:true}, selectedRecipe:brew, shoppingList:{ rows } };
+  const project = (on, time = now) => workshopPlan(structuredClone(model),p,[p,alt],on,time).shoppingList.rows;
+  const local = project(false);
+  assert.deepEqual(local.map(r=>r.steps.length),[1,0]);
+  assert.deepEqual(local.map(r=>[r.altStock.length,r.crafters.length]),[[0,0],[0,0]]);
+  assert.equal(project(true)[1].crafters[0].name,"Alt");
+  assert.equal(project(true)[0].altStock.length,1);
+  assert.deepEqual(project(true,now+8*86400000).map(r=>[r.steps.length,r.altStock.length,r.crafters.length]),[[0,0,0],[0,0,0]]);
+});
+
+test("saved set compares changed slots with custom weights and withholds partial totals",()=>{
+  const {compareSet}=require("../src/core/sheet.cjs");
+  const item = amount => ({classId:4,subclassId:0,inventoryType:11,requiredLevel:1,classes:null,stats:[{stat:"Intellect",amount}]});
+  const ctx = {className:"Mage",level:20,weights:{Intellect:2}};
+  const facts = new Map([[1,item(2)],[2,item(7)]]);
+  const worn = new Map([[11,{itemId:1}],[12,{itemId:2}]]);
+  const swap = [{slot:11,itemId:2},{slot:12,itemId:1}];
+  assert.equal(compareSet(swap,worn,facts,ctx).delta,0);
+  assert.equal(compareSet(swap.slice(0,1),worn,facts,ctx).delta,10);
+  facts.get(2).requiredLevel=30;
+  assert.equal(compareSet(swap,worn,facts,ctx).delta,null);
+  facts.delete(2);
+  assert.equal(compareSet(swap,worn,facts,ctx).delta,null);
+  assert.equal(compareSet(swap,worn,facts,null),null);
+});
+
+test("pace preview follows remaining time, ignores stale data and stops at level-up",()=>{
+  const source = fs.readFileSync("src/renderer/now.js","utf8");
+  const forecast = vm.runInNewContext(source.slice(source.indexOf("  function forecast("),source.indexOf("  function sessionCard("))+"forecast",
+    {Date:{now:()=>now},esc:s=>s});
+  const a={character:{level:16,xpPercent:80},expedition:{endsAt:now+15*60000},training:{nextAt:17,nextSpells:[{name:"Test skill"}]}};
+  const s={level:16,active:true,lastAt:now,levelsPerHour:.4};
+  assert.match(forecast(a,s),/90%/);
+  assert.match(forecast(a,{...s,levelsPerHour:2}),/Level 17 in reach.*[\s\S]*Test skill/);
+  assert.equal(forecast(a,{...s,lastAt:now-100000}),"");
+  assert.equal(forecast(a,{...s,level:15}),"");
+  assert.equal(forecast({...a,character:{level:16}},s),"");
 });

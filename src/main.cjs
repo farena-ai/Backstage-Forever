@@ -988,7 +988,12 @@ app.whenReady().then(async () => {
       hidden.push(...["hand-in", "quest", "pickup"].map((kind) => `${kind}:${pinned.questId}`));
       return { pinnedQuest: null, hidden };
     }
-    return { pinnedQuest: validPin ? pinned.questId : null, hidden };
+    const options = { pinnedQuest: validPin ? pinned.questId : null, hidden };
+    if (selected && store.state.objectives?.some(o => o.profileId === id && o.kind === "reputation" && !o.completion)) {
+      const pack = knowledge.index(selected)?.pack || knowledge.bundled?.pack;
+      options.reputationPreference = require("./core/campaign.cjs").reputationPreference(store.state, selected, pack);
+    }
+    return options;
   }
   function currentLoop(id, advice, options) {
     const found = nearbyLoops.get(id);
@@ -1771,11 +1776,18 @@ app.whenReady().then(async () => {
     const { scoreItem } = require("./core/gear-score.cjs"), loot = require("./core/boss-loot.cjs");
     let worn = null;
     try { worn = loot.equipmentContext(profile, gameData, weights); } catch {}
-    return S.sheetView(profile, {
+    const training = profile.className && leveling.training?.(profile);
+    const weightsView = require("./core/gear-score.cjs").weightsFor(ctx);
+    const priorities = ["Strength", "Intellect", "Agility", "Spirit", "Stamina"]
+      .filter(stat => weightsView[stat] > 0).sort((a,b) => weightsView[b] - weightsView[a])
+      .map(stat => ({ stat, weight: weightsView[stat] }));
+    return { development: { priorities, custom: Boolean(weights), nextAt: training?.nextAt,
+      spells: training?.nextSpells?.slice(0, 4) || [] }, ...S.sheetView(profile, {
+      comparisonContext: worn?.buildMatches ? ctx : null,
       profiles: s.profiles, facts,
       score: facts.size && ctx.className ? (it) => { try { return scoreItem(it, ctx).score || 0; } catch { return 0; } } : null,
       verdict: worn ? (it) => { try { return loot.upgradeVerdict(it, worn); } catch { return null; } } : null,
-    });
+    }) };
   });
   let ledgerPrices = { key: null, index: null };
   const ledgerPrice = (id) => {

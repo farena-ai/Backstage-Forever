@@ -9866,6 +9866,54 @@
           "text": "Review your choices. Privacy and recovery explain how character sharing and local learning are handled."
         }
       ]
+    },
+    {
+      "version": "2.5.0",
+      "channel": "stable",
+      "source": "docs/releases/2.5.0.md",
+      "title": "Backstage Forever 2.5.0 — Character Intelligence",
+      "changes": [
+        {
+          "id": "personal-stop",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "now",
+          "section": "Changes",
+          "text": "Get ready for the next stop. Now, World Map and Companion agree on the next action. Before you go checks gear, training and personal gathering finds. See how far your live XP pace could take you in the time you have."
+        },
+        {
+          "id": "class-path",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Compare your outfits. Open Characters → Sheet to review class priorities, upcoming training and the changes from worn gear to each saved set."
+        },
+        {
+          "id": "crafting-order",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Make the ingredients first. Open Professions to see a crafting order, missing supplies and optional local comparisons with other characters."
+        },
+        {
+          "id": "reputation-route",
+          "kind": "improved",
+          "platforms": [
+            "desktop"
+          ],
+          "action": "world-map",
+          "section": "Changes",
+          "text": "Earn reputation along the way. A saved reputation goal helps choose between similar hand-ins with documented rewards."
+        }
+      ]
     }
   ],
   "excluded": [

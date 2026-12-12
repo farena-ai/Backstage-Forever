@@ -189,7 +189,7 @@
      "Use the Legacy roster planner from Characters to compare candidates and assign challenges.",
      "Confirm completed unlocks against the in-game Legacy panel before recording progress or spending points."]);
   topic("characters", "gear", "sheet", "Compare gear and plan upgrades", "character sheet item level stats gear plan sets /bf set save /bf set wear",
-    ["Open Characters → Sheet to inspect equipped gear, empty slots and captured stats.",
+    ["Open Characters → Sheet to inspect equipped gear, empty slots and captured stats. Expand a saved set to see base score changes by slot. Keep both hands in mind when swapping weapons.",
      "Open Gear plan and set the stats you care about. Check where each suggested item comes from.",
      "In WoW, /bf set save dungeon records the outfit you are wearing. Use the Commands guide for equipping and other set commands."]);
   topic("characters", "talents", "talents", "Plan talents and training", "talent tree class academy trainer cost spend talent build",
@@ -207,7 +207,7 @@
 
   topic("craft", "professions", "preparation", "Plan a recipe and find ingredients", "profession coach workshop recipe book reagents herb mining gather craft materials trainer",
     ["Open Adventure → Professions and choose the profession and recipe you want.",
-     "Set the number of crafts and compare what you carry with the missing reagents.",
+     "Set the number of crafts and compare what you carry with the missing reagents. Follow Crafting order from top to bottom. Compare my characters shows local stock and recipes from the past seven days for this visit. Other characters’ supplies never reduce your shopping list.",
      "Open a material’s available source or add the checklist to a plan. Check World Map for dated gathering records."],
     "A historical gathering mark shows where a material was observed. Check the area yourself for current availability.");
   topic("craft", "find-item", "ledger", "Find an item across your characters", "where is my item bags bank mail inventory alt storage search",
