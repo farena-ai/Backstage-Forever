@@ -10030,6 +10030,34 @@
           "text": "Travel light. Choose Simplify sidebar to group the tools into five sections. Show all sections restores the full list."
         }
       ]
+    },
+    {
+      "version": "2.7.1",
+      "channel": "stable",
+      "source": "docs/releases/2.7.1.md",
+      "title": "Backstage Forever 2.7.1 — Zone banner fix",
+      "changes": [
+        {
+          "id": "zone-title-clearance",
+          "kind": "fixed",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "Read the location as you arrive. The painted zone banner now fades in higher on the screen to leave room for WoW’s zone and subzone names. It keeps its size throughout the fade."
+        },
+        {
+          "id": "arrival-briefing",
+          "kind": "fixed",
+          "platforms": [
+            "addon"
+          ],
+          "action": null,
+          "section": "Changes",
+          "text": "See one arrival notice at a time. First-visit briefings wait for the painting to fade. Leaving the zone cancels a waiting briefing. Type /bf brief to read it immediately. The banner can appear again on later crossings."
+        }
+      ]
     }
   ],
   "excluded": [

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1 - Zone banner fix
+
+- Moved the arrival painting above native location text, separated first-visit briefings and fixed repeat arrivals. See [2.7.1](docs/releases/2.7.1.md).
+
 ## 2.7.0 - Living Guide
 
 - Added shared live guidance, walking corridors, private in-game reminders, volunteer bounties, illustrated quest chapters and compact navigation. See [2.7.0](docs/releases/2.7.0.md).

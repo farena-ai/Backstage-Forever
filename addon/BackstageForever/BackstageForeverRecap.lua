@@ -115,6 +115,7 @@ end
 
 -- Zone Entry Briefing toast (Explorer mode default; toggleable with /bf brief on|off).
 local seenZones={}
+local briefRevision=0
 local briefFrame,briefTitle,briefText
 local function briefEnabled()
     local s=plain(BackstageForeverHUDSettings)
@@ -130,7 +131,7 @@ local function buildBrief()
     briefFrame=CreateFrame('Frame','BackstageForeverZoneBriefFrame',UIParent)
     if not briefFrame then return nil end
     method(briefFrame,'SetSize',320,86)
-    method(briefFrame,'SetPoint','TOP',UIParent,'TOP',0,-64)
+    method(briefFrame,'SetPoint','TOP',UIParent,'TOP',0,-32)
     method(briefFrame,'SetFrameStrata','HIGH')
     if type(BackstageForeverSkinFrame)=='function' then
         local skin=BackstageForeverSkinFrame(briefFrame,'Zone Briefing')
@@ -153,6 +154,10 @@ function BackstageForeverZoneBriefShow(zone,subZone,level)
     if combat() or type(zone)~='string' or zone=='' then return false end
     local f=buildBrief()
     if not f then return false end
+    briefRevision=briefRevision+1
+    local revision=briefRevision
+    -- A manual /bf brief takes the shared slot immediately.
+    if BackstageForeverZoneBannerFrame then method(BackstageForeverZoneBannerFrame,'Hide') end
     if briefTitle then method(briefTitle,'SetText',zone) end
     local sub=(type(subZone)=='string' and subZone~='' and subZone~=zone) and (subZone..' · ') or ''
     local lvl=type(level)=='number' and level>0 and ('Lv '..level..' · ') or ''
@@ -161,14 +166,35 @@ function BackstageForeverZoneBriefShow(zone,subZone,level)
     end
     method(f,'Show')
     local after=field(plain(C_Timer),'After')
-    if type(after)=='function' then pcall(after,6,function() if briefFrame then method(briefFrame,'Hide') end end) end
+    if type(after)=='function' then pcall(after,6,function() if revision==briefRevision then method(f,'Hide') end end) end
     return true
+end
+
+local function zoneArrival()
+    briefRevision=briefRevision+1
+    local revision=briefRevision
+    if briefFrame then method(briefFrame,'Hide') end
+    if not briefEnabled() or combat() then return end
+    local zone=call(GetZoneText)
+    if type(zone)~='string' or zone=='' or seenZones[zone] then return end
+    local after=field(plain(C_Timer),'After')
+    local function show()
+        if revision~=briefRevision or zone~=call(GetZoneText) or not briefEnabled() or combat() then return end
+        if BackstageForeverZoneBriefShow(zone,call(GetSubZoneText),call(UnitLevel,'player')) then seenZones[zone]=true end
+    end
+    local function queue()
+        if revision~=briefRevision then return end
+        local remaining=call(BackstageForeverZoneBannerRemaining) or 0
+        if remaining>0 and type(after)=='function' then pcall(after,remaining+.05,show) else show() end
+    end
+    -- Both modules receive the zone event. Let the banner start regardless of handler order.
+    if type(after)=='function' then pcall(after,0,queue) else queue() end
 end
 
 function BackstageForeverBriefCommand(message)
     local arg=type(message)=='string' and message:lower():match('^%s*brief%s*(%a*)') or ''
     if type(BackstageForeverHUDSettings)~='table' then BackstageForeverHUDSettings={} end
-    if arg=='off' then BackstageForeverHUDSettings.zoneBrief=false if briefFrame then method(briefFrame,'Hide') end return false end
+    if arg=='off' then briefRevision=briefRevision+1 BackstageForeverHUDSettings.zoneBrief=false if briefFrame then method(briefFrame,'Hide') end return false end
     if arg=='on' then BackstageForeverHUDSettings.zoneBrief=true return true end
     return BackstageForeverZoneBriefShow(call(GetZoneText) or 'Current Zone',call(GetSubZoneText),call(UnitLevel,'player'))
 end
@@ -190,6 +216,8 @@ if type(CreateFrame)=='function' then
             if event=='UNIT_HEALTH' and plain(unit)=='player' then
                 observe(clock())
             elseif event=='PLAYER_DEAD' and not deathAt then
+                briefRevision=briefRevision+1
+                if briefFrame then method(briefFrame,'Hide') end
                 -- PLAYER_DEAD can precede the final UNIT_HEALTH notification.
                 local now=clock()
                 observe(now)
@@ -209,12 +237,7 @@ if type(CreateFrame)=='function' then
                 lastHealth=nil
                 observe(clock())
             elseif event=='ZONE_CHANGED_NEW_AREA' then
-                if not briefEnabled() or combat() then return end
-                local z=call(GetZoneText)
-                if type(z)=='string' and z~='' and not seenZones[z] then
-                    seenZones[z]=true
-                    pcall(BackstageForeverZoneBriefShow,z,call(GetSubZoneText),call(UnitLevel,'player'))
-                end
+                zoneArrival()
             end
         end)
     end
