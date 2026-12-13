@@ -11,6 +11,8 @@ It reads your own game, tells you what to do next, and guides you there: in the 
 
 ## What's new
 
+**2.7.1** [Zone banner fix](docs/releases/2.7.1.md) moves the arrival painting above the game’s location text and queues the first-visit briefing behind it.
+
 **2.7.0** [Living Guide](docs/releases/2.7.0.md) brings the same live decision to Now, World Map, Companion and Mini Now. Try `/bf here` in game or [open the walkthrough](docs/LIVING-GUIDE.md) for walking directions, private recaps and optional quest bounties.
 
 **2.5.0** [Character Intelligence](docs/releases/2.5.0.md) connects gear, training, professions and reputation to your next stop.
