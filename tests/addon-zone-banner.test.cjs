@@ -15,7 +15,7 @@ local said={} DEFAULT_CHAT_FRAME={AddMessage=function(_,m) said[#said+1]=m end}
 local named,handlers,t={},{},100
 GetTime=function() return t end
 local function region(kind)
-  local o={kind=kind,shown=true,points={},textures={},fonts={},width=0,height=0,texture=false,coord=false,color=false,text=false,size=0,OnEvent=false,OnUpdate=false}
+  local o={kind=kind,shown=true,scale=1,points={},textures={},fonts={},width=0,height=0,texture=false,coord=false,color=false,text=false,size=0,OnEvent=false,OnUpdate=false}
   function o:SetTexture(p) self.texture=p end
   function o:SetTexCoord(...) self.coord={...} end
   function o:SetColorTexture(...) self.color={...} end
@@ -27,6 +27,8 @@ local function region(kind)
   function o:SetHeight(h) self.height=h end
   function o:SetSize(w,h) self.width,self.height=w,h end
   function o:SetPoint(...) self.points[#self.points+1]={...} end
+  function o:IsShown() return self.shown end
+  function o:SetScale(scale) self.scale=scale end
   function o:Show() self.shown=true end
   function o:Hide() self.shown=false end
   function o:SetScript(k,fn) self[k]=fn end
@@ -36,7 +38,7 @@ local function region(kind)
   setmetatable(o,{__index=function() return any end})
   return o
 end
-CreateFrame=function(kind,name) local f=region('frame') if name then named[name]=f end handlers[#handlers+1]=f return f end
+CreateFrame=function(kind,name) local f=region('frame') if name then named[name]=f _G[name]=f end handlers[#handlers+1]=f return f end
 UIParent=region('frame')
 local here=1411
 C_Map={GetBestMapForUnit=function() return here end,GetPlayerMapPosition=function() return nil end,
@@ -50,7 +52,7 @@ dofile('addon/BackstageForever/BackstageForeverRoute.lua')
 local function fire(event) for _,f in ipairs(handlers) do if f.OnEvent then f.OnEvent(f,event) end end end
 local function go(id) here=id fire('ZONE_CHANGED_NEW_AREA') end
 local function parts()
-  local b=named.BackstageForeverZoneBanner
+  local b=named.BackstageForeverZoneBannerFrame
   if not b then return nil end
   local art,ribbon
   for _,tx in ipairs(b.textures) do if tx.layer=='BACKGROUND' then art=tx elseif tx.layer=='BORDER' then ribbon=tx end end
@@ -64,7 +66,7 @@ go(1413)
 local b,art,name,sub,ribbon=parts()
 assert(b,'a dedicated banner frame')
 assert(b.width==560 and b.height==74,'560x74')
-assert(b.points[1][1]=='TOP' and b.points[1][5]==-150,'same place as the toast')
+assert(b.points[1][1]=='TOP' and b.points[1][5]==-32,'above native zone text')
 assert(b.shown,'shown')
 assert(art.texture=='Interface\\AddOns\\BackstageForever\\Art\\Zones\\1413',tostring(art.texture))
 assert(art.coord[1]==.027 and art.coord[2]==.973 and art.coord[3]==0 and art.coord[4]==1,'8:1 painting cropped, not stretched')
@@ -100,19 +102,19 @@ local seen={} for _,id in ipairs(ids) do assert(not seen[id]) seen[id]=true asse
 `));
 
 test("zone banner: quiet in combat, off with /bf route arrivals switched off, skipped for the first zone after login", () => lua(WORLD + String.raw`
-assert(named.BackstageForeverZoneBanner==nil and #said==0,'the first zone after login is skipped')
+assert(named.BackstageForeverZoneBannerFrame==nil and #said==0,'the first zone after login is skipped')
 fighting=true go(1413)
-assert(named.BackstageForeverZoneBanner==nil and #said==0,'nothing in combat')
+assert(named.BackstageForeverZoneBannerFrame==nil and #said==0,'nothing in combat')
 fighting=false
 BackstageForeverRouteSettings.arrivals=false go(1411)
-assert(named.BackstageForeverZoneBanner==nil and #said==0,'nothing when arrivals are off')
+assert(named.BackstageForeverZoneBannerFrame==nil and #said==0,'nothing when arrivals are off')
 BackstageForeverRouteSettings.arrivals=true go(1413)
-assert(named.BackstageForeverZoneBanner and named.BackstageForeverZoneBanner.shown)
+assert(named.BackstageForeverZoneBannerFrame and named.BackstageForeverZoneBannerFrame.shown)
 go(1413) assert(#said==1,'same zone again: nothing')
 -- Pop-ups switched off (/bf toasts): only the chat line.
-named.BackstageForeverZoneBanner:Hide()
+named.BackstageForeverZoneBannerFrame:Hide()
 BackstageForeverAssistSettings={toasts=false} go(1411)
-assert(#said==2 and not named.BackstageForeverZoneBanner.shown,'chat only')
+assert(#said==2 and not named.BackstageForeverZoneBannerFrame.shown,'chat only')
 `));
 
 test("zone banner uses textures and fonts only: no protected calls, no combat log, no waypoints", () => {
@@ -122,3 +124,51 @@ test("zone banner uses textures and fonts only: no protected calls, no combat lo
   assert.ok(start > 0 && end > start);
   assert.doesNotMatch(block, /COMBAT_LOG|SetUserWaypoint|SecureActionButton|RegisterEvent|CastSpell|UseAction|TargetUnit/);
 });
+
+test("the painting stays clear of the native title area throughout its fade at different UI scales",()=>lua(WORLD+String.raw`
+go(1413)
+local b=parts()
+for _,scale in ipairs({.65, .8, 1, 1.2, 1.5}) do
+  for _,elapsed in ipairs({0,.1,.25,2,5.5}) do
+    t=100+elapsed b.OnUpdate(b)
+    local bottom=(-b.points[1][5]+b.height)*b.scale*scale
+    assert(bottom<150*scale,'keep the old title band clear')
+  end
+end
+assert(type(BackstageForeverZoneBanner)=='function','named game frames must not overwrite the next arrival handler')
+`));
+
+test("first-visit briefings wait for the painting and cancel on travel, combat or opt-out",()=>lua(WORLD+String.raw`
+local tasks={}
+C_Timer={After=function(delay,fn) tasks[#tasks+1]={at=t+delay,fn=fn} end}
+GetZoneText=function() return C_Map.GetMapInfo(here).name end
+dofile('addon/BackstageForever/BackstageForeverRecap.lua')
+local function advance(seconds)
+  t=t+seconds
+  local b=parts()
+  if b and b.shown then b.OnUpdate(b) end
+  local old=tasks tasks={}
+  for _,task in ipairs(old) do
+    if task.at<=t then task.fn() else tasks[#tasks+1]=task end
+  end
+end
+go(1413) advance(0)
+assert(parts().shown and not named.BackstageForeverZoneBriefFrame)
+advance(2) go(1454) advance(0) advance(4.2)
+assert(parts().shown and not named.BackstageForeverZoneBriefFrame,'old zone callback ignored')
+advance(2)
+local brief=named.BackstageForeverZoneBriefFrame
+assert(brief.shown and not parts().shown)
+go(1411) advance(0)
+assert(not brief.shown and parts().shown)
+fighting=true advance(7) assert(not brief.shown)
+fighting=false go(1450) advance(0) BackstageForeverBriefCommand('brief off') advance(7)
+assert(not brief.shown)
+BackstageForeverBriefCommand('brief on')
+go(1413) advance(0) BackstageForeverBriefCommand('brief')
+assert(brief.shown and not parts().shown,'manual brief gets the slot')
+advance(7) assert(not brief.shown)
+BackstageForeverAssistSettings={toasts=false}
+go(9999) advance(0)
+assert(brief.shown and not parts().shown,'no unnecessary waiting when the banner is disabled')
+`));

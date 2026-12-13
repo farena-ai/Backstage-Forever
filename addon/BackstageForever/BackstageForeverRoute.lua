@@ -645,11 +645,12 @@ local function texture(parent,layer,r,g,b,a)
 end
 local function bannerFrame()
     if banner or type(CreateFrame)~='function' then return banner end
-    local f=call(CreateFrame,'Frame','BackstageForeverZoneBanner',UIParent)
+    local f=call(CreateFrame,'Frame','BackstageForeverZoneBannerFrame',UIParent)
     if not f then return nil end
     banner=f
     pcall(f.SetSize,f,560,74)
-    pcall(f.SetPoint,f,'TOP',UIParent,'TOP',0,-150)
+    -- Leave the native zone and subzone titles below the painting, including during entry.
+    pcall(f.SetPoint,f,'TOP',UIParent,'TOP',0,-32)
     pcall(f.SetFrameStrata,f,'HIGH')
     bannerArt=texture(f,'BACKGROUND')
     if bannerArt then
@@ -691,13 +692,18 @@ local function bannerFrame()
     pcall(f.Hide,f)
     pcall(f.SetScript,f,'OnUpdate',function(self)
         local t=clock()-bannerShown
-        if t<.25 then pcall(self.SetScale,self,1+(.25-t)*1.6) pcall(self.SetAlpha,self,t/.25)
-        elseif t<BANNER_LEN-1 then pcall(self.SetScale,self,1) pcall(self.SetAlpha,self,1)
+        if t<.25 then pcall(self.SetAlpha,self,t/.25)
+        elseif t<BANNER_LEN-1 then pcall(self.SetAlpha,self,1)
         elseif t<BANNER_LEN then pcall(self.SetAlpha,self,BANNER_LEN-t)
         else pcall(self.Hide,self) end
     end)
     return banner
 end
+function BackstageForeverZoneBannerRemaining()
+    if not banner or not method(banner,'IsShown') then return 0 end
+    return max(0,BANNER_LEN-(clock()-bannerShown))
+end
+
 -- Shows the painted banner, echoed to chat in one line. Returns the painting path (for tests),
 -- or nil when only the chat line was written (pop-ups switched off with /bf toasts).
 function BackstageForeverZoneBanner(mapId,name,sub)
